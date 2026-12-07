@@ -187,6 +187,7 @@ addMethods({
     }
     const labSig = JSON.stringify(d.labels);
     if (sc.sig.lab !== labSig) { sc.sig.lab = labSig; sc.art.querySelector('.scLabs').innerHTML = d.labels.filter(Boolean).map((l) => this._sceneLabel(k, l)).join(''); }
+    requestAnimationFrame(() => this._sceneFitLabels(sc.art)); /* every update, so a resize is caught too */
     const cardSig = JSON.stringify([d.cards.map((c) => [c.h, c.open, c.cls, c.w, c.g]), d.ch]);
     if (sc.sig.cards !== cardSig) {
       sc.sig.cards = cardSig;
@@ -199,9 +200,24 @@ addMethods({
     const at = (SPOT[k] || {})[l.at]; if (!at) return '';
     const [x, y] = sceneXY(at[0], at[1], at[2]), gx = x + at[3], gy = y + at[4];
     const w = Math.max(150, 22 + 9.6 * Math.max(String(l.v).length * 1.25, String(l.l).length * 0.9));
-    return `<g class="scLab" transform="translate(${gx.toFixed(1)},${gy.toFixed(1)})"><rect x="0" y="-36" rx="14" width="${w.toFixed(0)}" height="50" fill="rgba(18,13,10,.74)" stroke="rgba(255,255,255,.2)"/>`
+    const lx = x - at[3] - w; /* the same gap on the left of the spot, for when the right has no room */
+    return `<g class="scLab" data-r="${gx.toFixed(1)}" data-l="${lx.toFixed(1)}" data-y="${gy.toFixed(1)}" transform="translate(${gx.toFixed(1)},${gy.toFixed(1)})"><rect x="0" y="-36" rx="14" width="${w.toFixed(0)}" height="50" fill="rgba(18,13,10,.74)" stroke="rgba(255,255,255,.2)"/>`
       + `<circle cx="15" cy="-21" r="4.5" fill="${l.c || '#ffe2b6'}"/><text x="27" y="-16" font-size="14" fill="#fff" opacity=".82" font-family="Outfit,system-ui,sans-serif">${esc(l.l)}</text>`
       + `<text x="13" y="6" font-size="21" fill="#fff" font-family="Outfit,system-ui,sans-serif">${esc(l.v)}</text></g>`;
+  },
+  /* a label that would cross the right edge of the card goes to the left of its spot; if that crosses the left edge too, it is slid back in */
+  _sceneFitLabels(art) {
+    if (!art || !art.isConnected) return;
+    const lim = this.getBoundingClientRect(), pad = 12;
+    art.querySelectorAll('.scLab').forEach((g) => {
+      const rx = +g.dataset.r, lx = +g.dataset.l, y = +g.dataset.y, rect = g.querySelector('rect');
+      g.setAttribute('transform', `translate(${rx},${y})`);
+      const b = rect.getBoundingClientRect(); if (!b.width || b.right <= lim.right - pad) return;
+      const k = b.width / +rect.getAttribute('width'); /* screen pixels per drawing unit */
+      let x = lx; const left = b.left + (lx - rx) * k;
+      if (left < lim.left + pad) x = rx - (b.right - (lim.right - pad)) / k; /* no room on either side: slide in from the right */
+      g.setAttribute('transform', `translate(${x.toFixed(1)},${y})`);
+    });
   },
   /* a page whose builder found nothing to show: one card per full card, by its heading */
   _sceneFallback(sc) {

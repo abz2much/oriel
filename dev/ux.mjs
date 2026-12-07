@@ -311,6 +311,24 @@ for (const rev of [false, true]) {
   await page.close();
 }
 
+// ---- D1. scene drawings: a label with a long state stays on the screen (it goes to the left of its spot when the right has no room)
+{
+  const robot = structuredClone(mkStates()['vacuum.robot']); robot.state = 'charging_completed';
+  for (const [w, h] of [[1280, 800], [1472, 941]]) {
+    const cfg = structuredClone(base); cfg.general.page_style = 'scene';
+    const { page, errors } = await open(cfg, { w, h, extra: { 'vacuum.robot': robot } });
+    const out = [];
+    for (const k of ['energy', 'climate', 'family', 'security', 'vacuum', 'system']) {
+      await go(page, k);
+      const r = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.page:not(.off) .scLab rect')].filter((e) => e.getBoundingClientRect().width).map((e) => { const b = e.getBoundingClientRect(); return { t: e.parentNode.textContent.trim(), l: Math.round(b.left), r: Math.round(b.right) }; }));
+      r.filter((x) => x.l < 0 || x.r > w).forEach((x) => out.push(`${k}: "${x.t}" ${x.l}..${x.r}`));
+      if (k === 'vacuum' && !r.some((x) => /Charging completed/i.test(x.t))) out.push('vacuum: long robot label not found ' + JSON.stringify(r));
+    }
+    check(`${w}x${h} scene drawings: every label inside the screen, a long vacuum state included`, out.length === 0 && errors.length === 0, out.concat(errors).join('; '));
+    await page.close();
+  }
+}
+
 // ---- C1. first run: with nothing set, Home says how to start; once anything is set the card is gone
 {
   const SETUP = () => {
