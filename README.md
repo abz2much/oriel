@@ -48,7 +48,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 
 1. Download `oriel.js` from the latest release.
 2. Copy it to `/config/www/oriel/oriel.js`.
-3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.7.6` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
+3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.7.7` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
 
 ## Quick start
 

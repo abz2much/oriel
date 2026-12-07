@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.7.7] - 2026-12-07
+
+### Fixed
+- **Scene style drawings:** a label with a long state no longer runs off the right edge of the screen. When there is no room on the right of the thing it describes, it sits on the left instead. Seen with a robot vacuum's "Charging completed" and Climate's "Outside · Partly cloudy".
+
+### Added
+- `dev/ux.mjs` checks every drawing label on the six scene pages stays inside the screen, at two tablet sizes, with a long vacuum state.
+
 ## [0.7.6] - 2026-12-07
 
 A usability pass: readable text in the scene style, larger tap areas, clearer labels and a few layout fixes.
