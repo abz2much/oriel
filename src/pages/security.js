@@ -485,7 +485,7 @@ const SecurityExt = {
     const room = Math.max(0, 7 - hubs.length);
     const bats = (c.batteries || []).map((b) => (Array.isArray(b) ? { name: b[0], entity: b[1] } : b)).filter((b) => b && isEnt(b.entity))
       .map((b) => ({ n: b.name || this.name(b.entity), e: b.entity, v: this.num(b.entity) })).filter((b) => b.v !== null).sort((x, y) => x.v - y.v).slice(0, Math.min(5, room));
-    const cells = bats.map((b) => ({ l: b.n, v: Math.round(b.v) + '%', lo: b.v < low, e: b.e }));
+    const cells = bats.map((b) => ({ l: b.n, v: t('pct_battery', { v: Math.round(b.v) }), lo: b.v < low, e: b.e }));
     hubs.forEach((h) => {
       const v = this.sv(h.entity), ok = h.ok_state !== undefined && h.ok_state !== '' ? String(h.ok_state) : null;
       cells.push({ l: h.name || this.name(h.entity), v: bad(v) ? '–' : (ok !== null && v === ok ? (h.ok_label || words(v)) : words(v)), lo: !bad(v) && ok !== null && v !== ok, e: h.entity });

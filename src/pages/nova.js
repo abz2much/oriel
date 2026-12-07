@@ -362,8 +362,9 @@ const NovaExt = {
   },
   _nvSug() {
     const N = this._nv, s = this.st(this._nvc.entities.suggestions), $ = N.$, list = (s && Array.isArray(s.attributes.suggestions)) ? s.attributes.suggestions : [];
-    const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off; if (N.sig.sug === sig) return; N.sig.sug = sig;
-    $('nvSc').textContent = list.length ? t('n_waiting', { n: list.length }) : '';
+    const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off + (s ? s.state : ""); if (N.sig.sug === sig) return; N.sig.sug = sig;
+    const count = Math.max(list.length, parseInt(s && s.state, 10) || 0); /* Nova lists at most ten; its state is how many are waiting */
+    $('nvSc').textContent = count ? t('n_waiting', { n: count }) : '';
     const box = $('nvSl'); box.innerHTML = '';
     if (!list.length) { box.innerHTML = `<div class="nvEmpty">${esc(S.no_suggestions)}</div>`; return; }
     list.forEach((x) => {

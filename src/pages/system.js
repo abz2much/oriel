@@ -215,7 +215,7 @@ const SystemExt = {
     const lowEl = $('syLow'), lowSig = low.map((x) => x.join('|')).join(';');
     if (lowEl.dataset.s !== lowSig) {
       lowEl.dataset.s = lowSig; lowEl.innerHTML = '';
-      low.slice(0, 5).forEach(([n, v, k]) => { const r = document.createElement('div'); r.className = 'row tap'; r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = n; r.lastChild.textContent = Math.round(v) + '%'; this.tap(r, () => this.moreInfo(k)); lowEl.appendChild(r); });
+      low.slice(0, 5).forEach(([n, v, k]) => { const r = document.createElement('div'); r.className = 'row tap'; r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = n; r.lastChild.textContent = t('pct_battery', { v: Math.round(v) }); this.tap(r, () => this.moreInfo(k)); lowEl.appendChild(r); });
     }
     const tot = Object.keys(un).reduce((a, k) => a + un[k], 0);
     $('syUnN').textContent = String(tot); pillCls('syUnN', tot > 150 ? 'red' : tot ? 'warn' : 'ok');

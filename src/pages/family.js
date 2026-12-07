@@ -15,7 +15,7 @@ const CU_MS = 5 * 60000, CU_LIST = 7, CU_LOOK = 14, CU_GAP = 16, CU_COL = 692; /
 const WEIGHTS = [370, 410, 320]; /* column widths in the approved mockup */
 const PHONE_EVENTS = 6; /* the phone lists every shopping and to-do item (the page scrolls); the calendar shows this many events until "+N more" is tapped */
 const CSS = `
-#cu{right:24px;bottom:24px;width:344px;padding:12px 16px 4px;display:flex;flex-direction:column;z-index:3;cursor:pointer}
+#cu{right:24px;bottom:24px;width:344px;padding:12px 16px 4px;display:flex;flex-direction:column;z-index:3;cursor:pointer;background:linear-gradient(140deg,rgba(var(--oriel-glass),.48),rgba(var(--oriel-glass),.32))} /* firmer glass than other panels: it sits where the page is darkest, and its small text must still read */
 #cu .h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 4px 6px;min-height:34px}
 #cu .h b{font-size:22px;font-weight:400}
 #cu .pill{border-radius:14px;padding:3px 10px;font-size:12px;background:rgba(var(--oriel-glass),.5);white-space:nowrap}
@@ -24,7 +24,7 @@ const CSS = `
 #cu .bar{width:4px;align-self:stretch;margin:9px 0;border-radius:2px;flex:none}
 #cu .tx{flex:1;min-width:0}
 #cu .tx b{display:block;font-size:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cu .tx span{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cu .tx span{display:block;font-size:12px;color:rgba(var(--oriel-ink),.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cu .tm{font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #cu .none{border-top:1px solid rgba(var(--oriel-ink),.14);padding:12px 4px 14px;font-size:14px}
 #cu .none span{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:2px}
@@ -319,7 +319,8 @@ const FamilyExt = {
     const sig = JSON.stringify([fm.bs.next, fm.bs.key, this.lang()]); if (fm.sig.bins === sig) return; fm.sig.bins = sig;
     const box = fm.$('fmBinRows'); box.innerHTML = '';
     const n = fm.bins.length, basis = n === 4 ? 'calc(50% - 6px)' : n > 4 ? 'calc(33.3% - 8px)' : '';
-    fm.bins.forEach((b, i) => {
+    const at = (i) => { const d = fm.bs.next[i]; return d == null || d < 0 ? Infinity : d; }; /* soonest collection first; unknown and none last, in config order */
+    fm.bins.map((b, i) => [b, i]).sort((x, y) => at(x[1]) - at(y[1]) || x[1] - y[1]).forEach(([b, i]) => {
       const d = fm.bs.next[i], col = this._fmBinColour(b), tile = document.createElement('div'), soon = d === 0 || d === 1;
       tile.className = 'bn tap' + (soon ? ' soon' : ''); if (basis) tile.style.flexBasis = basis;
       const label = b.label || this.name(b.entity);

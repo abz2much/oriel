@@ -20,8 +20,11 @@ const CSS = `
 #clDays .d{flex:1;border-radius:16px;padding:10px 4px;text-align:center;background:rgba(var(--oriel-glass),.35);min-width:0}
 #clDays .d .h{font-size:20px;margin:6px 0;font-variant-numeric:tabular-nums}
 #clWx .cap{font-size:12px;margin:26px 0 6px;text-transform:uppercase}
-#clHours{height:150px;border-radius:18px;background:rgba(var(--oriel-glass),.3);display:flex;align-items:flex-end;gap:6px;padding:12px}
+#clHours{height:176px;border-radius:18px;background:rgba(var(--oriel-glass),.3);display:flex;align-items:flex-end;gap:6px;padding:26px 12px 24px}
 #clHours i{flex:1;border-radius:6px;background:rgba(var(--oriel-ink),.62)}
+#clHours i{position:relative} /* each hour shows its temperature above the bar and its chance of rain under it: a tablet has no hover */
+#clHours i b{position:absolute;left:-3px;right:-3px;top:-18px;text-align:center;font-size:12px;font-weight:500;font-style:normal;color:rgb(var(--oriel-ink))}
+#clHours i em{position:absolute;left:-3px;right:-3px;bottom:-17px;text-align:center;font-size:12px;font-weight:500;font-style:normal;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #clHrAx{display:flex;gap:6px;padding:4px 12px 0}
 #clHrAx span{flex:1;font-size:12px;text-align:center;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #clTh{padding:20px 24px}
@@ -198,6 +201,7 @@ const ClimateExt = {
           const v = vals[i], p = num(x.precipitation_probability), hr = pad(new Date(x.datetime).getHours()), bar = document.createElement('i');
           bar.style.height = v != null ? Math.round(36 + clamp((v - mn) / span, 0, 1) * 78) + 'px' : '4px';
           const txt = `${hr}:00 ${v != null ? Math.round(v) + '°' : '–'}${p != null ? ', ' + t('rain_x', { p }) : ''}`; bar.title = txt; lab.push(txt);
+          bar.innerHTML = `<b>${v != null ? Math.round(v) + '°' : '–'}</b>${p > 0 ? `<em>${Math.round(p)}%</em>` : ''}`; bar.setAttribute('aria-hidden', 'true');
           box.appendChild(bar);
           const sp = document.createElement('span'); sp.textContent = i % 3 === 0 ? hr : ''; ax.appendChild(sp);
         });
