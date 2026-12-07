@@ -20,7 +20,7 @@ const DAY = 86400000;
 const LOOK = `--oriel-page:radial-gradient(520px 420px at 78% 12%,rgba(214,150,72,.55),transparent 70%),radial-gradient(640px 520px at 22% 78%,rgba(120,78,44,.5),transparent 70%),radial-gradient(420px 320px at 60% 36%,rgba(255,196,120,.16),transparent 70%),linear-gradient(165deg,#3a2a1e 0%,#24190f 60%,#140e09 100%);
  --oriel-glass:255,255,255;--oriel-ink:255,255,255;--oriel-raised:104,82,64;--oriel-raised-lo:78,60,46;--oriel-on-dark-text:255,250,244;--oriel-on-dark:255,255,255;
  --oriel-accent:255,226,182;--oriel-accent-hi:255,236,206;--oriel-accent-lo:236,196,140;--oriel-accent-strong:255,214,150;--oriel-accent-ink:255,222,170;--oriel-on-accent:46,30,16;--oriel-accent-fill:255,226,182;--oriel-ink-on-accent:46,30,16;
- --oriel-ink-fill:20,14,10;--oriel-shadow:0,0,0;--oriel-shadow-glass:0,0,0;--oriel-good:170,232,170;--oriel-warn:255,210,120;--oriel-bad:255,170,150;--oriel-off:200,190,180;
+ --oriel-ink-fill:20,14,10;--oriel-shadow:0,0,0;--oriel-shadow-glass:0,0,0;--oriel-good:170,232,170;--oriel-warn:255,210,120;--oriel-bad:255,182,164;--oriel-off:200,190,180;
  --oriel-bad-bg:150,62,46;--oriel-bad-ink:255,226,218;--oriel-bad-line:200,100,80;--oriel-warn-bg:130,96,30;--oriel-warn-ink:255,236,200;--oriel-good-bg:60,110,60;--oriel-ok-fill:90,140,90;
  --oriel-rail:20,14,10;--oriel-rail-ink:255,250,244;--oriel-chip:255,255,255;--oriel-chip-ink:40,28,18;--oriel-dark-a:30,22,16;--oriel-dark-b:16,11,8;--oriel-black:12,9,7;
  --oriel-room:90,70,54;--oriel-room-2:100,80,63;--oriel-room-3:94,74,58;--oriel-room-4:88,69,54;--oriel-room-5:104,84,66;--oriel-room-6:98,78,61;--oriel-house-wall:120,96,76;
@@ -32,6 +32,8 @@ const LOOK = `--oriel-page:radial-gradient(520px 420px at 78% 12%,rgba(214,150,7
 const CSS = `
 #wrap.scene.scnow{${LOOK}}
 #wrap.scene.scnow #screen{background:var(--oriel-page)}
+#wrap.scene.scnow :is(#pgHome,#pgLiving,#pgNova){--oriel-glass:120,96,76} #wrap.scene.scnow #pgNova{--oriel-nova-glass:120,96,76} /* these pages keep their classic tiles, which fill with glass at 50-70%: warm brown glass keeps the white text readable */
+#wrap.scene.scnow #lrHero .b .chip{background:rgba(18,13,10,.55)} #wrap.scene.scnow #energy .ax{color:rgba(var(--oriel-on-dark),.52)} /* small text that sat just under 4.5:1 in the scene look */
 #wrap.scene.scnow .glass{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:0 18px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.18)}
 #wrap.scene.scnow #stage .pill rect[rx]{fill:rgba(18,13,10,.74)!important;stroke:rgba(255,255,255,.22)!important}
 #wrap.scene.scnow .dark{background:rgba(10,7,5,.5);border-color:rgba(255,255,255,.12)}
@@ -61,7 +63,7 @@ const CSS = `
 #wrap.scene .scC:active{transform:scale(.985)}
 #wrap.scene .scC .ic{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #wrap.scene .scC .st{position:absolute;right:18px;top:20px;font-size:12px;letter-spacing:.1em;font-weight:600;opacity:.85;text-transform:uppercase;max-width:60%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wrap.scene .scC h3{margin:0;font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#wrap.scene .scC h3{margin:0;font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0} #wrap.scene .scC h3.wrap2{white-space:normal;overflow-wrap:anywhere;line-height:1.2} /* a vacuum's own name may take two lines rather than be cut */
 #wrap.scene .scC .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-width:0}
 #wrap.scene .scC .hd h3{flex:1 1 auto}
 #wrap.scene .scC .s2{flex:0 1 auto;max-width:50%;font-size:12px;letter-spacing:.1em;font-weight:600;opacity:.85;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -116,7 +118,7 @@ const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 
 /* where each drawing's labels sit, in the drawing's own coordinates, with a nudge in viewBox units */
 const SPOT = {
-  energy: { solar: [40, 50, 95, -70, -40], house: [0, 90, 30, -170, -10], battery: [125, 42, 0, -20, 50], grid: [215, 80, 120, 14, -8] },
+  energy: { solar: [40, 50, 95, -70, 4], house: [0, 90, 30, -170, -10], battery: [125, 42, 0, -20, 50], grid: [215, 80, 120, 14, -8] },
   climate: { stat: [0, 30, 50, -150, -10], outside: [106, 0, 60, 8, -6], heat: [79, 6, 2, 40, 40] },
   family: { cal: [0, 50, 54, -160, -10], list: [17, 7, 24, -40, 56], bin: [170, 8, 26, 14, -12] },
   security: { front: [38, 80, 38, -200, -6], open: [110, 48, 38, 44, 40], cam: [118, 74, 47, 50, 118], alarm: [93, 80, 53, -70, -54] },
@@ -293,7 +295,7 @@ const SCENE_BUILD = {
       out.cards.push({ open: 'enBatC', cls: 'dk', w: 250, h: `<span class="st">${esc(bp > 0.01 ? S.sc_charging : bp < -0.01 ? S.sc_discharging : '')}</span><h3>${esc(S.sc_battery)}</h3><div class="big" style="font-size:60px;margin-top:10px">${soc.toFixed(0)}<u>%</u></div>${pctBar(soc)}`
         + `<small style="margin-top:8px">${esc([cap > 0 ? t('sc_of_kwh', { a: (soc * cap / 100).toFixed(1), b: cap }) : '', res != null ? t('sc_reserve', { n: res }) : ''].filter(Boolean).join(' · '))}</small>` });
     }
-    const td = c.today || {}, tiles = [[S.sc_solar_yield, td.solar_yield, ''], [S.sc_grid_import, td.grid_import, 'color:#ffb2a0'], [S.sc_grid_export, td.grid_export, 'color:#aee8a8'], [S.sc_net_cost, td.net_cost, '']].filter((x) => isEnt(x[1]));
+    const td = c.today || {}, tiles = [[S.sc_solar_yield, td.solar_yield, ''], [S.sc_grid_import, td.grid_import, ''], [S.sc_grid_export, td.grid_export, 'color:#aee8a8'], [S.sc_net_cost, td.net_cost, '']].filter((x) => isEnt(x[1]));
     if (tiles.length) out.cards.push({ open: 'enToday', w: 320, g: 1.3, h: `<h3>${esc(S.sc_today)}</h3><div class="g2">${tiles.map(([l, id, st]) => `<div><small>${esc(l)}</small><div class="big" style="${st}">${esc(this._snVal(id) || '–')}</div></div>`).join('')}</div>` });
     if (isEnt(td.house_use)) out.cards.push({ open: 'enChart', cls: 'dk', w: 260, h: `<h3>${esc(S.sc_house_use)}</h3><div class="big" style="margin-top:auto">${esc(this._snVal(td.house_use) || '–')}</div><small>${esc(S.sc_so_far)}</small>` });
     const fc = c.forecast || {}, days = (fc.days || []).filter(isEnt).slice(0, 4);
@@ -373,7 +375,7 @@ const SCENE_BUILD = {
       if (later.length && !isEnt(c.todo)) out.cards.push({ open: 'fmCal', w: 260, h: `<div class="hd"><h3>${esc(S.sc_later)}</h3><span class="s2">${esc(S.sc_this_week)}</span></div><ul class="ls">${later.slice(0, 4).map((e) => { let wd = ''; try { wd = e.start.toLocaleDateString(this.lang(), { weekday: 'short' }); } catch (x) { /* none */ } return li(e.title, wd + ' · ' + tm(e)); }).join('')}</ul>` });
     }
     if (isEnt(c.todo)) out.cards.push({ open: 'fmTodo', w: 220, g: 0.8, h: `<div class="hd"><h3>${esc(S.sc_todo)}</h3><span class="s2">${esc(t('sc_items', { n: cnt(c.todo, todo) }))}</span></div><ul class="ls">${(todo || []).slice(0, 5).map((x) => `<li><span><i class="bx"></i>${esc(x.summary)}</span><span></span></li>`).join('') || li(S.sc_list_empty, '')}</ul>` });
-    if (bins.length) out.cards.push({ open: 'fmBins', w: 360, g: 1.4, h: `<h3>${esc(S.sc_bins)}</h3><div class="bins">${bins.slice(0, 3).map((b, i) => { const d = next[i], col = (this._fmBinColour && this._fmBinColour(b)) || 'rgba(255,255,255,.14)'; return `<div class="${d === 0 || d === 1 ? 'soon' : ''}" style="background:${esc(col)}">${esc(b.label || this.name(b.entity))}<b>${esc(dayTxt(d))}</b></div>`; }).join('')}</div>` });
+    if (bins.length) out.cards.push({ open: 'fmBins', w: 360, g: 1.4, h: `<h3>${esc(S.sc_bins)}</h3><div class="bins">${bins.map((b, i) => ({ b, d: next[i] })).sort((x, y) => (x.d == null || x.d < 0 ? Infinity : x.d) - (y.d == null || y.d < 0 ? Infinity : y.d)).slice(0, 3).map(({ b, d }) => { const col = (this._fmBinColour && this._fmBinColour(b)) || 'rgba(255,255,255,.14)'; return `<div class="${d === 0 || d === 1 ? 'soon' : ''}" style="background:${esc(col)}">${esc(b.label || this.name(b.entity))}<b>${esc(dayTxt(d))}</b></div>`; }).join('')}</div>` });
     if (fm.cal && fm.cal.data) out.labels.push({ at: 'cal', l: S.sc_calendar + ' · ' + (S.today || 'Today').toLowerCase(), v: today.length === 1 ? S.sc_event_today.replace(/ today$/, '') : String(today.length) + ' ' + (today.length === 1 ? 'event' : 'events'), c: '#ffcf87' });
     if (isEnt(c.shopping)) out.labels.push({ at: 'list', l: S.sc_shopping, v: t('sc_items', { n: cnt(c.shopping, shop) }), c: '#fff6c8' });
     const soon = bins.map((b, i) => ({ b, d: next[i] })).filter((x) => x.d != null && x.d >= 0).sort((a, b) => a.d - b.d)[0];
@@ -430,13 +432,13 @@ const SCENE_BUILD = {
     }
     const set = (m.settings || []).filter((x) => isEnt(x.entity));
     if (set.length) out.cards.push({ open: 'vcSet', w: 280, h: `<h3>${esc(S.sc_settings)}</h3><ul class="ls">${set.slice(0, 4).map((x) => li(x.label || this.name(x.entity), tidy(this.sv(x.entity) || '–'))).join('')}</ul>` });
-    if ((m.schedule || []).length) out.cards.push({ open: 'vcSch', w: 260, h: `<h3>${esc(S.sc_schedule)}</h3><ul class="ls">${m.schedule.slice(0, 3).map((x) => li(x.label || x.at || '', x.at || '')).join('')}</ul>` });
+    if ((m.schedule || []).length) out.cards.push({ open: 'vcSch', w: 260, h: `<h3>${esc(S.sc_schedule)}</h3><ul class="ls">${m.schedule.slice(0, 3).map((x) => li(x.label || x.at || '', x.label && x.at && String(x.label).includes(x.at) ? '' : (x.at || ''))).join('')}</ul>` });
     const parts = (m.consumables || []).map((x) => ({ n: x.name || this.name(x.percent), v: this.num(x.percent) })).filter((x) => x.v != null).sort((a, b) => a.v - b.v);
     const maint = (this._pages.vacuum.scene || {}).panels || [], maintOk = maint.some((x) => x.id === 'vcMaint' && x.offsetWidth > 0);
     if (parts.length) out.cards.push({ open: maintOk ? 'vcMaint' : 'vcHero', w: 260, h: `<h3>${esc(S.sc_parts)}</h3><ul class="ls">${parts.slice(0, 4).map((x) => li(x.n, Math.round(x.v) + '%', x.v < 20 ? 'bad' : x.v < 50 ? 'warn' : '')).join('')}</ul>` });
     vs.slice(1, 3).forEach((v, i) => {
       const b = this.num(v.battery) != null ? this.num(v.battery) : ((this.st(v.entity) || {}).attributes || {}).battery_level;
-      out.cards.push({ open: 'vcF1' + (i ? '_' + (i + 1) : ''), w: 200, h: `<div class="hd"><h3>${esc(v.name || this.name(v.entity))}</h3><span class="s2">${esc(tidy(this.sv(v.state_sensor) || this.sv(v.entity) || ''))}</span></div><div class="big" style="margin-top:auto">${b != null ? Math.round(b) : '–'}<u>%</u></div>` });
+      out.cards.push({ open: 'vcF1' + (i ? '_' + (i + 1) : ''), w: 200, h: `<div class="hd"><h3 class="wrap2">${esc(v.name || this.name(v.entity))}</h3></div><small>${esc(tidy(this.sv(v.state_sensor) || this.sv(v.entity) || ''))}</small><div class="big" style="margin-top:auto">${b != null ? Math.round(b) : '–'}<u>%</u></div>` });
     });
     out.labels.push({ at: 'robot', l: m.name || this.name(m.entity), v: tidy(state) + (bat != null ? ' · ' + Math.round(bat) + '%' : ''), c: '#8fdc9c' });
     if (isEnt(m.station_status)) out.labels.push({ at: 'dock', l: S.sc_dock, v: tidy(this.sv(m.station_status) || '–'), c: '#9cc2ff' });

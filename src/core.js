@@ -3,7 +3,7 @@
    Pages register themselves with registerPage(); a page shows in the rail only when it is configured. */
 import { VERSION } from './version.js';
 import { S, t } from './strings.js';
-import { normalise } from './config.js';
+import { normalise, hasEntities } from './config.js';
 import { clamp, cap, tidy, hm, hhmm, bad, isEnt, esc, el, icon, parseHistory, energySummary } from './util.js';
 import fontUrl from './fonts/Outfit-VariableFont_wght.ttf';
 import { ENERGY, LIGHT, CAM, STATE_ON_DARK, STATE_ON_CLASSIC } from './theme/fixed.js';
@@ -70,7 +70,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 .page>*{pointer-events:auto}
 .page.off{display:none}
 .page.off>*{pointer-events:none}
-#greet{left:100px;top:84px;width:330px} #greet .d{font-size:14px;color:rgba(var(--oriel-ink),var(--oriel-soft-page,.62));margin-bottom:4px}
+#greet{left:100px;top:84px;width:330px} #setup{right:24px;top:84px;width:344px;padding:20px 22px 18px;z-index:3;color:rgb(var(--oriel-ink))} #setup b{display:block;font-size:20px;font-weight:500;margin-bottom:6px} #setup p{margin:0 0 14px;font-size:14px;line-height:1.45;color:rgba(var(--oriel-ink),.78)} #setup a{display:inline-flex;align-items:center;height:44px;padding:0 18px;border-radius:22px;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:14px;font-weight:500;text-decoration:none} #greet .d{font-size:14px;color:rgba(var(--oriel-ink),var(--oriel-soft-page,.62));margin-bottom:4px}
 #greet h1{margin:0;font-size:38px;line-height:1.05;font-weight:200;letter-spacing:-.01em} #greet h1 b{font-weight:400}
 #energy{left:100px;top:200px;width:300px;height:304px;padding:18px 20px;z-index:3}
 #energy .t{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:rgba(var(--oriel-on-dark),.7)}
@@ -97,7 +97,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 .qa{border-radius:20px;background:rgba(var(--oriel-on-dark),.1);border:1px solid rgba(var(--oriel-on-dark),.14);color:rgb(var(--oriel-on-dark-text));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:12px;text-align:left;cursor:pointer;min-width:0}
 .qa .ic{width:22px;height:22px} .qa b{font-weight:500;font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%} .qa span.s{font-size:12px;color:rgba(var(--oriel-on-dark),.6);white-space:nowrap}
 .qa div{min-width:0;max-width:100%}
-.qa.primary{background:linear-gradient(150deg,rgba(var(--oriel-accent-hi),.95),rgba(var(--oriel-accent-lo),.8));color:rgb(var(--oriel-on-accent));border-color:rgba(var(--oriel-on-dark),.5)} .qa.primary span.s{color:rgba(var(--oriel-on-accent),.7)}
+.qa.primary{background:linear-gradient(150deg,rgba(var(--oriel-accent-hi),.95),rgba(var(--oriel-accent-lo),.8));color:rgb(var(--oriel-on-accent));border-color:rgba(var(--oriel-on-dark),.5)} .qa.primary span.s{color:rgb(var(--oriel-on-accent))}
 #room{right:24px;top:84px;width:344px;height:692px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px;z-index:3}
 #room.fit{height:auto;max-height:692px}
 #room .h{display:flex;justify-content:space-between;align-items:center;padding:0 4px;min-height:30px} #room .h b{font-size:22px;font-weight:400}
@@ -109,7 +109,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 .tg::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:rgb(var(--oriel-raised));transition:left .2s}
 .tl.on{background:rgba(var(--oriel-glass),.65)} .tl.on .tg{background:rgb(var(--oriel-accent-strong))} .tl.on .tg::after{left:14px}
 #heat{border-radius:20px;background:rgba(var(--oriel-glass),.28);border:1px solid rgba(var(--oriel-glass),.5);padding:8px 10px;display:flex;flex-direction:column;gap:4px}
-.hr{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;height:38px}
+.hr{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;height:40px} #heat .round.sm{width:40px;height:40px} #heat .round.sm::after{top:-2px;bottom:-2px} #heat .boost::after{top:-2px} /* 40 px buttons with a tap area of exactly 44 px: the rows are 44 px apart, so neighbouring areas meet without overlapping; Boost's stops short of them */
 .hr .l{display:flex;flex-direction:column;line-height:1.15;cursor:pointer;min-width:0} .hr .l b{font-weight:400;font-size:13.5px} .hr .l span{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 .hr .v{font-size:24px;font-weight:200;font-variant-numeric:tabular-nums;min-width:62px;text-align:right}
 .boost{height:36px;border-radius:18px;border:0;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;cursor:pointer}
@@ -153,6 +153,7 @@ const HTML = `
   <div id="pages">
   <div id="pgHome" class="page">
     <div id="greet" class="abs"><div class="d" id="gDate"></div><h1 id="gHi"></h1></div>
+    <div id="setup" class="abs glass hide"><b>${esc(S.setup_title)}</b><p>${esc(S.setup_text)}</p><a href="https://github.com/abz2much/oriel#quick-start" target="_blank" rel="noopener noreferrer">${esc(S.setup_link)}</a></div>
     <svg id="stage" class="abs" viewBox="-320 -300 800 840"></svg>
     <div id="energy" class="abs black">
       <div class="t"><span>${esc(S.energy)}</span><span style="color:rgb(var(--oriel-accent))">${icon('bolt')}</span></div>
@@ -416,6 +417,7 @@ export class OrielShell extends HTMLElement {
     if (!g.clock) this._clk.classList.add('hide');
     const people = g.people_display === 'hidden' ? [] : (g.people || []).filter(isEnt);
     this._pp = people.map((id) => { const s = document.createElement('span'); s.className = 'chip glass mid'; this.tap(s, () => this.moreInfo(id)); hc.appendChild(s); return { id, el: s }; });
+    $('setup').classList.toggle('hide', hasEntities(this._c)); /* first run: nothing set yet, so say how to start */
     $('bAlarm').classList.toggle('hide', !isEnt(g.alarm)); $('bAlarm').addEventListener('click', () => this.moreInfo(g.alarm));
     $('bDoor').classList.toggle('hide', !isEnt(g.front_door)); $('bDoor').addEventListener('click', () => this.moreInfo(g.front_door));
     const wins = (g.windows || []).filter(isEnt);
@@ -581,7 +583,8 @@ export class OrielShell extends HTMLElement {
     this._shopOpen = true; this.$('shop').classList.add('show');
     this._shopView = this._shopView || (() => this._renderShop());
     this._todo(id).views.add(this._shopView); this._todoLoad(id);
-    setTimeout(() => this.$('shopIn').focus({ preventScroll: true }), 50);
+    /* only with a mouse: on a touch screen focus would open the keyboard every time the list is only being read */
+    if (!(window.matchMedia && window.matchMedia('(hover: none)').matches)) setTimeout(() => this.$('shopIn').focus({ preventScroll: true }), 50);
   }
   _closeShop() { this._shopOpen = false; this.$('shop').classList.remove('show'); const id = this._c.home.shopping; if (this._shopView && isEnt(id)) this._todo(id).views.delete(this._shopView); }
   _renderShop() {

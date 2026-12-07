@@ -2,6 +2,34 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.7.6] - 2026-12-07
+
+A usability pass: readable text in the scene style, larger tap areas, clearer labels and a few layout fixes.
+
+### Fixed
+- **Scene style: white text on near-white tiles.** On Home, Living room and Nova the tiles kept their classic glass fill, so in the scene look much of their text was white on almost white (the light presets were about 1.4:1). Their tiles now use the scene's warm brown glass; the Living room hero chips are darker; the energy chart hours and the scene's red are slightly brighter.
+- **Scene Energy:** the Solar label no longer slides under the Nova pill.
+- **Scene Vacuum:** a second vacuum's state is no longer cut off, and a long name takes two lines instead of being cut; a schedule line no longer shows its time twice.
+- **Home, every theme:** the Dinner ready subtitle and the Coming up day and time now read on the real tile (the Coming up glass is a little firmer, since it sits where the page is darkest).
+- **Living room, every theme:** the hero's presence, temperature and humidity chips sit on firmer glass, so they read over the dark room picture (in seven dark themes the temperature and humidity were about 3:1). The Apps hint is a little darker.
+- **Home heating + and −:** 40 px buttons with a full 44 px tap area (they were 34 px, and the rows were too close for the usual invisible tap area).
+- **Nova:** the Suggestions card shows how many are waiting, not only the ten Nova lists.
+
+### Changed
+- **Climate:** each hour of the forecast shows its temperature, and its chance of rain when there is one. Before, they were only in a tooltip, which a tablet cannot show.
+- **Energy:** the forecast legend explains the pale part of Today's bar ("Made so far"). Grid import is plain text, not the alert colour; red stays for problems.
+- **Living room:** the close-all app tile is neutral and says "Close all" when it has no name. Each app keeps its own glow colour. The example config names it "Close all".
+- **Phone Home:** the room controls come first, then quick actions, Coming up, energy, the house drawing and Today.
+- **Household:** bins are shown soonest first, in both the classic card and the scene panel.
+- **Security and System:** battery levels say "battery" ("22% battery").
+- **Pictures:** the README, the docs and the theme thumbnails show the new look.
+- **Shopping pop-up:** on a touch screen it no longer puts the cursor in the text field, so the keyboard does not open every time the list is read.
+
+### Added
+- **First run:** with nothing set, Home shows a short "Set up Oriel" card with a link to the README quick start. It goes away as soon as anything is set.
+- `dev/ux.mjs` (part of `npm test`): measures text against the real pixels behind it in the scene style, and on Home and Living room in every theme, taps around each small control to check its 44 × 44 area, and checks the items above.
+- The tablet layout baseline (`dev/baseline/oriel-0.6.4.js`) is replaced with this bundle: the Kitchen card's heating rows are 4 px taller, the Climate forecast is taller to fit its figures, the Energy legend moves up 4 px and the bins are reordered.
+
 ## [0.7.5] - 2026-11-17
 
 No changes to the card itself.

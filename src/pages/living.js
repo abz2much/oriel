@@ -49,7 +49,7 @@ const CSS = `
 #lrHero .img{position:absolute;inset:0;background:radial-gradient(220px 160px at 50% 55%,${SCENE.panelGlow},transparent 75%),linear-gradient(160deg,${SCENE.panelA},${SCENE.panelB})}
 #lrRm{position:absolute;left:0;top:0;transform:translate(-10px,6px) scale(.8);transform-origin:50% 50%}
 #lrHero .t{position:absolute;left:18px;top:14px;right:16px;display:flex;justify-content:space-between;align-items:center;color:rgb(var(--oriel-on-dark));gap:8px}#lrHero .t b{font-size:20px;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lrHero .b{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px}#lrHero .b .chip{flex:1;justify-content:center;padding:0 6px;background:rgba(var(--oriel-on-dark),.55);cursor:pointer}
+#lrHero .b{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px}#lrHero .b .chip{flex:1;justify-content:center;padding:0 6px;background:rgba(var(--oriel-glass),.78);cursor:pointer} #lrHero .t .chip{background:rgba(var(--oriel-glass),.78)} /* firm glass so the chip text reads over the dark picture in every theme */
 #lrOpen{width:330px;padding:12px 14px}
 #lrOg{grid-template-columns:repeat(4,1fr)}
 .ot{height:58px;border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);display:flex;flex-direction:column;justify-content:space-between;padding:7px 5px;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));cursor:pointer;min-width:0}
@@ -102,11 +102,11 @@ const CSS = `
 .mm{display:flex;align-items:center;gap:8px;background:rgba(var(--oriel-on-dark),.08);border-radius:18px;padding:6px 6px 6px 14px;border:1px solid rgba(var(--oriel-on-dark),.1)}.mm .l{flex:1;font-size:13px}.mm .l small{display:block;font-size:12px;color:rgba(var(--oriel-on-dark),.6)}
 .mm button{height:38px;padding:0 18px;border-radius:19px;border:0;font-size:13px;cursor:pointer;background:rgba(var(--oriel-on-dark),.14);color:rgb(var(--oriel-on-dark))}.mm button.go{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500}.mm button.go.dim{opacity:.5}
 .hdmi{display:flex;gap:6px;align-items:center;font-size:12px;color:rgba(var(--oriel-on-dark),.6)}.hdmi button{flex:1;height:30px;border-radius:15px;border:1px solid rgba(var(--oriel-on-dark),.16);background:transparent;font-size:12px;cursor:pointer;color:rgb(var(--oriel-on-dark-text));padding:0;white-space:nowrap}.hdmi button span{display:block;overflow:hidden;text-overflow:ellipsis}.hdmi button.on{background:rgb(var(--oriel-raised));color:rgb(var(--oriel-ink))}
-#lrApps{width:388px;padding:12px 14px}
+#lrApps{width:388px;padding:12px 14px} #lrApps .hd small{color:rgba(var(--oriel-ink),.9)}
 #lrAg{grid-template-columns:repeat(4,1fr)}
 .at{height:54px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);display:flex;flex-direction:column;justify-content:space-between;padding:7px 8px;font-size:12px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink));transition:box-shadow .2s;min-width:0}
 .at span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
-.at .ic{width:18px;height:18px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}.at.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px var(--c),0 0 14px 2px var(--c)}.at.on .ic{color:rgb(var(--oriel-ink))}.at.stop{background:rgb(var(--oriel-bad-bg))}.at.stop .ic{color:rgb(var(--oriel-bad-ink))}
+.at .ic{width:18px;height:18px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}.at.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px var(--c),0 0 14px 2px var(--c)}.at.on .ic{color:rgb(var(--oriel-ink))}
 #lrRemote{width:388px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:16px}
 #lrDpad{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:4px;align-self:center;justify-self:center}
 #lrDpad .round{width:50px;height:50px}#lrDpad .ok{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:13px;font-weight:500}
@@ -264,7 +264,7 @@ const LivingExt = {
     // apps
     L.apps = c.apps.filter((a) => a && (a.close_all || isEnt(a.script) || a.package || a.app_id)).map((a) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'at' + (a.close_all ? ' stop' : ''); b.style.setProperty('--c', a.colour || 'rgb(var(--oriel-accent-strong))');
-      b.innerHTML = `${icon(a.icon || (a.close_all ? 'close' : 'play'))}<span></span>`; b.lastChild.textContent = a.name || '';
+      b.innerHTML = `${icon(a.icon || (a.close_all ? 'close' : 'play'))}<span></span>`; b.lastChild.textContent = a.name || (a.close_all ? S.close_all : '');
       b.addEventListener('click', () => { this.override('app', a.close_all ? '' : a.name, 8000); this._lvLaunch(a); this._updateLiving(); }); $('lrAg').appendChild(b);
       return { a, b };
     });

@@ -176,9 +176,9 @@ for (const [W, H] of PHONES) {
 // Home: Coming up shows every row (no tablet fitting), the house is a framed card, everything in one column
 {
   const a = await open(base, 390, 844);
-  const o = await sr(a.page, (r) => { const q = (id) => r.getElementById(id).getBoundingClientRect(); const ids = ['greet', 'energy', 'stage', 'cu', 'room', 'today', 'qa']; return { tops: ids.map((i) => Math.round(q(i).top)), lefts: ids.map((i) => Math.round(q(i).left)), widths: ids.map((i) => Math.round(q(i).width)), rows: r.querySelectorAll('#cu .cr:not(.hide)').length, stageH: Math.round(q('stage').height) }; });
+  const o = await sr(a.page, (r) => { const q = (id) => r.getElementById(id).getBoundingClientRect(); const ids = ['greet', 'room', 'qa', 'cu', 'energy', 'stage', 'today']; return { tops: ids.map((i) => Math.round(q(i).top)), lefts: ids.map((i) => Math.round(q(i).left)), widths: ids.map((i) => Math.round(q(i).width)), rows: r.querySelectorAll('#cu .cr:not(.hide)').length, stageH: Math.round(q('stage').height) }; });
   const asc = o.tops.every((t, i) => i === 0 || t > o.tops[i - 1]);
-  check('Home phone: one column in order (greeting, energy, house, Coming up, room panel, Today, quick actions), cards full width', asc && o.widths.slice(1).every((w) => w >= 340) && new Set(o.lefts.slice(1)).size === 1, JSON.stringify(o));
+  check('Home phone: one column in order (greeting, room panel, quick actions, Coming up, energy, house, Today), cards full width', asc && o.widths.slice(1).every((w) => w >= 340) && new Set(o.lefts.slice(1)).size === 1, JSON.stringify(o));
   check('Home phone: Coming up shows all its rows (no tablet-column fitting)', o.rows === 3, String(o.rows)); await a.page.close();
 }
 

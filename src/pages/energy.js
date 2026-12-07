@@ -98,7 +98,7 @@ const CSS = `
 #enChart .lg span{display:flex;align-items:center;gap:5px}#enChart .lg i{width:10px;height:10px;border-radius:3px;display:block}
 #enFc{left:516px;top:450px;width:404px;height:272px;padding:16px}
 #enFc .ch{display:flex;gap:6px;margin-top:8px;flex-wrap:nowrap}
-#enFc .bands{display:flex;gap:10px;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:6px}
+#enFc .bands{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:2px}
 #enFc .bands span{display:flex;align-items:center;gap:5px}#enFc .bands i{width:9px;height:9px;border-radius:50%;display:block}
 #enCons{left:936px;top:450px;width:320px;height:272px;padding:14px}
 #enCons .hp{border-radius:20px;margin-top:8px;padding:10px 14px;height:96px;display:grid;grid-template-columns:1fr auto;align-content:space-between;cursor:pointer}
@@ -167,7 +167,7 @@ const HTML = () => `<div id="enWrap">
     <div class="hd"><span>${esc(S.solar_forecast)}</span><span class="chip sm on tp" id="enFPeak">${ic('sun')}<span></span></span></div>
     <div class="ch"><span class="chip sm tp" id="enFLeft">–</span><span class="chip sm tp" id="enFTom">–</span></div>
     <svg id="enFcS" viewBox="0 0 372 142" width="372" height="142" style="margin-top:6px"></svg>
-    <div class="bands"><span><i style="background:${ENERGY.bandHigh}"></i><b id="enBand2" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandMid}"></i><b id="enBand1" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandLow}"></i><b id="enBand0" style="font-weight:400"></b></span></div>
+    <div class="bands"><span><i style="background:${ENERGY.bandHigh}"></i><b id="enBand2" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandMid}"></i><b id="enBand1" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandLow}"></i><b id="enBand0" style="font-weight:400"></b></span><span id="enBandMade" class="hide"><i style="background:linear-gradient(rgba(var(--oriel-glass),.55),rgba(var(--oriel-glass),.55)),${ENERGY.bandMid}"></i><b style="font-weight:400">${esc(S.made_so_far)}</b></span></div>
   </div>
   <div id="enCons" class="abs glass mid">
     <div class="hd"><span>${esc(S.big_consumers)}</span><small>${esc(S.energy_used)}</small></div>
@@ -226,7 +226,7 @@ const EnergyExt = {
     $('enBWarR').classList.toggle('hide', !(Number(B.warranty_cycles) > 0) || !E.packs.some((x) => isEnt(x.p.cycles)));
     $('enBatC').classList.toggle('hide', !hasBatt);
     // today tiles
-    E.tiles = [['sun', S.solar_yield, TD.solar_yield, ''], ['home2', S.house_use, TD.house_use, ''], ['down', S.grid_import, TD.grid_import, 'bad'], ['up', S.grid_export, TD.grid_export, 'good'], ['eur', S.net_cost, TD.net_cost, 'bad', true], ['bat', S.battery_charged, TD.battery_charged, '']]
+    E.tiles = [['sun', S.solar_yield, TD.solar_yield, ''], ['home2', S.house_use, TD.house_use, ''], ['down', S.grid_import, TD.grid_import, ''], ['up', S.grid_export, TD.grid_export, 'good'], ['eur', S.net_cost, TD.net_cost, 'bad', true], ['bat', S.battery_charged, TD.battery_charged, '']]
       .filter((x) => isEnt(x[2])).map((x) => {
         const d = document.createElement('div'); d.className = 'tl ' + x[3];
         d.innerHTML = `<small>${ic(x[0])}<span></span></small><b>–</b>`; d.querySelector('small span').textContent = x[1];
@@ -392,6 +392,7 @@ const EnergyExt = {
     else if (Number.isFinite(p1)) txt = t('best_tomorrow', { t: hm(new Date(p1)) });
     $('enFPeak').lastChild.textContent = txt;
     if (E.fcSig === sig) return; E.fcSig = sig;
+    $('enBandMade').classList.toggle('hide', !(this._enKwh(solY) > 0.05) || !(vals[0] > 0)); /* the pale part of Today's bar */
     const s = $('enFcS'); s.innerHTML = '';
     const bands = FC.bands && FC.bands.length === 2 ? FC.bands : [10, 20];
     const W = pw || 372, gap = pw ? 8 : 12, bw = pw ? Math.min(56, (W - 12 - (vals.length - 1) * gap) / Math.max(1, vals.length)) : 34, base = 100, max = Math.max(24, ...vals.map((v) => v || 0)), gen = this._enKwh(solY);

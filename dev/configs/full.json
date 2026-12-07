@@ -378,7 +378,7 @@
         "package": "com.example.music"
       },
       {
-        "name": "Home",
+        "name": "Close all",
         "icon": "close",
         "close_all": true
       }

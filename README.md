@@ -48,7 +48,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 
 1. Download `oriel.js` from the latest release.
 2. Copy it to `/config/www/oriel/oriel.js`.
-3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.7.5` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
+3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.7.6` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 2. Add a card and choose Oriel, or use `type: custom:oriel-shell` in a manual card.
 3. Open a section in the editor and press Auto-detect. Tick the suggestions you want, fill in the rest, and save.
 
-With nothing set you get the greeting, the clock, a plain glass house and the System page. Add things one section at a time.
+With nothing set you get the greeting, the clock, a plain glass house, a short "Set up Oriel" card that links back here, and the System page. The card goes away as soon as anything is set. Add things one section at a time.
 
 The editor groups everything into sections (General, Home, Living room and so on). Auto-detect looks at your entities and suggests matches, but nothing changes until you press Apply, and it never touches a field you have already filled. If an entity does not exist or is the wrong type, the editor warns you as you type; you can still save, and the tablet shows a dash for it. Show code editor switches to YAML at any time.
 

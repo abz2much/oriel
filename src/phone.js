@@ -64,16 +64,17 @@ const PHONE_CSS = `
 #more .mt.on{background:rgb(var(--oriel-raised));box-shadow:0 0 0 2px rgb(var(--oriel-ink))}
 /* Home */
 #wrap.phone #pgHome>*{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
+/* phone Home: the room controls first, then quick actions, Coming up, energy, the drawing and Today */
 #wrap.phone #greet{order:1;padding:2px 6px 0} #wrap.phone #greet h1{font-size:36px}
-#wrap.phone #energy{order:2;padding:16px 18px;border-radius:28px}
+#wrap.phone #energy{order:5;padding:16px 18px;border-radius:28px}
 #wrap.phone #energy .now b{font-size:28px}
 #wrap.phone #energy .big{font-size:14px;font-weight:300;margin-top:12px;line-height:1.3} #wrap.phone #energy .big small{font-size:14px;margin-left:4px}
 #wrap.phone #energy #echart,#wrap.phone #energy .ax{display:none}
-#wrap.phone #stage{order:3;height:auto;aspect-ratio:640/585;border-radius:28px;overflow:hidden;background:linear-gradient(140deg,rgba(var(--oriel-glass),.3),rgba(var(--oriel-glass),.08));border:1px solid rgba(var(--oriel-glass),.5);flex:none}
+#wrap.phone #stage{order:6;height:auto;aspect-ratio:640/585;border-radius:28px;overflow:hidden;background:linear-gradient(140deg,rgba(var(--oriel-glass),.3),rgba(var(--oriel-glass),.08));border:1px solid rgba(var(--oriel-glass),.5);flex:none}
 #wrap.phone #cu{order:4;padding-bottom:6px}
-#wrap.phone #room{order:5;max-height:none;display:flex}
-#wrap.phone #today{order:6;padding:14px 14px 14px}
-#wrap.phone #qa{order:7;display:grid;grid-template-columns:1fr 1fr!important;gap:10px;padding:14px;margin-top:0}
+#wrap.phone #setup{order:2} #wrap.phone #room{order:2;max-height:none;display:flex}
+#wrap.phone #today{order:7;padding:14px 14px 14px}
+#wrap.phone #qa{order:3;display:grid;grid-template-columns:1fr 1fr!important;gap:10px;padding:14px;margin-top:0}
 #wrap.phone #qa.hide{display:none}
 #wrap.phone #qa .hd{position:static;grid-column:1/-1;color:rgb(var(--oriel-on-dark));padding:0 2px}
 #wrap.phone #qa .qa{min-height:84px}
@@ -139,7 +140,7 @@ const PHONE_CSS = `
 #wrap.phone #pgEnergy .z,#wrap.phone #enTg .tl b.z{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))} #wrap.phone :is(#enHpW,#enCTot).z{color:rgba(var(--oriel-on-dark),.6)} /* zero amounts: the soft colour of their unit */
 /* invisible tap areas that reached into the next control: Home's heating rows meet halfway (their rows are 42 px apart);
    the Security header chips and Nova's status chip keep their 46 px area, moved up clear of the row below */
-#wrap.phone #heat :is(.l,.round.sm)::after{top:-4px;bottom:-4px} #wrap.phone #heat .boost::after{top:-2px}
+#wrap.phone #heat .l::after{top:-4px;bottom:-4px}
 #wrap.phone :is(#scOpenChip,#scTamper)::after{top:calc(min(0px,calc(50% - 23px)) - 5px);bottom:calc(min(0px,calc(50% - 23px)) + 5px)}
 #wrap.phone #nvQs::after{top:calc(min(0px,calc(50% - 23px)) - 3px);bottom:calc(min(0px,calc(50% - 23px)) + 3px)}
 #wrap.phone #enFc .ch{flex-wrap:wrap}
