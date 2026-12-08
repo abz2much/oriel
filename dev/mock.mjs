@@ -9,6 +9,13 @@ export const STATES = {
   'climate.ground_floor': ['heat', { friendly_name: 'Ground floor', current_temperature: 20.5, temperature: 21, hvac_action: 'heating', min_temp: 5, max_temp: 30, hvac_modes: ['heat', 'off'] }],
   'climate.first_floor': ['heat', { friendly_name: 'First floor', current_temperature: 18.5, temperature: 19, hvac_action: 'idle', min_temp: 5, max_temp: 30, hvac_modes: ['heat', 'off'] }],
   'climate.spare_room': ['unavailable', { friendly_name: 'Spare room' }],
+  'sensor.ground_floor_next_time': [new Date(Date.now() + 5 * 3600e3).toISOString(), { device_class: 'timestamp', friendly_name: 'Ground floor next change' }],
+  'sensor.ground_floor_next_temperature': ['21.5', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'Ground floor next temperature' }],
+  'sensor.first_floor_next_time': [new Date(Date.now() + 3600e3).toISOString(), { device_class: 'timestamp', friendly_name: 'First floor next change' }],
+  'sensor.first_floor_next_temperature': ['19', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'First floor next temperature' }],
+  'sensor.office_temperature': ['22.3', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'Office temperature' }],
+  'sensor.office_humidity': ['48', { device_class: 'humidity', unit_of_measurement: '%', friendly_name: 'Office humidity' }],
+  'sensor.kitchen_humidity': ['61', { device_class: 'humidity', unit_of_measurement: '%', friendly_name: 'Kitchen humidity' }],
   // family page
   'todo.shopping': ['13', { friendly_name: 'Shopping list' }],
   'todo.chores': ['3', { friendly_name: 'Chores' }],

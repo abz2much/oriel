@@ -50,7 +50,7 @@ export const DEFAULT_CONFIG = {
     snapshot_seconds: 30, events_hours: 12, event_rows: 4,
   },
   climate: {
-    weather: '', thermostats: [], rooms: [],
+    weather: '', thermostats: [], rooms: [], dial_min: '', dial_max: '', /* dial range: empty is 12–28 °C */
     boost: { start: '', cancel: '', timer: '', switch: '', label: '' }, /* empty: the Home room panel boost */
   },
   family: { shopping: '', todo: '', calendars: [], bins: [], reminders: true },

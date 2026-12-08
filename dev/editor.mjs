@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { mkStates } from './mock.mjs';
 import { ED } from '../src/strings.js';
+import { detect } from '../src/editor/detect.js';
+import { SECTIONS } from '../src/editor/schema.js';
 
 const cfgFile = process.argv[2] || 'dev/configs/full.json';
 const input = Object.assign({ type: 'custom:oriel-shell' }, JSON.parse(fs.readFileSync(cfgFile, 'utf8')));
@@ -134,6 +136,41 @@ await R(() => window.__ed.shadowRoot.querySelector('.dlg .ok').click()); await p
 out = await R(() => window.__out[window.__out.length - 1]);
 const fam = (out && out.family) || {};
 check('family auto-detect applies on Apply (bins get a colour and stay out of calendars; weak guesses stay unticked)', !!(fam.bins && fam.bins.some((b) => b.colour === 'black') && fam.calendars && !fam.calendars.some((c) => /bin_/.test(c.entity))), JSON.stringify(Object.keys(fam)));
+// 5c. Climate settings for the dials (Climate page redesign): next change, dial range, room humidity; auto-detect by device or name
+{
+  const climateSec = SECTIONS.find((x) => x.key === 'climate'), th = climateSec.groups.find((g) => g.key === 'thermostats');
+  const thItem = th.lists[0].item.fields.map((f) => f.name), thFields = th.fields.map((f) => f.name);
+  const roomItem = climateSec.groups.find((g) => g.key === 'rooms').lists[0].item.fields.map((f) => f.name);
+  const houseRooms = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.floors').item.lists[0].item.fields.map((f) => f.name);
+  check('climate: thermostats have next_time and next_temperature', thItem.includes('next_time') && thItem.includes('next_temperature'), thItem);
+  check('climate: dial_min and dial_max fields', thFields.includes('dial_min') && thFields.includes('dial_max'), thFields);
+  check('climate: rooms and house plan rooms have humidity', roomItem.includes('humidity') && houseRooms.includes('humidity'), [roomItem, houseRooms]);
+  check('climate: the new fields have labels', ['climate.thermostats.next_time', 'climate.thermostats.next_temperature', 'climate.dial_min', 'climate.dial_max', 'climate.rooms.humidity', 'home.house.floors.rooms.humidity'].every((k) => ED[k]), ['climate.thermostats.next_time', 'climate.dial_min', 'climate.rooms.humidity', 'home.house.floors.rooms.humidity'].map((k) => ED[k]));
+  // by name: no device data
+  const st = mkStates();
+  const sug = detect('climate', { type: 'custom:oriel-shell' }, { states: st });
+  const tItems = (sug.find((x) => x.path === 'thermostats') || {}).items || [];
+  const gf = tItems.find((i) => i.entity === 'climate.ground_floor') || {};
+  check('climate auto-detect: next-change sensors matched to their thermostat by name', gf.next_time === 'sensor.ground_floor_next_time' && gf.next_temperature === 'sensor.ground_floor_next_temperature', gf);
+  const rItems = (sug.find((x) => x.path === 'rooms') || {}).items || [];
+  const office = rItems.find((i) => i.temperature === 'sensor.office_temperature') || {};
+  check('climate auto-detect: a room humidity sensor paired by name', office.humidity === 'sensor.office_humidity', office);
+  // by device: names that do not match, same device
+  const st2 = Object.assign({}, st, {
+    'climate.hall_neo': { entity_id: 'climate.hall_neo', state: 'heat', attributes: { friendly_name: 'Hall' } },
+    'sensor.hall_thermo_profile_next_time': { entity_id: 'sensor.hall_thermo_profile_next_time', state: new Date(Date.now() + 3600e3).toISOString(), attributes: { device_class: 'timestamp' } },
+    'sensor.hall_thermo_profile_next_temperature': { entity_id: 'sensor.hall_thermo_profile_next_temperature', state: '20', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+    'sensor.landing_ps_temperature': { entity_id: 'sensor.landing_ps_temperature', state: '19', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+    'sensor.landing_ts_humidity': { entity_id: 'sensor.landing_ts_humidity', state: '50', attributes: { device_class: 'humidity', unit_of_measurement: '%' } },
+  });
+  const ents = { 'climate.hall_neo': { device_id: 'd1' }, 'sensor.hall_thermo_profile_next_time': { device_id: 'd1' }, 'sensor.hall_thermo_profile_next_temperature': { device_id: 'd1' }, 'sensor.landing_ps_temperature': { device_id: 'd2', area_id: 'landing' }, 'sensor.landing_ts_humidity': { device_id: 'd3', area_id: 'landing' } };
+  const sug2 = detect('climate', { type: 'custom:oriel-shell' }, { states: st2, entities: ents });
+  const hall = (((sug2.find((x) => x.path === 'thermostats') || {}).items) || []).find((i) => i.entity === 'climate.hall_neo') || {};
+  check('climate auto-detect: next-change sensors matched by device', hall.next_time === 'sensor.hall_thermo_profile_next_time' && hall.next_temperature === 'sensor.hall_thermo_profile_next_temperature', hall);
+  const land = (((sug2.find((x) => x.path === 'rooms') || {}).items) || []).find((i) => i.temperature === 'sensor.landing_ps_temperature') || {};
+  check('climate auto-detect: humidity paired by area when the device differs', land.humidity === 'sensor.landing_ts_humidity', land);
+  check('climate auto-detect: room suggestions stay unticked', (sug.find((x) => x.path === 'rooms') || {}).strong === false);
+}
 await clickText('.tg', 'Climate'); await p.waitForTimeout(100);
 await clickText('.tabs button', 'Thermostats'); await p.waitForTimeout(100);
 await clickText('.add', 'Add thermostat'); await p.waitForTimeout(100);

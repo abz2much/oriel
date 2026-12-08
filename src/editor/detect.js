@@ -112,6 +112,22 @@ function whyOf(d, sc) {
   return p.join(' · ');
 }
 const fname = (st) => (st.attributes && st.attributes.friendly_name) || st.entity_id.split('.')[1].replace(/_/g, ' ');
+/* two entities belong together: the same device (hass.entities, when Home Assistant gives it), else the second is named after the first */
+const reg = (hass, id) => (hass.entities && hass.entities[id]) || {};
+const objectId = (id) => id.split('.')[1];
+function kin(hass, a, b) {
+  const da = reg(hass, a).device_id, db = reg(hass, b).device_id;
+  if (da && db) return da === db;
+  return objectId(b).startsWith(objectId(a) + '_');
+}
+/* a room temperature sensor's humidity: same device, else same area, else the same name with "humidity" for "temperature" */
+function pairHumidity(hass, temp, hums) {
+  const r = reg(hass, temp);
+  if (r.device_id) { const d = hums.find((h) => reg(hass, h).device_id === r.device_id); if (d) return d; }
+  if (r.area_id) { const a = hums.filter((h) => reg(hass, h).area_id === r.area_id); if (a.length === 1) return a[0]; }
+  const n = 'sensor.' + objectId(temp).replace('temperature', 'humidity');
+  return hums.includes(n) ? n : '';
+}
 function listDetect(l, obj, hass, inUse) {
   const S = hass.states, ids = Object.keys(S).filter((id) => !inUse.has(id)).sort(), dc = (id) => (S[id].attributes || {}).device_class;
   const find = (prefix, word) => ids.find((x) => x.startsWith('binary_sensor.' + prefix) && x.includes(word));
@@ -130,9 +146,18 @@ function listDetect(l, obj, hass, inUse) {
   } else if (l.detect === 'batteries') {
     items = ids.filter((id) => id.startsWith('sensor.') && dc(id) === 'battery').map((id) => ({ name: fname(S[id]), entity: id }));
   } else if (l.detect === 'thermostats') {
-    items = ids.filter((id) => id.startsWith('climate.')).slice(0, 4).map((id) => ({ name: fname(S[id]), entity: id }));
+    /* the next scheduled change: sensors with "next" in their ID on the thermostat's device, else named after it */
+    const nexts = ids.filter((id) => id.startsWith('sensor.') && id.includes('next'));
+    items = ids.filter((id) => id.startsWith('climate.')).slice(0, 4).map((id) => {
+      const it = { name: fname(S[id]), entity: id }, mine = nexts.filter((x) => kin(hass, id, x));
+      const tm = mine.find((x) => dc(x) === 'timestamp'), tp = mine.find((x) => dc(x) === 'temperature' || /°/.test((S[x].attributes || {}).unit_of_measurement || ''));
+      if (tm) it.next_time = tm; if (tp) it.next_temperature = tp; return it;
+    });
   } else if (l.detect === 'rooms') {
-    items = ids.filter((id) => id.startsWith('sensor.') && dc(id) === 'temperature').slice(0, 8).map((id) => ({ name: fname(S[id]), temperature: id }));
+    const hums = ids.filter((id) => id.startsWith('sensor.') && dc(id) === 'humidity');
+    items = ids.filter((id) => id.startsWith('sensor.') && dc(id) === 'temperature' && !id.includes('next')).slice(0, 8).map((id) => {
+      const it = { name: fname(S[id]), temperature: id }, h = pairHumidity(hass, id, hums); if (h) it.humidity = h; return it;
+    });
   } else if (l.detect === 'bins' || l.detect === 'calendars') {
     const isBin = (id) => /bin|waste|collection|recycl|refuse|rubbish/.test(id + ' ' + fname(S[id]).toLowerCase());
     const cals = ids.filter((id) => id.startsWith('calendar.') && isBin(id) === (l.detect === 'bins')).slice(0, 8);
