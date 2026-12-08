@@ -189,7 +189,7 @@ home:
     walls: { left: wall, right: wall }   # party: joined to a neighbour, no windows
     solar_panels: auto     # auto, back, front or none
     plot: { back_garden: 5, front_garden: 1.8, driveway: right }   # driveway: none, left or right
-    kit: { side: back }    # wall for the inverter and batteries: back, front, left or right; at: distance along it
+    kit: { side: back }    # wall for the inverter and batteries: back, front, left or right; at: where they start
     openings:
       - { floor: 0, side: front, from: 7, to: 8, type: door }
     floors:
@@ -214,11 +214,11 @@ home:
 ```
 
 - **Room type** picks the furniture and the floor: `kitchen`, `living`, `dining`, `bedroom`, `bathroom`, `toilet`, `hall`, `landing`, `stairs`, `utility`, `office`, `storage` or `other` (the default). Furniture is left out of a room too small for it. Stairs downstairs are drawn as steps; upstairs as the stairwell with a rail.
-- **Doors and windows are automatic.** An inside wall gets a door where one side is a hall, landing or stairs; where stairs meet a hall or landing the wall is left open. Outside walls get windows, except a wall marked `party`. `openings` sets your own outside doors and windows instead, `from` and `to` in plan units along that wall (from the left for front and back, from the back for left and right); a front door also gets a path to the garden edge.
+- **Doors and windows are automatic.** An inside wall gets a door where one side is a hall, landing or stairs; where stairs meet a hall or landing the wall is left open. Outside walls get windows, except a wall marked `party`. `openings` sets your own outside doors and windows instead, `from` and `to` in plan units along that wall (x for front and back, y for left and right, the same numbers as the rooms' `rect`); a front door also gets a path to the garden edge.
 - **Labels.** A room with a temperature or presence sensor gets a name label, and a soft glow on its floor while someone is there. Rooms without sensors have no label. `pill: false` hides a label and `pill_offset: [x, y]` nudges it.
 - Two rooms can share a presence sensor (a kitchen and a dining area, say) so they light up together.
-- **Solar panels** sit on the roof when a solar power entity is set (`solar_panels: auto`), or on the slope you choose; they light up while the panels produce. **The inverter and batteries** appear on the `kit` wall when the matching energy entities are set, one cabinet per battery charge sensor (up to three), each filling with its charge and coloured by charging or powering the house (`energy_kit: false` hides them). Tap the panels for solar power and the batteries for their charge.
-- `view: back` turns the house round. `mirror: true` flips the plan left to right, sides and driveway included. `roof: false` hides the roof. `colour` sets a room's floor shade.
+- **Solar panels** sit on the roof when a solar power entity is set (`solar_panels: auto`), or on the slope you choose; they light up while the panels produce. **The inverter and batteries** appear on the `kit` wall, starting at `kit.at` (measured like `openings`; empty: the middle of the ground floor's wall), when the matching energy entities are set, one cabinet per battery charge sensor (up to three), each filling with its charge and coloured by charging or powering the house (`energy_kit: false` hides them). Tap the panels for solar power and the batteries for their charge.
+- `view: back` turns the house round. `mirror: true` flips the plan left to right, sides and driveway included. `roof: false` hides the roof. `colour` sets a room's floor shade (a colour such as `#e8dccb` or `rgb(232, 220, 203)`; anything else is ignored).
 - `furniture` still takes extra boxes, `{ rect: [...], floor: 0, height: 10 }`, or stairs, `{ type: stairs, rect: [...], steps: 7 }`.
 - Power is no longer drawn on Home: the grid pole, the cables, the moving dots and the kW tags are gone. The Energy page shows where power is flowing.
 - Older configs keep working: rooms without a type are `other`, and with no garden, kit or view set you get a house with a plain lawn edge, seen from the front.

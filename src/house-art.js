@@ -64,7 +64,7 @@ function draw(plan, q, k) {
     }
     s += fence(xL, yB, xR, yB) + fence(xL, yB, xL, g0.y0 - pd) + fence(xR, yB, xR, g0.y0 - pd);
   }
-  plan.openings.filter((o) => o.floor === 0 && o.side === 'front' && o.type === 'door').forEach((o) => { s += flat(o.from, g0.y1, o.to, yF, -.27 * u, `fill="${A.path}"`); });
+  plan.openings.filter((o) => o.floor === plan.floors[0].level && o.side === 'front' && o.type === 'door').forEach((o) => { s += flat(o.from, g0.y1, o.to, yF, -.27 * u, `fill="${A.path}"`); });
   s += '</g>';
   if (P0.driveway !== 'none') {
     const a = P0.driveway === 'left' ? g0.x0 - 3.1 * u : g0.x1 + .25 * u, b = a + 2.85 * u, y0 = P0.back > 0 ? g0.y0 - Math.min(1.2 * u, P0.back) : g0.y0;
@@ -77,7 +77,7 @@ function draw(plan, q, k) {
   // inverter and batteries
   let kit = null, kitSvg = '', hits = ''; /* tap areas go last, above everything drawn */
   if (plan.kit) {
-    const K = plan.kit, o = { back: [g0.x0 + K.at, g0.y0, 1, 0, 0, -1], front: [g0.x0 + K.at, g0.y1, 1, 0, 0, 1], left: [g0.x0, g0.y0 + K.at, 0, 1, -1, 0], right: [g0.x1, g0.y0 + K.at, 0, 1, 1, 0] }[K.side];
+    const K = plan.kit, o = { back: [K.at, g0.y0, 1, 0, 0, -1], front: [K.at, g0.y1, 1, 0, 0, 1], left: [g0.x0, K.at, 0, 1, -1, 0], right: [g0.x1, K.at, 0, 1, 1, 0] }[K.side];
     const L = (a, t) => [o[0] + o[2] * a + o[4] * t, o[1] + o[3] * a + o[5] * t];
     const kbox = (a0, a1, t0, t1, z0, z1, c) => { const p = L(a0, t0), r = L(a1, t1); return box(Math.min(p[0], r[0]), Math.min(p[1], r[1]), Math.max(p[0], r[0]), Math.max(p[1], r[1]), z0, z1, c); };
     const start = pts.length; let ledSvg = '';
@@ -128,7 +128,7 @@ function draw(plan, q, k) {
     // walls, furniture and older furniture boxes, back to front
     const items = [];
     const T = .08 * u;
-    wallPieces(fl, plan, fi).forEach((w) => {
+    wallPieces(fl, plan, fl.level).forEach((w) => {
       if (w.kind === 'door') return;
       const h = w.y0 === w.y1, x0 = h ? w.x0 : w.x0 - T, x1 = h ? w.x1 : w.x0 + T, y0 = h ? w.y0 - T : w.y0, y1 = h ? w.y0 + T : w.y1;
       const svg = w.kind === 'window'
@@ -136,14 +136,14 @@ function draw(plan, q, k) {
         : box(x0, y0, x1, y1, z, z + WALL_H * u, [A.wallT, A.wallL, A.wallR]);
       items.push({ k: (w.x0 + w.x1 + w.y0 + w.y1) / 2 / u, svg: '<g data-part="wall">' + svg + '</g>' });
     });
-    if (!plan.empty) fl.rooms.forEach((r) => furnitureFor(r, u, fi > 0).forEach((b) => {
+    if (!plan.empty) fl.rooms.forEach((r) => furnitureFor(r, u, fl.level > 0).forEach((b) => {
       let svg;
       if (b.mat === 'rug') svg = flat(b.x0, b.y0, b.x1, b.y1, z + .01 * u, `fill="${A.rug}"`);
       else if (b.mat === 'void') svg = flat(b.x0, b.y0, b.x1, b.y1, z + .01 * u, `fill="${A.voidT}"`);
       else svg = box(b.x0, b.y0, b.x1, b.y1, z + b.h0, z + b.h1, b.mat === 'wood' && b.h1 > .8 * u ? [A.wood, A.wood2L, A.wood2R] : MAT[b.mat] || MAT.white);
       items.push({ k: b.mat === 'rug' || b.mat === 'void' ? -1e9 : (b.x0 + b.x1 + b.y0 + b.y1) / 2 / u, svg: '<g data-part="furn">' + svg + '</g>' });
     }));
-    plan.furniture.filter((f) => f.floor === fi).forEach((f) => {
+    plan.furniture.filter((f) => f.floor === fl.level).forEach((f) => {
       let svg = '';
       if (f.stairs) for (let i = 0; i < f.steps; i++) { const y1 = f.y + f.d - i * f.d / f.steps; svg += box(f.x, y1 - f.d / f.steps, f.x + f.w, y1, z, z + (i + 1) * WALL_H * 1.6 * u / f.steps, MAT.step); }
       else svg = box(f.x, f.y, f.x + f.w, f.y + f.d, z, z + f.h, MAT.wood);

@@ -16,6 +16,8 @@ const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim(
 const fin = (v) => Number.isFinite(num(v));
 const rectOk = (r) => Array.isArray(r) && r.length === 4 && r.every(fin) && num(r[2]) > 0 && num(r[3]) > 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* a room colour must look like a colour: it goes into the drawing's markup */
+const colourOk = (v) => typeof v === 'string' && /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\(\s*[\d.,%\s/]+\)|[a-z]{3,20})$/i.test(v.trim());
 const flipSide = (s, fx, fy) => (fx && s === 'left' ? 'right' : fx && s === 'right' ? 'left' : fy && s === 'front' ? 'back' : fy && s === 'back' ? 'front' : s);
 
 /* home.house -> the plan the drawing uses. ctx: { hasSolar, hasBatt, packs } from the energy settings. */
@@ -24,16 +26,20 @@ export function normalisePlan(house, ctx) {
   const roomOf = (r) => ({
     name: String(r.name == null ? '' : r.name), type: TYPES.includes(r.type) ? r.type : 'other',
     x: num(r.rect[0]), y: num(r.rect[1]), w: num(r.rect[2]), d: num(r.rect[3]),
-    temperature: r.temperature, presence: r.presence, pill: r.pill, pill_offset: r.pill_offset, colour: r.colour,
+    temperature: r.temperature, presence: r.presence, pill: r.pill, pill_offset: r.pill_offset, colour: colourOk(r.colour) ? r.colour.trim() : undefined,
   });
-  let floors = (Array.isArray(h.floors) ? h.floors : []).filter((f) => f && typeof f === 'object' && Array.isArray(f.rooms))
-    .map((f) => f.rooms.filter((r) => r && typeof r === 'object' && rectOk(r.rect)).map(roomOf)).filter((rs) => rs.length).slice(0, 2);
+  /* up to two floors; each keeps its level (0 ground, 1 first) even when the other has no valid room yet */
+  let levels = (Array.isArray(h.floors) ? h.floors : []).filter((f) => f && typeof f === 'object' && Array.isArray(f.rooms)).slice(0, 2)
+    .map((f) => f.rooms.filter((r) => r && typeof r === 'object' && rectOk(r.rect)).map(roomOf));
+  let floors = levels.filter((rs) => rs.length);
+  levels = levels.map((rs, i) => (rs.length ? i : -1)).filter((i) => i >= 0);
   const empty = !floors.length;
-  if (empty) floors = [0, 1].map(() => [{ name: '', type: 'other', x: 0, y: 0, w: 10, d: 6 }]);
+  if (empty) { floors = [0, 1].map(() => [{ name: '', type: 'other', x: 0, y: 0, w: 10, d: 6 }]); levels = [0, 1]; }
   const all = floors.flat();
   const X0 = Math.min(...all.map((r) => r.x)), Y0 = Math.min(...all.map((r) => r.y));
   const W = Math.max(...all.map((r) => r.x + r.w)), D = Math.max(...all.map((r) => r.y + r.d));
   const unit = Math.max(W - X0, D - Y0) / 10;
+  const g0 = { x0: Math.min(...floors[0].map((r) => r.x)), x1: Math.max(...floors[0].map((r) => r.x + r.w)), y0: Math.min(...floors[0].map((r) => r.y)), y1: Math.max(...floors[0].map((r) => r.y + r.d)) }; /* the lowest floor, before any flip */
   const back = h.view === 'back', fx = !!h.mirror !== back, fy = back; /* mirror flips left-right; the back view turns the house round */
   const tx = (x, w) => (fx ? X0 + W - x - w : x), ty = (y, d) => (fy ? Y0 + D - y - d : y);
   floors.forEach((rs) => rs.forEach((r) => { r.x = tx(r.x, r.w); r.y = ty(r.y, r.d); }));
@@ -62,10 +68,12 @@ export function normalisePlan(house, ctx) {
     /* the kit's length along the wall, as house-art.js draws it: inverter 0.9, packs from 1.2 (0 without one), 0.7 apart, 0.55 wide */
     const kw = unit * (batt ? (inverter ? 1.2 : 0) + (packs - 1) * 0.7 + 0.55 : inverter ? 0.9 : 0);
     const k = h.kit || {}, side0 = SIDES.includes(k.side) ? k.side : 'back';
-    const len = (s) => (s === 'front' || s === 'back' ? W - X0 : D - Y0);
-    let at = fin(k.at) ? num(k.at) : (len(side0) - kw) / 2;
-    at = clamp(at, 0, Math.max(0, len(side0) - kw));
-    if (((side0 === 'front' || side0 === 'back') && fx) || ((side0 === 'left' || side0 === 'right') && fy)) at = len(side0) - at - kw;
+    /* at: where the kit starts, in plan units along that wall (x for front and back, y for left and right), like openings; kept on the lowest floor's wall */
+    const alongX = side0 === 'front' || side0 === 'back', lo = alongX ? g0.x0 : g0.y0, hi = alongX ? g0.x1 : g0.y1;
+    let at = fin(k.at) ? num(k.at) : lo + (hi - lo - kw) / 2;
+    at = clamp(at, lo, Math.max(lo, hi - kw));
+    if (alongX && fx) at = X0 + W - at - kw;
+    if (!alongX && fy) at = Y0 + D - at - kw;
     kit = { side: flipSide(side0, fx, fy), at, inverter, batt, packs };
   }
   // garden and driveway
@@ -82,7 +90,8 @@ export function normalisePlan(house, ctx) {
   return {
     W, D, X0, Y0, unit, empty, walls, openings, panels, kit, plot, furniture, roof: h.roof !== false,
     grid: { columns: clamp(Math.round(num(c.grid && c.grid.columns)) || 5, 1, 12), rows: clamp(Math.round(num(c.grid && c.grid.rows)) || 3, 1, 6) },
-    floors: floors.map((rooms, i) => ({ z: i * GAP * unit, rooms, outline: { x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)), x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.d)) } })),
+    flip: { x: fx, y: fy },
+    floors: floors.map((rooms, i) => ({ level: levels[i], z: levels[i] * GAP * unit, rooms, outline: { x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)), x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.d)) } })),
   };
 }
 
@@ -123,7 +132,10 @@ export function wallPieces(floor, plan, floorIndex) {
         const party = plan.walls[side] === 'party' && ((side === 'left' && Math.abs(t.c - plan.X0) < EPS) || (side === 'right' && Math.abs(t.c - plan.W) < EPS));
         const op = plan.openings.find((o) => o.floor === floorIndex && o.side === side && m > o.from && m < o.to);
         if (op) kind = op.type;
-        else if (!party && !plan.empty) { const bay = 2.2 * u, f = (((m % bay) + bay) % bay) / bay; if (f >= 0.32 && f <= 0.77) kind = 'window'; }
+        else if (!party && !plan.empty) {
+          /* bays measured from the floor's own corner (the far one when that axis is flipped), so the pattern moves and mirrors with the plan */
+          const O = floor.outline, fl = t.o === 'h' ? plan.flip && plan.flip.x : plan.flip && plan.flip.y, d = t.o === 'h' ? (fl ? O.x1 - m : m - O.x0) : (fl ? O.y1 - m : m - O.y0);
+          const bay = 2.2 * u, f = (((d % bay) + bay) % bay) / bay; if (f >= 0.32 && f <= 0.77) kind = 'window'; }
       }
       out.push(t.o === 'h' ? { x0: p0, y0: t.c, x1: p1, y1: t.c, kind, side } : { x0: t.c, y0: p0, x1: t.c, y1: p1, kind, side });
     }

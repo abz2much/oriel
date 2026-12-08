@@ -59,7 +59,6 @@ function surfaces(v) {
   s['tab bar'] = over(s.page, mix(v['sheet-a'], v['sheet-b'], 0.5), 0.96); /* the phone tab bar: the sheet panel colours at .96 over the page */
   s['sheet tile'] = over(s.sheet, v.glass, 0.55); /* a tile in the phone More sheet */
   s['room label'] = over(s.page, v.glass, 0.78);
-  s['power tag'] = over(s.page, v.tag, 0.9);
   /* the tablet rail (0.6.0): its fill at .86 over the page, and the chip that slides to the active item */
   s.rail = over(s.page, v.rail, 0.86); s.chip = v.chip;
   /* the phone bar (0.6.0) is glass over whatever card is under it: every surface above is a possible backdrop. The bubble's three gradient stops sit on the bar. */
@@ -90,7 +89,6 @@ function pairs(v, dark, classic, S) {
   add('text', v['on-accent'], 1, 'accent button', 4.5);
   add('text', v['on-nova'], 1, 'nova panel', 4.5); add('text', v['on-nova'], 1, 'nova bubble', 4.5); add('placeholder (70%)', v['on-nova'], 0.7, 'nova bubble', 4.5);
   add('text', v['on-dark'], 1, 'my bubble', 4.5);
-  add('label (72%)', v['on-dark'], 0.72, 'power tag', 4.5); add('value', v['on-dark'], 1, 'power tag', 4.5);
   for (const k in STATE) add(`state "${k}" (large)`, st(STATE[k][1]), 1, 'glass mid', 3);
   /* Climate and Family: the add boxes, the ticked circle, the bin 'tomorrow' chip, chart lines on glass */
   add('placeholder (75%)', v.ink, 0.75, 'raised', 4.5); /* the ticked circle is ink-on-accent on accent-fill: the 'chip on' pair */

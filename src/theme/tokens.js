@@ -33,34 +33,11 @@ export const ROLE = {
   bad: '154,58,29', /* bad or alert text on glass */
   'bad-bg': '255,217,207', /* alert chip, tile and hero fill */
   'bad-strong': '192,57,43', /* alert rings, open-sensor dots */
-  room: '241,234,223', /* house room tint */
-  'house-wall': '255,250,242', /* house wall gradient */
 };
 
 export const VARIANT = {
   'raised-lo': ['228,220,210', 'raised'], /* bottom of the raised button gradient */
-  'room-2': ['236,227,216', 'room'],
-  'room-3': ['228,217,204', 'room'],
-  'room-4': ['221,208,194', 'room'],
-  'room-5': ['239,231,220', 'room'],
-  'room-6': ['233,223,210', 'room-2'],
-  slab: ['232,223,211', 'room-2'], /* slab front faces */
-  'house-side': ['207,195,181', 'room'], /* slab sides, energy-kit right faces */
-  'floor-side': ['217,205,191', 'house-side'], /* upper floor sides */
-  'house-line': ['120,100,82', 'ink'], /* floor board lines */
-  'house-pole': ['107,93,81', 'ink'], /* grid pole */
-  'house-shadow': ['74,58,46', 'shadow'], /* shadow under the house */
   'house-label': ['74,63,55', 'ink'], /* secondary text in room labels */
-  'accent-glow': ['212,239,166', 'accent-hi'], /* centre of the "someone here" room glow */
-  'kit-top': ['244,241,236', 'raised'], /* energy-kit cube tops */
-  'kit-top-2': ['251,250,247', 'kit-top'], /* battery cabinet top */
-  'kit-top-3': ['241,237,230', 'kit-top'], /* home box top */
-  'kit-left': ['220,213,203', 'raised-lo'], /* energy-kit cube left faces */
-  'kit-left-3': ['227,221,211', 'kit-left'], /* battery cabinet left face */
-  'kit-left-2': ['212,204,192', 'kit-left'], /* home box left face */
-  'kit-side': ['201,192,180', 'house-side'], /* inverter right face */
-  'kit-right': ['207,199,187', 'house-side'], /* battery cabinet right face */
-  'kit-shade': ['191,181,168', 'house-side'], /* home-box right face */
   'nova-a': ['196,229,148', 'accent-hi'], /* Nova chat panel gradient start */
   'nova-b': ['150,188,98', 'accent-lo'], /* Nova chat panel gradient end */
   'on-nova': ['28,42,15', 'on-accent'], /* text on the Nova panel */
@@ -69,7 +46,6 @@ export const VARIANT = {
   'accent-fill': ['185,220,138', 'accent'], /* selected and "on" fills that carry text */
   'ink-on-accent': ['31,26,23', 'on-accent'], /* plain text on accent fills (Classic: same as ink) */
   'ink-fill': ['31,26,23', 'dark-b'], /* solid dark buttons and toasts on glass (Boost, Clear, OK) */
-  tag: ['31,26,23', 'dark-b'], /* dark power tags on the house drawing */
   pill: ['91,77,67', 'dark-a'], /* people initials in the header */
   off: ['154,144,136', 'ink'], /* "off" dots and LEDs */
   'off-2': ['184,175,164', 'off'], /* room label dot when nobody is there */

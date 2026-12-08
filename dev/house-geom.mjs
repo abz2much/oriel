@@ -213,5 +213,35 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
   check('art: walls and furniture drawn', a.svg.includes('data-part="wall"') && a.svg.includes('data-part="furn"') && a.svg.includes('data-part="plot"') && a.svg.includes('data-part="kit"') && a.svg.includes('data-part="roof"'));
 }
 
+
+// ---- review minors: measuring, windows, a missing ground floor, room colours
+{
+  const shift = (h, dx) => { const c = clone(h); c.floors.forEach((f) => f.rooms.forEach((r) => { r.rect[0] += dx; })); return c; };
+  const S = (extra, ctx) => normalisePlan(Object.assign(shift(BASE, 20), extra || {}), ctx || CTX);
+  check('kit: at is a plan position along the wall, like openings (plan starting at x 20)', near(S({ kit: { side: 'back', at: 23 } }).kit.at, 23), S({ kit: { side: 'back', at: 23 } }).kit);
+  check('kit: the middle of a plan starting at x 20', near(S({ kit: { side: 'back' } }).kit.at, 20 + (10 - 2.45) / 2), S({ kit: { side: 'back' } }).kit);
+  check('kit: mirror keeps the same spot from the other end', near(S({ mirror: true, kit: { side: 'back', at: 21 } }).kit.at, 20 + 30 - 21 - 2.45 - 0, 1e-6) || near(S({ mirror: true, kit: { side: 'back', at: 21 } }).kit.at, 26.55), S({ mirror: true, kit: { side: 'back', at: 21 } }).kit);
+  const big = { floors: [{ rooms: [{ name: 'K', type: 'kitchen', rect: [0, 0, 6, 6] }] }, { rooms: [{ name: 'B', type: 'bedroom', rect: [0, 0, 10, 6] }] }] };
+  check('kit: stays on the ground floor\'s wall when the upper floor is bigger', near(normalisePlan(Object.assign(clone(big), { kit: { side: 'back', at: 99 } }), CTX).kit.at, 6 - 2.45), normalisePlan(Object.assign(clone(big), { kit: { side: 'back', at: 99 } }), CTX).kit);
+  const kinds = (plan, side) => wallPieces(plan.floors[0], plan, plan.floors[0].level).filter((q) => q.side === side).sort((a, b) => a.x0 - b.x0 || a.y0 - b.y0).map((q) => q.kind).join(',');
+  check('windows: the same pattern when the plan starts at x 20', kinds(P(), 'front') === kinds(S(), 'front'), [kinds(P(), 'front'), kinds(S(), 'front')]);
+  check('windows: the pattern mirrors with the plan', kinds(P({ mirror: true }), 'front') === kinds(P(), 'front').split(',').reverse().join(','), [kinds(P(), 'front'), kinds(P({ mirror: true }), 'front')]);
+  const noGround = normalisePlan({ floors: [{ rooms: [{ name: 'X', rect: 'bad' }] }, { rooms: [{ name: 'Bed', type: 'bedroom', rect: [0, 0, 10, 6] }] }], openings: [{ floor: 1, side: 'front', from: 2, to: 4, type: 'door' }] }, CTX);
+  check('no valid ground room: the first floor stays the first floor (level 1, raised)', noGround.floors.length === 1 && noGround.floors[0].level === 1 && noGround.floors[0].z > 0, noGround.floors.map((f) => [f.level, f.z]));
+  check('no valid ground room: first-floor openings still apply', wallPieces(noGround.floors[0], noGround, noGround.floors[0].level).some((q) => q.kind === 'door' && q.side === 'front'));
+  const col = (c) => houseSvg(normalisePlan({ floors: [{ rooms: [{ name: 'K', type: 'kitchen', rect: [0, 0, 10, 6], colour: c }] }] }, CTX), { x: -300, y: -280, w: 760, h: 800 }).svg;
+  check('room colour: a real colour is used', col('#a1b2c3').includes('fill="#a1b2c3"') && col('rgb(10, 20, 30)').includes('fill="rgb(10, 20, 30)"'));
+  check('room colour: anything else is ignored, nothing added to the markup', !col('red" onload="x').includes('onload') && !col('url(javascript:x)').includes('javascript'));
+}
+
+// ---- the old glass house's theme colours are gone (nothing draws with them any more)
+{
+  const fs = await import('node:fs');
+  const OLD = ['room', 'house-wall', 'room-2', 'room-3', 'room-4', 'room-5', 'room-6', 'slab', 'house-side', 'floor-side', 'house-line', 'house-pole', 'house-shadow', 'accent-glow', 'kit-top', 'kit-top-2', 'kit-top-3', 'kit-left', 'kit-left-2', 'kit-left-3', 'kit-side', 'kit-right', 'kit-shade', 'tag'];
+  const theme = fs.readFileSync('src/theme/tokens.js', 'utf8') + fs.readFileSync('src/theme/themes.js', 'utf8');
+  const left = OLD.filter((n) => new RegExp(`(^|[\\s{,])'?${n}'?\\s*:`, 'm').test(theme));
+  check('themes: the old glass-house colours are removed', left.length === 0, left);
+}
+
 for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'FAIL' && x ? '  ' + x : ''}`);
 if (results.some((r) => r[0] === 'FAIL')) process.exit(1);

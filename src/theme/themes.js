@@ -50,7 +50,7 @@ function classicAccent(A) {
   const a = accentSet(A, panel);
   return {
     role: { accent: A, 'accent-hi': a.hi, 'accent-lo': a.lo, 'accent-strong': a.strong, 'accent-ink': a.ink, 'on-accent': a.onAccent },
-    variant: { 'accent-fill': a.fill, 'ink-on-accent': a.inkOnAccent, 'accent-glow': mix(A, WHITE, 0.45), 'accent-shadow': mix(A, BLACK, 0.5), 'nova-a': mix(A, WHITE, 0.3), 'nova-b': a.lo, 'on-nova': a.onAccent === WHITE ? WHITE : tr('ink'), 'nova-glass': WHITE, 'my-bubble': mix(A, BLACK, 0.7) },
+    variant: { 'accent-fill': a.fill, 'ink-on-accent': a.inkOnAccent, 'accent-shadow': mix(A, BLACK, 0.5), 'nova-a': mix(A, WHITE, 0.3), 'nova-b': a.lo, 'on-nova': a.onAccent === WHITE ? WHITE : tr('ink'), 'nova-glass': WHITE, 'my-bubble': mix(A, BLACK, 0.7) },
   };
 }
 
@@ -87,24 +87,18 @@ function dark(base, accent) {
     accent: A, 'accent-hi': hi, 'accent-lo': lo, 'accent-strong': reachAll(A, [panel, cell], 3.1, WHITE),
     'accent-ink': reachAll(A, [panel, cell], 4.6, WHITE), 'on-accent': onAccent,
     good, warn, 'warn-bg': warnBg, bad, 'bad-bg': badBg, 'bad-strong': D_BAD_STRONG,
-    room: mix(B, WHITE, 0.17), 'house-wall': mix(B, WHITE, 0.3),
   };
   const off = mix(ink, panel, 0.55);
   const variant = {
     'raised-lo': mix(B, WHITE, 0.13),
-    'room-2': mix(B, WHITE, 0.15), 'room-3': mix(B, WHITE, 0.13), 'room-4': mix(B, WHITE, 0.11), 'room-5': mix(B, WHITE, 0.16), 'room-6': mix(B, WHITE, 0.14),
-    slab: mix(B, WHITE, 0.1), 'house-side': mix(B, WHITE, 0.07), 'floor-side': mix(B, WHITE, 0.08),
-    'house-line': mix(B, WHITE, 0.32), 'house-pole': mix(B, WHITE, 0.42), 'house-shadow': BLACK, 'house-label': mix(ink, B, 0.3),
-    'kit-top': mix(B, WHITE, 0.3), 'kit-top-2': mix(B, WHITE, 0.32), 'kit-top-3': mix(B, WHITE, 0.29),
-    'kit-left': mix(B, WHITE, 0.2), 'kit-left-2': mix(B, WHITE, 0.19), 'kit-left-3': mix(B, WHITE, 0.21),
-    'kit-side': mix(B, WHITE, 0.13), 'kit-right': mix(B, WHITE, 0.14), 'kit-shade': mix(B, WHITE, 0.12),
-    'ink-fill': darkB, tag: darkB, pill: mix(B, WHITE, g * 0.6), off, 'off-2': off,
+    'house-label': mix(ink, B, 0.3),
+    'ink-fill': darkB, pill: mix(B, WHITE, g * 0.6), off, 'off-2': off,
     'shadow-glass': BLACK, 'shadow-dark': BLACK, 'shadow-black': BLACK, 'accent-shadow': BLACK,
     'bad-ink': bad, 'bad-line': mix(role['bad-bg'], bad, 0.35), 'bad-line-2': mix(role['bad-bg'], bad, 0.35), 'bad-glow': D_BAD_STRONG,
     'bad-mark': D_BAD_STRONG, 'bad-dot': D_BAD_STRONG, 'bad-bg-2': role['bad-bg'], 'bad-ink-2': bad, 'bad-on-dark': bad,
     'warn-line': mix(role['warn-bg'], warn, 0.35), 'warn-mark': D_WARN, 'warn-bg-2': role['warn-bg'], 'warn-ink': warn,
     'good-2': good, 'good-mark': D_GOOD, 'good-bar': D_GOOD, 'good-bg': goodBg, 'good-ink': good,
-    'accent-glow': mix(A, WHITE, 0.3), 'ink-on-accent': inkOnAccent, 'accent-fill': fill, 'my-bubble': mix(A, BLACK, 0.72),
+    'ink-on-accent': inkOnAccent, 'accent-fill': fill, 'my-bubble': mix(A, BLACK, 0.72),
     /* Nova panel: a deep accent-tinted glass, not a slab of neon. */
     'nova-a': mix(B, A, 0.2), 'nova-b': mix(B, A, 0.08), 'on-nova': ink, 'nova-glass': mix(B, WHITE, g * 0.75),
     'nav-fill': mix(B, BLACK, 0.5), /* the phone tab bar is a deep tint of the base: light ink reads on it over any card */
@@ -134,20 +128,15 @@ function light(base, accent, depth = 1) {
     'on-dark': WHITE, 'on-dark-text': mix(WHITE, B, 0.5),
     accent: A, 'accent-hi': hi, 'accent-lo': lo,
     'accent-strong': reach(A, panel, 3.1, BLACK), 'accent-ink': reach(A, panel, 4.6, BLACK), 'on-accent': onAccent,
-    good, warn, bad, room: mix(B, deep, 0.05), 'house-wall': mix(WHITE, B, 0.4),
+    good, warn, bad,
   };
   /* Other status colours keep Classic's values: they were made for light glass and sit on their own fills. */
   const variant = {
     'raised-lo': mix(B, deep, 0.1),
-    'room-2': mix(B, deep, 0.08), 'room-3': mix(B, deep, 0.11), 'room-4': mix(B, deep, 0.14), 'room-5': mix(B, deep, 0.06), 'room-6': mix(B, deep, 0.09),
-    slab: mix(B, deep, 0.09), 'house-side': mix(B, deep, 0.2), 'floor-side': mix(B, deep, 0.16),
-    'kit-top': mix(WHITE, B, 0.5), 'kit-top-2': mix(WHITE, B, 0.3), 'kit-top-3': mix(WHITE, B, 0.6),
-    'kit-left': mix(B, deep, 0.12), 'kit-left-2': mix(B, deep, 0.15), 'kit-left-3': mix(B, deep, 0.1),
-    'kit-side': mix(B, deep, 0.22), 'kit-right': mix(B, deep, 0.2), 'kit-shade': mix(B, deep, 0.25),
-    'house-line': mix(B, deep, 0.45), 'house-pole': mix(B, deep, 0.6), 'house-shadow': deep, 'house-label': mix(ink, B, 0.25),
-    'ink-fill': ink, tag: mix(A, BLACK, 0.88), pill: mix(A, BLACK, 0.65),
+    'house-label': mix(ink, B, 0.25),
+    'ink-fill': ink, pill: mix(A, BLACK, 0.65),
     'shadow-glass': mix(deep, BLACK, 0.3), 'shadow-dark': mix(deep, BLACK, 0.6), 'shadow-black': mix(deep, BLACK, 0.8),
-    'accent-shadow': mix(A, BLACK, 0.5), 'accent-glow': mix(A, WHITE, 0.45), 'ink-on-accent': inkOnAccent, 'my-bubble': mix(A, BLACK, 0.7), 'accent-fill': fill,
+    'accent-shadow': mix(A, BLACK, 0.5), 'ink-on-accent': inkOnAccent, 'my-bubble': mix(A, BLACK, 0.7), 'accent-fill': fill,
     'nova-a': mix(A, WHITE, 0.55), 'nova-b': mix(A, WHITE, 0.3), 'on-nova': ink, 'nova-glass': WHITE,
     'good-2': good, 'good-mark': reach(tr('accent-strong'), panel, 3.1, BLACK), 'good-ink': VARIANT['good-ink'][0].split(',').map(Number),
   };
