@@ -12,7 +12,8 @@
    10. every theme passes contrast (dev/contrast.mjs), the navigation glass included
    11. no text outside its box or clipped on Energy, Vacuum and System at five tablet sizes, at normal and 25% larger text (dev/overflow.mjs)
    12. a config that still says page_style: scene (retired in 0.8.0) loads the classic pages (dev/no-scene.mjs)
-   13. the UX review checks (dev/ux.mjs) */
+   13. the UX review checks (dev/ux.mjs)
+   14. the Home house drawing's geometry (dev/house-geom.mjs) */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -79,6 +80,9 @@ ok('no text outside its box or clipped on Energy, Vacuum and System at 1024x768,
 
 try { execFileSync(process.execPath, ['dev/energy-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy logic checks (dev/energy-data.mjs)'); }
 ok('Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting');
+
+try { execFileSync(process.execPath, ['dev/house-geom.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house geometry checks (dev/house-geom.mjs)'); }
+ok('house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type');
 
 try { execFileSync(process.execPath, ['dev/energy.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy page checks (dev/energy.mjs)'); }
 ok('Energy page: ring, lines and labels, surplus banner, battery today lines, Big consumers from Energy settings and its fallback, no battery, phone, reduced motion');

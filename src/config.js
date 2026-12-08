@@ -19,7 +19,10 @@ export const DEFAULT_CONFIG = {
       appliances: [], fridge: { door: '', fridge_temp: '', freezer_temp: '' },
     },
     camera_popups: [],
-    house: { mirror: false, floors: [], roof: true, solar_panels: 'auto', energy_kit: 'auto', furniture: [] },
+    house: {
+      view: 'front', mirror: false, floors: [], roof: true, solar_panels: 'auto', energy_kit: 'auto', furniture: [],
+      walls: { left: 'wall', right: 'wall' }, openings: [], plot: { back_garden: 0, front_garden: 0, driveway: 'none' }, kit: { side: 'back', at: null },
+    },
   },
   living: {
     title: '', presence: '', temperature: '', humidity: '', illuminance: '', openings: [],

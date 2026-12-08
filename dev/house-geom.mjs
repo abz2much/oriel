@@ -1,0 +1,175 @@
+/* Checks the Home house drawing's pure parts: the plan from settings (src/house-geom.js) and the markup built from it
+   (src/house-art.js). Usage: node dev/house-geom.mjs. Exits 1 on a failure. */
+import { normalisePlan, wallPieces, furnitureFor, project, fitBox, WALL_H, TYPES } from '../src/house-geom.js';
+import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
+
+const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x).slice(0, 300)]);
+const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const CTX = { hasSolar: true, hasBatt: true, packs: 2 };
+
+/* the test plan: hall, kitchen and living room downstairs, one bedroom upstairs */
+const BASE = {
+  floors: [
+    { name: 'Ground', rooms: [
+      { name: 'Hall', type: 'hall', rect: [0, 0, 4, 6] },
+      { name: 'Kitchen', type: 'kitchen', rect: [4, 0, 6, 3] },
+      { name: 'Living', type: 'living', rect: [4, 3, 6, 3] },
+    ] },
+    { name: 'First', rooms: [{ name: 'Bed', type: 'bedroom', rect: [0, 0, 10, 6] }] },
+  ],
+};
+const P = (extra, ctx) => normalisePlan(Object.assign(clone(BASE), extra || {}), ctx || CTX);
+const room = (plan, name) => plan.floors.flatMap((f) => f.rooms).find((r) => r.name === name);
+const mid = (p) => [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2];
+
+// ---- defaults
+check('config: new house defaults', DEFAULTS.home.house.view === 'front' && DEFAULTS.home.house.walls.left === 'wall' && DEFAULTS.home.house.walls.right === 'wall'
+  && Array.isArray(DEFAULTS.home.house.openings) && DEFAULTS.home.house.plot.back_garden === 0 && DEFAULTS.home.house.plot.front_garden === 0
+  && DEFAULTS.home.house.plot.driveway === 'none' && DEFAULTS.home.house.kit.side === 'back' && DEFAULTS.home.house.kit.at === null, DEFAULTS.home.house);
+check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bedroom,bathroom,toilet,hall,landing,stairs,utility,office,storage,other', TYPES);
+
+// ---- no plan: the outline
+{
+  const p = normalisePlan({}, CTX);
+  check('no plan: empty outline, two floors, 10 x 6', p.empty === true && p.floors.length === 2 && p.W === 10 && p.D === 6, { empty: p.empty, n: p.floors.length, W: p.W, D: p.D });
+  const q = normalisePlan(undefined, CTX);
+  check('no house object at all: outline, no throw', q.empty === true);
+}
+
+// ---- bad rooms are skipped, good ones kept (Review Focus 1)
+{
+  let p, err = null;
+  try {
+    p = normalisePlan({ floors: [{ rooms: [{ name: 'A', rect: [1, 2, 3] }, { name: 'B', rect: [0, 0, 0, 4] }, { name: 'C', rect: ['a', 0, 1, 1] }, { name: 'D', rect: [0, 0, -2, 3] }, { name: 'E' }, null, { name: 'Good', rect: [0, 0, 5, 4] }] }] }, CTX);
+  } catch (e) { err = String(e); }
+  check('bad rooms skipped, the good room kept, no throw', !err && p.floors.length === 1 && p.floors[0].rooms.length === 1 && p.floors[0].rooms[0].name === 'Good', err || p.floors[0].rooms.map((r) => r.name));
+  check('bad floors (not objects, no rooms) skipped', normalisePlan({ floors: [null, 'x', { rooms: 'no' }, { rooms: [{ rect: [0, 0, 2, 2] }] }] }, CTX).floors.length === 1);
+}
+
+// ---- room types
+{
+  const p = normalisePlan({ floors: [{ rooms: [{ name: 'X', rect: [0, 0, 4, 4] }, { name: 'G', type: 'garage', rect: [4, 0, 4, 4] }] }] }, CTX);
+  check('no type: other, no furniture', room(p, 'X').type === 'other' && furnitureFor(room(p, 'X'), p.unit).length === 0, room(p, 'X'));
+  check('unknown type: other', room(p, 'G').type === 'other');
+}
+
+// ---- units: the same plan in feet gives the same picture, scaled (Review Focus 2)
+{
+  const m = P(), f = normalisePlan({ floors: clone(BASE.floors).map((fl) => ({ rooms: fl.rooms.map((r) => Object.assign(r, { rect: r.rect.map((v) => v * 3.28) })) })) }, CTX);
+  check('feet: unit scales by 3.28', near(f.unit, m.unit * 3.28), [m.unit, f.unit]);
+  const a = wallPieces(m.floors[0], m, 0), b = wallPieces(f.floors[0], f, 0);
+  const same = a.length === b.length && a.every((w, i) => near(w.x0 * 3.28, b[i].x0, 1e-6) && near(w.y1 * 3.28, b[i].y1, 1e-6) && w.kind === b[i].kind);
+  check('feet: every wall piece scaled by 3.28, same kinds', same, [a.length, b.length]);
+}
+
+// ---- inner doors
+{
+  const p = P(), w = wallPieces(p.floors[0], p, 0);
+  // hall-kitchen shared wall: x = 4, y 0..3
+  const hk = w.filter((q) => q.side === null && near(q.x0, 4) && near(q.x1, 4) && mid(q)[1] < 3);
+  const hkDoors = hk.filter((q) => q.kind === 'door');
+  check('hall-kitchen: a door, centred on the shared wall', hkDoors.length > 0 && hkDoors.every((q) => Math.abs(mid(q)[1] - 1.5) <= 0.45 * p.unit + 1e-9), hkDoors.map(mid));
+  // kitchen-living shared wall: y = 3, x 4..10 (no hall, landing or stairs)
+  const kl = w.filter((q) => q.side === null && near(q.y0, 3) && near(q.y1, 3));
+  check('kitchen-living: no door', kl.length > 0 && kl.every((q) => q.kind === 'wall'), kl.map((q) => q.kind));
+  const s = normalisePlan({ floors: [{ rooms: [{ name: 'S', type: 'stairs', rect: [0, 0, 2, 4] }, { name: 'L', type: 'landing', rect: [2, 0, 3, 4] }, { name: 'B', type: 'bedroom', rect: [5, 0, 5, 4] }] }] }, CTX);
+  const sw = wallPieces(s.floors[0], s, 0).filter((q) => q.side === null && near(q.x0, 2));
+  check('stairs-landing: the whole shared wall open', sw.length > 0 && sw.every((q) => q.kind === 'door'), sw.map((q) => q.kind));
+}
+
+// ---- windows, party walls and openings
+{
+  const p = P(), w = wallPieces(p.floors[0], p, 0);
+  check('plain left wall: has windows', w.some((q) => q.side === 'left' && q.kind === 'window'));
+  const pp = P({ walls: { left: 'party', right: 'wall' } }), wp = wallPieces(pp.floors[0], pp, 0);
+  check('party left wall: no windows on it', wp.some((q) => q.side === 'left') && !wp.some((q) => q.side === 'left' && q.kind === 'window'));
+  const po = P({ openings: [{ floor: 0, side: 'front', from: 5, to: 6, type: 'door' }] }), wo = wallPieces(po.floors[0], po, 0);
+  const fr = wo.filter((q) => q.side === 'front' && mid(q)[0] > 5 && mid(q)[0] < 6);
+  check('front door opening: those front pieces are doors', fr.length > 0 && fr.every((q) => q.kind === 'door'), fr.map((q) => q.kind));
+  check('opening on another floor: not on this one', wallPieces(po.floors[1], po, 1).filter((q) => q.side === 'front' && q.kind === 'door').length === 0);
+  check('pieces sorted back to front', w.every((q, i) => i === 0 || (mid(w[i - 1])[0] + mid(w[i - 1])[1]) <= (mid(q)[0] + mid(q)[1]) + 1e-9));
+  check('pieces no longer than half a unit', w.every((q) => Math.hypot(q.x1 - q.x0, q.y1 - q.y0) <= 0.5 * p.unit + 1e-9));
+}
+
+// ---- view from the back, and mirror
+{
+  const p = P({ view: 'back', walls: { left: 'party', right: 'wall' }, openings: [{ floor: 0, side: 'front', from: 5, to: 6, type: 'door' }] });
+  check('view back: the kitchen turns to x 0', near(room(p, 'Kitchen').x, 0) && near(room(p, 'Kitchen').y, 3), room(p, 'Kitchen'));
+  check('view back: left and right walls swap', p.walls.left === 'wall' && p.walls.right === 'party', p.walls);
+  check('view back: a front opening becomes back, re-measured', p.openings[0].side === 'back' && near(p.openings[0].from, 4) && near(p.openings[0].to, 5), p.openings[0]);
+  const m = P({ mirror: true });
+  check('mirror: the kitchen at x 0', near(room(m, 'Kitchen').x, 0) && near(room(m, 'Kitchen').y, 0));
+}
+
+// ---- floors (Review Focus 3)
+{
+  const one = normalisePlan({ floors: [BASE.floors[0]] }, CTX);
+  check('one floor only', one.floors.length === 1 && one.floors[0].z === 0);
+  const small = normalisePlan({ floors: [BASE.floors[0], { rooms: [{ name: 'B', type: 'bedroom', rect: [0, 0, 6, 6] }] }] }, CTX);
+  check('smaller first floor: its outline follows its rooms', near(small.floors[1].outline.x1, 6) && near(small.floors[0].outline.x1, 10), small.floors.map((f) => f.outline));
+  check('first floor raised by GAP units', small.floors[1].z > 0 && near(small.floors[1].z / small.unit, 10.2));
+}
+
+// ---- kit (Review Focus 4)
+{
+  check('kit: past the end clamps onto the wall', near(P({ kit: { side: 'back', at: 99 } }).kit.at, 10 - 2), P({ kit: { side: 'back', at: 99 } }).kit);
+  check('kit: negative clamps to 0', near(P({ kit: { side: 'back', at: -3 } }).kit.at, 0));
+  check('kit: invalid side is back', P({ kit: { side: 'roof' } }).kit.side === 'back');
+  check('kit: no position is the middle', near(P({ kit: { side: 'back', at: null } }).kit.at, 5 - 1));
+  check('kit: auto with no solar or battery is hidden', P({ energy_kit: 'auto' }, { hasSolar: false, hasBatt: false, packs: 0 }).kit === null);
+  check('kit: energy_kit false hides it', P({ energy_kit: false }).kit === null);
+  check('kit: packs clamped 1..3', P({}, { hasSolar: true, hasBatt: true, packs: 7 }).kit.packs === 3 && P({}, { hasSolar: true, hasBatt: true, packs: 0 }).kit.packs === 1);
+  check('kit: inverter with solar', P().kit.inverter === true && P({}, { hasSolar: false, hasBatt: true, packs: 1 }).kit.inverter === false);
+}
+
+// ---- panels
+{
+  check('panels: auto with solar is back', P({ solar_panels: 'auto' }).panels === 'back');
+  check('panels: auto without solar is none', P({ solar_panels: 'auto' }, { hasSolar: false, hasBatt: false, packs: 0 }).panels === null);
+  check('panels: true is back (older configs)', P({ solar_panels: true }).panels === 'back');
+  check('panels: front', P({ solar_panels: 'front' }).panels === 'front');
+  check('panels: false, or no roof, is none', P({ solar_panels: false }).panels === null && P({ roof: false }).panels === null);
+}
+
+// ---- plot
+{
+  const p = P({ plot: { back_garden: 5, front_garden: 1.8, driveway: 'left' } });
+  check('plot: gardens and driveway kept', p.plot.back === 5 && p.plot.front === 1.8 && p.plot.driveway === 'left', p.plot);
+  check('plot: bad values are none', (() => { const q = P({ plot: { back_garden: -2, front_garden: 'x', driveway: 'up' } }); return q.plot.back === 0 && q.plot.front === 0 && q.plot.driveway === 'none'; })());
+  const b = P({ view: 'back', plot: { back_garden: 5, front_garden: 1.8, driveway: 'left' } });
+  check('view back: gardens and driveway turn with the house', b.plot.back === 1.8 && b.plot.front === 5 && b.plot.driveway === 'right', b.plot);
+}
+
+// ---- furniture by type
+{
+  const kinds = TYPES.filter((t) => t !== 'other');
+  const bad = [];
+  kinds.forEach((t) => {
+    const r = { name: t, type: t, x: 2, y: 1, w: 4, d: 4 }, f = furnitureFor(r, 1);
+    if (!f.length) bad.push(t + ': none');
+    f.forEach((b) => { if (b.x0 < r.x - 1e-9 || b.x1 > r.x + r.w + 1e-9 || b.y0 < r.y - 1e-9 || b.y1 > r.y + r.d + 1e-9 || !(b.h1 >= b.h0)) bad.push(t + ': outside ' + JSON.stringify(b)); });
+  });
+  check('every room type has furniture, all inside the room', bad.length === 0, bad);
+  const small = furnitureFor({ type: 'bedroom', x: 0, y: 0, w: 1.5, d: 1.5 }, 1).length, big = furnitureFor({ type: 'bedroom', x: 0, y: 0, w: 4, d: 4 }, 1).length;
+  check('a small bedroom gets fewer pieces than a big one', small < big, [small, big]);
+  check('upstairs stairs are a stairwell, not steps', furnitureFor({ type: 'stairs', x: 0, y: 0, w: 1, d: 4 }, 1, true).some((b) => b.mat === 'void') && !furnitureFor({ type: 'stairs', x: 0, y: 0, w: 1, d: 4 }, 1, false).some((b) => b.mat === 'void'));
+}
+
+// ---- older furniture boxes
+{
+  const p = P({ furniture: [{ rect: [1, 1, 2, 2], floor: 0, height: 52 }, { type: 'stairs', rect: [0, 0, 1, 3], steps: 5, floor: 0 }, { rect: 'bad' }] });
+  check('older furniture: kept, height converted, bad ones skipped', p.furniture.length === 2 && near(p.furniture[0].h, WALL_H * p.unit) && p.furniture[1].stairs === true && p.furniture[1].steps === 5, p.furniture);
+}
+
+// ---- projection and fit
+{
+  const a = project(1, 0, 0), b = project(0, 1, 0), c = project(0, 0, 1);
+  check('project: iso axes', near(a[0], 0.866) && near(a[1], 0.5) && near(b[0], -0.866) && near(b[1], 0.5) && near(c[0], 0) && near(c[1], -1), [a, b, c]);
+  const pts = [[0, 0], [100, 0], [100, 50], [0, 50]], box = { x: -300, y: -280, w: 760, h: 800 }, f = fitBox(pts, box);
+  const m = pts.map(([x, y]) => [x * f.k + f.dx, y * f.k + f.dy]);
+  check('fitBox: inside the box, proportions kept', m.every(([x, y]) => x >= box.x - 1e-6 && x <= box.x + box.w + 1e-6 && y >= box.y - 1e-6 && y <= box.y + box.h + 1e-6) && near((m[1][0] - m[0][0]) / (m[2][1] - m[1][1]), 2), m);
+}
+
+for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'FAIL' && x ? '  ' + x : ''}`);
+if (results.some((r) => r[0] === 'FAIL')) process.exit(1);
