@@ -166,16 +166,33 @@ export function mkStates(over) {
 /* Browser-side callWS mock, as source text: history for power sensors, a small shopping list. */
 export const CALLWS_SRC = `async (m) => {
   window.__ws.push(m && m.type);
+  if (m && m.type === 'history/history_during_period' && window.__histFail && (m.entity_ids || []).some((id) => /^climate\.|^weather\.|_temperature$/.test(id))) throw new Error('history not available'); /* a test opts in */
   if (m && m.type === 'history/history_during_period' && (m.entity_ids || []).some((id) => id.startsWith('climate.'))) {
-    // current_temperature is an attribute: it is only there when the request asks for attributes
+    // current_temperature and hvac_action are attributes: only there when the request asks for attributes.
+    // The first thermostat heats one hour in four; a weather entity in the same request gets its temperature.
     const out = {}, t1 = Date.parse(m.end_time) / 1000, t0 = Date.parse(m.start_time) / 1000, withAttr = !m.minimal_response && !m.no_attributes;
-    (m.entity_ids || []).forEach((id, k) => {
+    (m.entity_ids || []).filter((id) => id.startsWith('climate.')).forEach((id, k) => {
       const a = [];
       for (let t = t0; t <= t1; t += 1800) {
         const gap = k === 0 && t > t0 + 4.2 * 3600 && t < t0 + 5.6 * 3600, v = 19 + k * 1.5 + 1.6 * Math.sin((t - t0) / 3600 / 12 * Math.PI * 2);
-        a.push(gap ? { s: 'unavailable', a: {}, lu: t } : { s: 'heat', a: withAttr ? { current_temperature: Math.round(v * 2) / 2 } : undefined, lu: t });
+        const act = k === 0 && Math.floor((t - t0) / 3600) % 4 === 3 ? 'heating' : 'idle';
+        a.push(gap ? { s: 'unavailable', a: {}, lu: t } : { s: 'heat', a: withAttr ? { current_temperature: Math.round(v * 2) / 2, hvac_action: act } : undefined, lu: t });
       }
       out[id] = id === 'climate.spare_room' ? [{ s: 'unavailable', a: {}, lu: t0 }] : a;
+    });
+    (m.entity_ids || []).filter((id) => id.startsWith('weather.')).forEach((id) => {
+      const a = []; for (let t = t0; t <= t1; t += 3600) a.push({ s: 'cloudy', a: withAttr ? { temperature: Math.round((9 + 1.5 * Math.sin((t - t0) / 3600 / 12 * Math.PI)) * 10) / 10 } : undefined, lu: t });
+      out[id] = a;
+    });
+    return out;
+  }
+  if (m && m.type === 'history/history_during_period' && (m.entity_ids || []).length && m.entity_ids.every((id) => /^sensor\..*temperature$/.test(id))) {
+    // room temperatures for the Climate trend arrows: living room rising, bedroom falling, the rest steady
+    const out = {}, t1 = Date.parse(m.end_time) / 1000, t0 = Date.parse(m.start_time) / 1000, NOW = { living: 21.2, kitchen: 20.4, bedroom: 18.9 };
+    m.entity_ids.forEach((id) => {
+      const key = Object.keys(NOW).find((k) => id.includes(k)), end = key ? NOW[key] : 20, slope = /living/.test(id) ? 0.5 : /bedroom/.test(id) ? -0.5 : 0, a = [];
+      for (let t = t0; t <= t1; t += 900) a.push({ s: String(Math.round((end - slope * (t1 - t) / 3600) * 10) / 10), lu: t });
+      out[id] = a;
     });
     return out;
   }

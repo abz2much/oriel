@@ -8,7 +8,7 @@ const arc = (a1, a2, r = R) => { const [x1, y1] = pt(a1, r), [x2, y2] = pt(a2, r
 
 /* the dial: track, progress to the current temperature, the gap to the target while heating, ticks, end labels,
    the now-dot and the knob. key: heating | idle | off | other | unavailable. id keeps gradient ids unique. */
-export function dialSvg({ min, max, now, target, key, id, pal }) {
+export function dialSvg({ min, max, now, target, key, id, pal, fs = 12 }) { /* fs: end label size in drawing units (the page passes what shows as 12 px) */
   const p = pal, col = key === 'heating' ? p.heat : key === 'idle' || key === 'other' ? p.idle : p.off;
   const A = (v) => valueToAngle(v, min, max), out = [];
   out.push(`<svg viewBox="0 0 300 300" class="dsv" aria-hidden="true"><defs><linearGradient id="clg-${id}" x1="0" x2="1"><stop offset="0" stop-color="${p.cold}"/><stop offset="1" stop-color="${col}"/></linearGradient></defs>`);
@@ -23,10 +23,11 @@ export function dialSvg({ min, max, now, target, key, id, pal }) {
     const lo = Math.min(A(now), A(target)), hi = Math.max(A(now), A(target));
     out.push(`<path class="gap" d="${arc(lo, hi)}" fill="none" stroke="${p.heat}" stroke-width="16" stroke-dasharray="2 5"/>`);
   }
-  const [lx, ly] = pt(135, R + 34), [rx, ry] = pt(405, R + 34);
-  out.push(`<text x="${lx}" y="${ly}" font-size="12" text-anchor="middle" fill="${p.ink}">${f1(min)}°</text><text x="${rx}" y="${ry}" font-size="12" text-anchor="middle" fill="${p.ink}">${f1(max)}°</text>`);
+  const [lx, ly] = pt(135, R + 22 + fs), [rx, ry] = pt(405, R + 22 + fs);
+  out.push(`<text x="${lx}" y="${ly}" font-size="${f1(fs)}" text-anchor="middle" fill="${p.ink}">${f1(min)}°</text><text x="${rx}" y="${ry}" font-size="${f1(fs)}" text-anchor="middle" fill="${p.ink}">${f1(max)}°</text>`);
   if (now != null) { const [x, y] = pt(A(now)); out.push(`<circle class="now" cx="${x}" cy="${y}" r="5" fill="${p.dot}" stroke="${p.knob}" stroke-width="2"/>`); }
-  if (target != null) { const [x, y] = pt(A(target)); out.push(`<circle class="knob" cx="${x}" cy="${y}" r="17" fill="${p.knob}" stroke="${col}" stroke-width="4"/>`); }
+  if (target != null) { const [x, y] = pt(A(target)); const ring = key === 'heating' ? p.ringHeat : key === 'idle' || key === 'other' ? p.ringIdle : p.ringOff;
+    out.push(`<circle class="knob" cx="${x}" cy="${y}" r="17" fill="${p.knob}" stroke="${ring || col}" stroke-width="4"/>`); }
   out.push('</svg>');
   return out.join('');
 }

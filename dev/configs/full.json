@@ -639,12 +639,16 @@
       {
         "entity": "climate.ground_floor",
         "name": "Ground floor",
-        "step": 0.5
+        "step": 0.5,
+        "next_time": "sensor.ground_floor_next_time",
+        "next_temperature": "sensor.ground_floor_next_temperature"
       },
       {
         "entity": "climate.first_floor",
         "name": "First floor",
-        "step": 0.5
+        "step": 0.5,
+        "next_time": "sensor.first_floor_next_time",
+        "next_temperature": "sensor.first_floor_next_temperature"
       },
       {
         "entity": "climate.spare_room",

@@ -145,11 +145,15 @@ export const CLIMATE = {
     track: 'rgba(255,255,255,.12)', heat: '#ffb35c', idle: 'rgb(var(--oriel-accent))', off: 'rgba(var(--oriel-ink),.35)', cold: '#6db3f2',
     tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
     knob: '#f6f3ee', dot: '#14110f', face: 'rgba(0,0,0,.18)', outside: 'rgba(var(--oriel-ink),.55)', band: 'rgba(255,179,92,.16)', glow: 'rgba(255,150,60,.28)',
+    ringHeat: '#ffb35c', ringIdle: 'rgb(var(--oriel-accent))', ringOff: 'rgba(var(--oriel-ink),.6)',
+    heatInk: '#ffc98a', coldInk: '#a9d3fb', heatTag: 'rgba(255,179,92,.2)', coldTag: 'rgba(109,179,242,.22)', rainBar: 'rgba(109,179,242,.8)',
   },
   light: {
     track: 'rgba(0,0,0,.1)', heat: '#c8641c', idle: 'rgb(var(--oriel-accent-strong))', off: 'rgba(var(--oriel-ink),.35)', cold: '#1f5fa6',
     tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
     knob: '#ffffff', dot: '#ffffff', face: 'rgba(255,255,255,.35)', outside: 'rgba(var(--oriel-ink),.5)', band: 'rgba(200,100,28,.14)', glow: 'rgba(200,100,28,.22)',
+    ringHeat: '#8a3d0c', ringIdle: 'rgb(var(--oriel-accent-ink))', ringOff: 'rgba(var(--oriel-ink),.7)', /* the knob's ring: darker on light glass so it stands out from the track */
+    heatInk: '#5c2805', coldInk: '#0b2f58', heatTag: 'rgba(200,100,28,.16)', coldTag: 'rgba(31,95,166,.14)', rainBar: 'rgba(31,95,166,.55)',
   },
   wx: { sun: '#ffc247', cloud: '#dfe5dc', cloudDark: '#9aa3a0', rain: '#6db3f2', snow: '#eaf3ff', bolt: '#ffc247', moon: '#e8e2c8', fog: '#b9c0bc' },
 };
