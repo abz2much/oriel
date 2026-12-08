@@ -137,3 +137,19 @@ export const VAC_DARK = {
   tint: { rampTop: 0.12, rampL: -0.12, rampR: -0.28, tray: 0.04, towerTop: 0.16, towerL: -0.22, towerR: -0.08,
     robotFoot: -0.7, robotSide: -0.35, robotTop: 0.08, robotEdge: 0.38, lidarSide: -0.4, lidarTop: -0.15 },
 };
+
+/* The Climate page (src/pages/climate-art.js): the thermostat dials, the small charts under them and the weather icons.
+   Heating orange and the cold blue mean the same in every theme; the idle ring uses the theme's accent. */
+export const CLIMATE = {
+  dark: {
+    track: 'rgba(255,255,255,.12)', heat: '#ffb35c', idle: 'rgb(var(--oriel-accent))', off: 'rgba(var(--oriel-ink),.35)', cold: '#6db3f2',
+    tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
+    knob: '#f6f3ee', dot: '#14110f', face: 'rgba(0,0,0,.18)', outside: 'rgba(var(--oriel-ink),.55)', band: 'rgba(255,179,92,.16)', glow: 'rgba(255,150,60,.28)',
+  },
+  light: {
+    track: 'rgba(0,0,0,.1)', heat: '#c8641c', idle: 'rgb(var(--oriel-accent-strong))', off: 'rgba(var(--oriel-ink),.35)', cold: '#1f5fa6',
+    tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
+    knob: '#ffffff', dot: '#ffffff', face: 'rgba(255,255,255,.35)', outside: 'rgba(var(--oriel-ink),.5)', band: 'rgba(200,100,28,.14)', glow: 'rgba(200,100,28,.22)',
+  },
+  wx: { sun: '#ffc247', cloud: '#dfe5dc', cloudDark: '#9aa3a0', rain: '#6db3f2', snow: '#eaf3ff', bolt: '#ffc247', moon: '#e8e2c8', fog: '#b9c0bc' },
+};

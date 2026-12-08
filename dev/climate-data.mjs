@@ -5,6 +5,8 @@ import {
   dialRange, valueToAngle, angleToValue, statusOf, nextChange, soonest, trendOf, extremes, average,
   windowAlert, hourScale, heatingHours, attrHourly,
 } from '../src/pages/climate-data.js';
+import { dialSvg, wxIcon, sparkSvg, WX_CONDITIONS } from '../src/pages/climate-art.js';
+import { CLIMATE } from '../src/theme/fixed.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -149,6 +151,31 @@ check('latest reading unusable → null', trendOf([{ t: s0 - 4000, v: 21 }, { t:
   check('attrHourly reads a weather temperature', eq(out, [11, 11, 11]), out);
   const gap = attrHourly([{ s: 'unavailable', a: {}, lu: start }], start, 2, 'current_temperature', start + 2 * 3600);
   check('attrHourly: unavailable leaves gaps', eq(gap, [null, null]), gap);
+}
+
+// ---- drawings: the dial, weather icons, the small chart
+{
+  const pal = CLIMATE.dark;
+  const knobAt = (svg) => { const m = svg.match(/class="knob" cx="([\d.-]+)" cy="([\d.-]+)"/); return m ? [+m[1], +m[2]] : null; };
+  const hot = dialSvg({ min: 12, max: 28, now: 19.6, target: 20.5, key: 'heating', id: 'a', pal });
+  check('dial heating: one knob, one now-dot, a dotted gap arc', (hot.match(/class="knob"/g) || []).length === 1 && (hot.match(/class="now"/g) || []).length === 1 && /class="gap"/.test(hot) && /stroke-dasharray/.test(hot), hot.length);
+  const idle = dialSvg({ min: 12, max: 28, now: 20.2, target: 20, key: 'idle', id: 'b', pal });
+  check('dial idle: no gap arc', !/class="gap"/.test(idle));
+  const end = knobAt(dialSvg({ min: 12, max: 28, now: 20, target: 40, key: 'idle', id: 'c', pal }));
+  const a = 405 * Math.PI / 180, want = [150 + 118 * Math.cos(a), 150 + 118 * Math.sin(a)];
+  check('dial: a target above the range pins the knob to the end', end && Math.abs(end[0] - want[0]) < 0.5 && Math.abs(end[1] - want[1]) < 0.5, [end, want]);
+  check('dial: no current temperature, no now-dot', !/class="now"/.test(dialSvg({ min: 12, max: 28, now: null, target: 20, key: 'idle', id: 'd', pal })));
+  check('dial: no target, no knob', !/class="knob"/.test(dialSvg({ min: 12, max: 28, now: 20, target: null, key: 'unavailable', id: 'e', pal })));
+  check('dial: end labels 12° and 28°', />12°</.test(idle) && />28°</.test(idle));
+  check('dial: 17 ticks for 12–28', (idle.match(/class="tk"/g) || []).length === 17, (idle.match(/class="tk"/g) || []).length);
+  check('dial: gradient ids are unique per dial', /id="clg-a"/.test(hot) && /id="clg-b"/.test(idle));
+  const bad = WX_CONDITIONS.filter((c) => !wxIcon(c, CLIMATE.wx).startsWith('<svg'));
+  check('every weather condition has an icon', WX_CONDITIONS.length >= 15 && !bad.length, bad);
+  check('an unknown condition gets the cloudy icon', wxIcon('martian-dust', CLIMATE.wx) === wxIcon('cloudy', CLIMATE.wx));
+  const sp = sparkSvg({ vals: [20, 20.2, null, 20.4, 20.5], outside: [10, 10, 11, 11, 11], heat: [false, true, false, false, true], lo: 9, hi: 22, w: 300, h: 64, pal });
+  check('small chart: a gap splits the line into two paths', (sp.match(/class="ln"/g) || []).length === 2, (sp.match(/class="ln"/g) || []).length);
+  check('small chart: two heating bands and an outside line', (sp.match(/class="hb"/g) || []).length === 2 && (sp.match(/class="out"/g) || []).length === 1);
+  check('small chart: no outside data, no outside line', !/class="out"/.test(sparkSvg({ vals: [20, 21], outside: null, heat: [], lo: 9, hi: 22, w: 300, h: 64, pal })));
 }
 
 const fails = results.filter((r) => r[0] === 'FAIL');
