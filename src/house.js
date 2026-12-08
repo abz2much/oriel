@@ -34,12 +34,12 @@ addMethods({
     this._houseBox = art.bounds;
     const bh = q('hsBatHit'); if (bh) { bh.setAttribute('aria-label', S.battery); this.tap(bh, () => this.moreInfo(isEnt(socId(c)) ? socId(c) : c.energy.battery_power)); }
     const ph = q('hsPvHit'); if (ph) { ph.setAttribute('aria-label', S.solar); this.tap(ph, () => this.moreInfo(solarId(c))); }
-    // room labels: room name and temperature, dot green while someone is there (only rooms with a sensor)
+    // room labels: name and temperature, only on rooms with a presence sensor and only while someone is there; raised above the room's back wall
     this._pk = 1.16;
     this._pills = [];
     art.rooms.forEach((x) => {
       const r = x.room;
-      if (r.pill === false || !r.name || (!isEnt(r.temperature) && !isEnt(r.presence))) return;
+      if (r.pill === false || !r.name || !isEnt(r.presence)) return;
       const off = Array.isArray(r.pill_offset) ? r.pill_offset : [0, 0];
       const g0 = el('g', { class: 'pill', role: 'button', tabindex: 0 }, svg);
       const hit = el('rect', { y: -10, height: 50, fill: 'transparent' }, g0); // invisible, makes the tap area at least 44px tall on screen
@@ -48,7 +48,8 @@ addMethods({
       const tx = el('text', { x: 28, y: 19.5, 'font-size': 12.5, 'font-family': 'Outfit,sans-serif', 'font-weight': 500, fill: 'rgb(var(--oriel-ink))' }, g0);
       const sx = el('text', { y: 19.5, 'font-size': 12.5, 'font-family': 'Outfit,sans-serif', 'font-weight': 300, fill: 'rgb(var(--oriel-house-label))' }, g0);
       tx.textContent = r.name;
-      const obj = { r, g: g0, rect, hit, s: sx, dot, p: [x.cx + (+off[0] || 0), x.cy + (+off[1] || 0)] };
+      const obj = { r, g: g0, rect, hit, s: sx, dot, p: [x.lx + (+off[0] || 0), x.ly + (+off[1] || 0)], on: null };
+      g0.setAttribute('visibility', 'hidden'); g0.setAttribute('aria-hidden', 'true');
       this.tap(g0, () => this.moreInfo(isEnt(r.temperature) ? r.temperature : r.presence));
       this._layoutPill(obj, '');
       this._pills.push(obj);
@@ -71,6 +72,7 @@ addMethods({
       const sub = tt && !bad(tt.state) && Number.isFinite(parseFloat(tt.state)) ? parseFloat(tt.state).toFixed(0) + '°' : '';
       const on = this.sv(o.r.presence) === 'on';
       paint(o.dot, 'fill', on ? 'rgb(var(--oriel-accent-strong))' : 'rgb(var(--oriel-off-2))');
+      if (on !== o.on) { o.on = on; o.g.setAttribute('visibility', on ? 'visible' : 'hidden'); if (on) o.g.removeAttribute('aria-hidden'); else o.g.setAttribute('aria-hidden', 'true'); o.g.tabIndex = on ? 0 : -1; }
       o.g.setAttribute('aria-label', o.r.name + (sub ? ' ' + sub : ''));
       if (sub !== o.sub) this._layoutPill(o, sub);
     });

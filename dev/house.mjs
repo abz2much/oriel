@@ -46,7 +46,12 @@ const inStage = (page, fn, arg) => page.evaluate(({ src, arg }) => { const r = d
   const o = await inStage(page, (st) => ({ walls: st.querySelectorAll('[data-part="wall"]').length, furn: st.querySelectorAll('[data-part="furn"]').length, tags: st.querySelectorAll('.ftag').length, kit: !!st.querySelector('#kit'),
     moving: st.querySelectorAll('animateMotion').length, pills: [...st.querySelectorAll('.pill')].map((g) => g.textContent.trim()) }));
   check('new drawing: walls and furniture, no power tags, no old kit, nothing moving', o.walls > 20 && o.furn > 5 && o.tags === 0 && !o.kit && o.moving === 0, o);
-  check('labels: one per room with a sensor (Living room, Kitchen, Bedroom)', o.pills.length === 3 && ['Living room', 'Kitchen', 'Bedroom'].every((n) => o.pills.some((p) => p.startsWith(n))), o.pills);
+  const shown = () => inStage(page, (st) => [...st.querySelectorAll('.pill')].filter((g) => g.getAttribute('visibility') !== 'hidden').map((g) => g.querySelector('text').textContent));
+  check('labels: built only for rooms with a presence sensor (Living room, Kitchen, Bedroom)', o.pills.length === 3 && ['Living room', 'Kitchen', 'Bedroom'].every((n) => o.pills.some((p) => p.startsWith(n))), o.pills);
+  check('labels: only the room with someone in it shows (Kitchen on, the others off)', JSON.stringify(await shown()) === '["Kitchen"]', await shown());
+  const lp = await inStage(page, (st, r) => { const g = [...st.querySelectorAll('.pill')].find((x) => x.textContent.startsWith('Kitchen')), x = r.host._house.art.rooms.find((q) => q.room.name === 'Kitchen'), b = g.getBoundingClientRect(), sb = st.getBoundingClientRect(), k = sb.width / st.viewBox.baseVal.width;
+    return { labelY: b.y + b.height / 2, roomMidY: sb.y + (x.cy - st.viewBox.baseVal.y) * k }; });
+  check('labels: raised above the room (above its middle on screen)', lp.labelY < lp.roomMidY - 10, lp);
   await inStage(page, (st) => [...st.querySelectorAll('.pill')].find((g) => g.textContent.startsWith('Kitchen')).dispatchEvent(new MouseEvent('click', { bubbles: true })));
   check('tapping the Kitchen label opens its temperature', (await page.evaluate(() => window.__info)).includes('sensor.kitchen_temperature'));
   const glow = () => inStage(page, (st, r) => { const e = r.host; return (e._house.art.rooms || []).map((x) => [x.room.name, Number(st.querySelector('#' + x.glowId).getAttribute('opacity'))]); });
@@ -55,6 +60,7 @@ const inStage = (page, fn, arg) => page.evaluate(({ src, arg }) => { const r = d
   await setStates(page, { 'binary_sensor.kitchen_presence': 'unavailable', 'binary_sensor.living_room_presence': 'on' });
   g = Object.fromEntries(await glow());
   check('presence: unavailable is no glow, on is a glow', g.Kitchen === 0 && g['Living room'] > 0, g);
+  check('labels: follow presence (Living room now on, Kitchen unavailable)', JSON.stringify(await shown()) === '["Living room"]', await shown());
   const pv = () => inStage(page, (st) => st.querySelector('#hsPv-0') && st.querySelector('#hsPv-0').getAttribute('fill'));
   check('panels: lit while solar is 3.4 kW', (await pv()) === ENERGY.pvOn, await pv());
   await setStates(page, { 'sensor.solar_power': '0' });
@@ -87,12 +93,21 @@ const inStage = (page, fn, arg) => page.evaluate(({ src, arg }) => { const r = d
 {
   const { page, errors } = await open(withHouse(OLD_HOUSE));
   const o = await inStage(page, (st) => ({ walls: st.querySelectorAll('[data-part="wall"]').length, pills: st.querySelectorAll('.pill').length }));
-  check('0.8.0 house config: draws, three labels, no errors', o.walls > 10 && o.pills === 3 && errors.length === 0, [o, errors]);
+  check('0.8.0 house config: draws, three labels built, no errors', o.walls > 10 && o.pills === 3 && errors.length === 0, [o, errors]);
   await page.close();
   const n = await open(withHouse({}));
   const e = await inStage(n.page, (st) => ({ slabs: st.querySelectorAll('[data-part="slab"]').length, furn: st.querySelectorAll('[data-part="furn"]').length, pills: st.querySelectorAll('.pill').length }));
   check('no plan: the plain outline (two floors, no furniture, no labels), no errors', e.slabs === 2 && e.furn === 0 && e.pills === 0 && n.errors.length === 0, [e, n.errors]);
   await n.page.close();
+}
+
+// ---- a room with a temperature sensor but no presence sensor gets no label
+{
+  const h = clone(base.home.house); delete h.floors[0].rooms.find((r) => r.name === 'Kitchen').presence;
+  const { page, errors } = await open(withHouse(h));
+  const names = await inStage(page, (st) => [...st.querySelectorAll('.pill')].map((g) => g.querySelector('text').textContent));
+  check('labels: none for a room with only a temperature sensor', !names.includes('Kitchen') && errors.length === 0, names);
+  await page.close();
 }
 
 // ---- party wall and the view from the back

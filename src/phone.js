@@ -385,8 +385,8 @@ addMethods({
     const svg = this.$('stage'); if (!svg || !this._phone) return;
     const sr = svg.getBoundingClientRect(); if (!sr.width || !svg.getClientRects().length) { this._phoneHousePending = true; return; } /* Home is not showing: fit it when it is */
     this._phoneHousePending = false;
-    const k = sr.width / (this._phoneVB || PHONE_VB)[2], pills = this._pills || [];
-    const sig = JSON.stringify([Math.round(sr.width), pills.map((o) => o.sub || ''), pills.length]);
+    const k = sr.width / (this._phoneVB || PHONE_VB)[2], pills = (this._pills || []).filter((o) => o.on); /* only the labels showing (someone in the room) */
+    const sig = JSON.stringify([Math.round(sr.width), pills.map((o) => o.r.name + '|' + (o.sub || ''))]);
     if (!force && sig === this._phoneSig) return; this._phoneSig = sig;
     this._phoneLab = true;
     this._pk = LABEL_PX / (12.5 * k); /* label text = LABEL_PX on screen */

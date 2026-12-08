@@ -17,7 +17,7 @@ A new Energy page: the house in the middle, a ring around it showing where its p
 ### Changed
 - The Today tiles are one row across the page; *Price now* is a tile, and the standing charge sits next to Net cost. Battery charged today moves from the tiles to the battery card.
 - The forecast, house use and Big consumers cards are shorter and sit side by side.
-- **Home: power leaves the house drawing.** The grid pole, cables, moving dots and kW tags are gone from Home; the Energy page shows the flow. Rooms glow while someone is there, and only rooms with a sensor get a label. Older house configs still draw.
+- **Home: power leaves the house drawing.** The grid pole, cables, moving dots and kW tags are gone from Home; the Energy page shows the flow. Rooms glow while someone is there, and a room's label (name and temperature, above its back wall) shows only then, on rooms with a presence sensor. Older house configs still draw.
 - **Home: `house.scale` is gone.** The new drawing always fits the card. A config that still has it loads with no error, so nothing needs changing.
 - The panel colours per PV string are gone from the drawing; the strings' power is still shown on the Solar card.
 - **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds the 0.9.0 bundle): only the Energy page moved, on purpose.

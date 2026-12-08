@@ -123,7 +123,8 @@ function draw(plan, q, k) {
       const id = `hsGlow-${fi}-${ri}`;
       s += ell(r.x + r.w / 2, r.y + r.d / 2, z + .01 * u, (r.w + r.d) * .31, (r.w + r.d) * .17, `id="${id}" fill="url(#hsLightG)" opacity="0" pointer-events="none"`);
       const c = q(r.x + r.w / 2, r.y + r.d / 2, z + 1.2 * u);
-      rooms.push({ floor: fi, index: ri, cx: c[0], cy: c[1], glowId: id, room: r });
+      const l = q(r.x + r.w / 2, r.y, z + (WALL_H + .55) * u); /* the label point: raised above the room's back wall */
+      rooms.push({ floor: fi, index: ri, cx: c[0], cy: c[1], lx: l[0], ly: l[1], glowId: id, room: r });
     });
     // walls, furniture and older furniture boxes, back to front
     const items = [];
