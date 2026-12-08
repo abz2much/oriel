@@ -2,6 +2,8 @@
    (src/house-art.js). Usage: node dev/house-geom.mjs. Exits 1 on a failure. */
 import { normalisePlan, wallPieces, furnitureFor, project, fitBox, WALL_H, TYPES } from '../src/house-geom.js';
 import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
+import { houseSvg } from '../src/house-art.js';
+import { HOUSE_ART, ENERGY } from '../src/theme/fixed.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x).slice(0, 300)]);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
@@ -169,6 +171,39 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
   const pts = [[0, 0], [100, 0], [100, 50], [0, 50]], box = { x: -300, y: -280, w: 760, h: 800 }, f = fitBox(pts, box);
   const m = pts.map(([x, y]) => [x * f.k + f.dx, y * f.k + f.dy]);
   check('fitBox: inside the box, proportions kept', m.every(([x, y]) => x >= box.x - 1e-6 && x <= box.x + box.w + 1e-6 && y >= box.y - 1e-6 && y <= box.y + box.h + 1e-6) && near((m[1][0] - m[0][0]) / (m[2][1] - m[1][1]), 2), m);
+}
+
+
+// ---- the drawing markup (src/house-art.js)
+{
+  const BOX = { x: -300, y: -280, w: 760, h: 800 };
+  const ctx = { hasSolar: true, hasBatt: true, packs: 2, grid: { columns: 5, rows: 3 } };
+  const p = P({ plot: { back_garden: 5, front_garden: 1.8, driveway: 'left' }, solar_panels: 'back' }, ctx), a = houseSvg(p, BOX);
+  const allowed = new Set([...Object.values(HOUSE_ART), ...Object.values(ENERGY), 'none', 'transparent']);
+  const cols = [...a.svg.matchAll(/(?:fill|stroke|stop-color)="([^"]*)"/g)].map((m) => m[1]).filter((v) => !/^url\(#/.test(v) && !allowed.has(v));
+  check('art: every colour comes from HOUSE_ART (or ENERGY for live parts)', cols.length === 0, [...new Set(cols)].slice(0, 8));
+  check('art: no @token left unfilled', !/@[a-zA-Z]/.test(a.svg));
+  const ids = ['hsGlow-0-0', 'hsGlow-0-1', 'hsGlow-0-2', 'hsGlow-1-0', 'hsPv-0', 'hsPv-14', 'hsBar-0', 'hsBar-1', 'hsLed', 'hsBatHit', 'hsPvHit'];
+  const miss = ids.filter((id) => !a.svg.includes('id="' + id + '"'));
+  check('art: live ids present (glows, 15 panels, 2 battery bars, light, tap areas)', miss.length === 0 && !a.svg.includes('id="hsPv-15"') && !a.svg.includes('id="hsBar-2"'), miss);
+  check('art: glows start off', [...a.svg.matchAll(/id="hsGlow-[^"]+"[^>]*opacity="([^"]+)"/g)].every((m) => m[1] === '0'));
+  check('art: rooms listed with a label point and glow id', a.rooms.length === 4 && a.rooms.every((r) => Number.isFinite(r.cx) && Number.isFinite(r.cy) && /^hsGlow-/.test(r.glowId)), a.rooms);
+  check('art: kit listed with two cabinets', a.kit && a.kit.cabinets.length === 2 && a.kit.cabinets.every((c) => c.barId && c.base.length === 2 && c.hpx > 0), a.kit);
+  const pts = (part) => { const m = a.svg.match(new RegExp('data-part="' + part + '"[^>]*>\\s*<polygon points="([^"]+)"')); return m ? m[1].split(' ').map((q) => q.split(',').map(Number)) : null; };
+  const mean = (ps) => ps.reduce((s, q) => s + q[0], 0) / ps.length;
+  const dr = pts('drive'), sl = pts('slab');
+  check('art: driveway on the left of the house', dr && sl && mean(dr) < mean(sl), [dr && mean(dr), sl && mean(sl)]);
+  const r = houseSvg(P({ plot: { driveway: 'right' } }, ctx), BOX), dr2 = (r.svg.match(/data-part="drive"[^>]*>\s*<polygon points="([^"]+)"/) || [])[1];
+  const sl2 = (r.svg.match(/data-part="slab"[^>]*>\s*<polygon points="([^"]+)"/) || [])[1];
+  check('art: driveway on the right of the house', dr2 && sl2 && mean(dr2.split(' ').map((q) => q.split(',').map(Number))) > mean(sl2.split(' ').map((q) => q.split(',').map(Number))));
+  check('art: no driveway when none', !houseSvg(P({}, ctx), BOX).svg.includes('data-part="drive"'));
+  const b = a.bounds;
+  check('art: drawing bounds inside the box', b.x >= BOX.x - 0.5 && b.y >= BOX.y - 0.5 && b.x + b.w <= BOX.x + BOX.w + 0.5 && b.y + b.h <= BOX.y + BOX.h + 0.5, b);
+  const e = houseSvg(normalisePlan({}, ctx), BOX);
+  check('art: empty plan has no furniture and no glows', !e.svg.includes('data-part="furn"') && !e.svg.includes('hsGlow') && e.rooms.length === 0);
+  const nr = houseSvg(P({ roof: false }, ctx), BOX);
+  check('art: no roof, no panels', !nr.svg.includes('hsPv-') && !nr.svg.includes('data-part="roof"') && nr.panels === null);
+  check('art: walls and furniture drawn', a.svg.includes('data-part="wall"') && a.svg.includes('data-part="furn"') && a.svg.includes('data-part="plot"') && a.svg.includes('data-part="kit"') && a.svg.includes('data-part="roof"'));
 }
 
 for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'FAIL' && x ? '  ' + x : ''}`);

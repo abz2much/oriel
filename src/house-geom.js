@@ -63,7 +63,7 @@ export function normalisePlan(house, ctx) {
     let at = fin(k.at) ? num(k.at) : len(side0) / 2 - unit;
     at = clamp(at, 0, Math.max(0, len(side0) - kw));
     if (((side0 === 'front' || side0 === 'back') && fx) || ((side0 === 'left' || side0 === 'right') && fy)) at = len(side0) - at - kw;
-    kit = { side: flipSide(side0, fx, fy), at, inverter: !!c.hasSolar, packs: clamp(Math.round(num(c.packs)) || 1, 1, 3) };
+    kit = { side: flipSide(side0, fx, fy), at, inverter: !!c.hasSolar, batt: !!c.hasBatt, packs: clamp(Math.round(num(c.packs)) || 1, 1, 3) };
   }
   // garden and driveway
   const p = h.plot || {}, depth = (v) => (fin(v) && num(v) > 0 ? num(v) : 0);
@@ -77,7 +77,8 @@ export function normalisePlan(house, ctx) {
       steps: Math.max(1, Math.round(num(f.steps)) || 7), h: (fin(f.height) ? num(f.height) : 10) / 52 * WALL_H * unit };
   });
   return {
-    W, D, X0, Y0, unit, empty, walls, openings, panels, kit, plot, furniture,
+    W, D, X0, Y0, unit, empty, walls, openings, panels, kit, plot, furniture, roof: h.roof !== false,
+    grid: { columns: clamp(Math.round(num(c.grid && c.grid.columns)) || 5, 1, 12), rows: clamp(Math.round(num(c.grid && c.grid.rows)) || 3, 1, 6) },
     floors: floors.map((rooms, i) => ({ z: i * GAP * unit, rooms, outline: { x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)), x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.d)) } })),
   };
 }

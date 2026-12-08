@@ -26,6 +26,23 @@ export const ENERGY = {
   pillSolar: 'rgba(255,194,71,.34)', pillGrid: 'rgba(79,143,214,.26)', pillExport: 'rgba(185,220,138,.5)', /* status pills on the source cards */
   surplusBg: 'linear-gradient(90deg,rgba(255,194,71,.32),rgba(255,194,71,.16))', surplusEdge: 'rgba(232,162,31,.45)',
 };
+/* The Home house drawing (src/house-art.js): plot, walls, floors, furniture, roof and kit. Kept in every theme, like the Energy drawings.
+   Live parts (panels, battery level) take their colours from ENERGY. */
+export const HOUSE_ART = {
+  grass: '#a9c08a', grassL: '#93ad72', grassR: '#7f9a61', soil: '#8a7660', soilL: '#7b6852', soilR: '#6c5b47', path: '#ece4d4', patio: '#ddd2bf', patioLine: 'rgba(120,105,85,.18)',
+  drive: '#b9b2a8', driveLine: 'rgba(90,80,70,.12)', bed: '#7d6550', bedL: '#6d5845', bedR: '#5f4c3b', flowerA: '#e7a3b4', flowerB: '#f3d27a', flowerC: '#c9a7e0',
+  slabT: '#efe8dc', slabL: '#cfc3b2', slabR: '#bcae9b',
+  wallT: '#fbf8f2', wallL: '#e7dfd2', wallR: '#d8cdbd', glass: 'rgba(150,190,225,.55)', glassT: '#cfe2f2', frame: '#f6f2ea',
+  wood: '#d9bf98', woodLine: 'rgba(120,90,60,.14)', tile: '#ece7de', tileLine: 'rgba(120,110,95,.13)', bath: '#e3ecee', hall: '#e6dccb', voidT: '#8f8274', water: '#cfe6ee',
+  sofa: '#8fa775', sofaL: '#7a9162', sofaR: '#6b8255', rug: '#e8d8c2', wood2: '#b89470', wood2L: '#a0805e', wood2R: '#8c6e50',
+  white: '#fbfaf7', whiteL: '#e9e5dd', whiteR: '#d9d3c8', blanket: '#b9dc8a', blanketL: '#a6c879', blanketR: '#94b56a',
+  dark: '#4a4440', darkL: '#3c3733', darkR: '#322e2b', leaf: '#7da24a', leafLight: '#9bc06a', trunk: '#8a6a4a', trunkR: '#6f5438',
+  fence: '#c9b08c', fenceL: '#b39a77', fenceR: '#a08864',
+  pvA: '#5a8fcf', pvB: '#2f5a8e', pvLine: '#9cc0e6', glow: '#ffc95e', shadow: '#5a4a3c',
+  kitT: '#f4f1ec', kitL: '#e2ddd5', kitR: '#d0c9bf', cable: '#4a4440', led: '#8fbf5a',
+  roofFill: 'rgba(255,255,255,.12)', roofFill2: 'rgba(255,255,255,.16)', roofEdge: 'rgba(255,255,255,.85)', guide: 'rgba(90,75,60,.28)',
+};
+
 /* PV strings: [generating, idle]. */
 export const STRING_COL = [['#6f98c8', '#34465c'], ['#d9a441', '#5a4a2c'], ['#5fb3a2', '#2c4f48'], ['#b58ad6', '#4a3a5a']];
 
