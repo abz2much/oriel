@@ -115,10 +115,16 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
 
 // ---- kit (Review Focus 4)
 {
-  check('kit: past the end clamps onto the wall', near(P({ kit: { side: 'back', at: 99 } }).kit.at, 10 - 2), P({ kit: { side: 'back', at: 99 } }).kit);
+  check('kit: past the end clamps onto the wall', near(P({ kit: { side: 'back', at: 99 } }).kit.at, 10 - 2.45), P({ kit: { side: 'back', at: 99 } }).kit);
   check('kit: negative clamps to 0', near(P({ kit: { side: 'back', at: -3 } }).kit.at, 0));
   check('kit: invalid side is back', P({ kit: { side: 'roof' } }).kit.side === 'back');
-  check('kit: no position is the middle', near(P({ kit: { side: 'back', at: null } }).kit.at, 5 - 1));
+  check('kit: no position is the middle', near(P({ kit: { side: 'back', at: null } }).kit.at, (10 - 2.45) / 2));
+  const C3 = { hasSolar: true, hasBatt: true, packs: 3 };
+  check('kit: inverter and 3 packs (3.15 long) clamps so it ends on the wall', near(P({ kit: { side: 'back', at: 99 } }, C3).kit.at, 10 - 3.15), P({ kit: { side: 'back', at: 99 } }, C3).kit);
+  check('kit: on the 6-unit left wall it ends on the wall', near(P({ kit: { side: 'left', at: 99 } }, C3).kit.at, 6 - 3.15), P({ kit: { side: 'left', at: 99 } }, C3).kit);
+  check('kit: mirror flips its real length (at 1 becomes 10 - 1 - 3.15)', near(P({ mirror: true, kit: { side: 'back', at: 1 } }, C3).kit.at, 5.85), P({ mirror: true, kit: { side: 'back', at: 1 } }, C3).kit);
+  check('kit: battery only, one pack, is 0.55 long', near(P({ kit: { side: 'back', at: 99 } }, { hasSolar: false, hasBatt: true, packs: 1 }).kit.at, 10 - 0.55));
+
   check('kit: auto with no solar or battery is hidden', P({ energy_kit: 'auto' }, { hasSolar: false, hasBatt: false, packs: 0 }).kit === null);
   check('kit: energy_kit false hides it', P({ energy_kit: false }).kit === null);
   check('kit: packs clamped 1..3', P({}, { hasSolar: true, hasBatt: true, packs: 7 }).kit.packs === 3 && P({}, { hasSolar: true, hasBatt: true, packs: 0 }).kit.packs === 1);

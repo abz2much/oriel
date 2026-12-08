@@ -58,12 +58,15 @@ export function normalisePlan(house, ctx) {
   // inverter and batteries
   let kit = null;
   if (h.energy_kit !== false && (h.energy_kit === true || c.hasSolar || c.hasBatt)) {
-    const k = h.kit || {}, side0 = SIDES.includes(k.side) ? k.side : 'back', kw = 2 * unit;
+    const inverter = !!c.hasSolar, batt = !!c.hasBatt, packs = clamp(Math.round(num(c.packs)) || 1, 1, 3);
+    /* the kit's length along the wall, as house-art.js draws it: inverter 0.9, packs from 1.2 (0 without one), 0.7 apart, 0.55 wide */
+    const kw = unit * (batt ? (inverter ? 1.2 : 0) + (packs - 1) * 0.7 + 0.55 : inverter ? 0.9 : 0);
+    const k = h.kit || {}, side0 = SIDES.includes(k.side) ? k.side : 'back';
     const len = (s) => (s === 'front' || s === 'back' ? W - X0 : D - Y0);
-    let at = fin(k.at) ? num(k.at) : len(side0) / 2 - unit;
+    let at = fin(k.at) ? num(k.at) : (len(side0) - kw) / 2;
     at = clamp(at, 0, Math.max(0, len(side0) - kw));
     if (((side0 === 'front' || side0 === 'back') && fx) || ((side0 === 'left' || side0 === 'right') && fy)) at = len(side0) - at - kw;
-    kit = { side: flipSide(side0, fx, fy), at, inverter: !!c.hasSolar, batt: !!c.hasBatt, packs: clamp(Math.round(num(c.packs)) || 1, 1, 3) };
+    kit = { side: flipSide(side0, fx, fy), at, inverter, batt, packs };
   }
   // garden and driveway
   const p = h.plot || {}, depth = (v) => (fin(v) && num(v) > 0 ? num(v) : 0);
