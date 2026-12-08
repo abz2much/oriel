@@ -80,6 +80,8 @@ ok('no text outside its box or clipped on Energy, Vacuum and System at 1024x768,
 
 try { execFileSync(process.execPath, ['dev/energy-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy logic checks (dev/energy-data.mjs)'); }
 ok('Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting');
+try { execFileSync(process.execPath, ['dev/vacuum-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum logic checks (dev/vacuum-data.mjs)'); }
+ok('Vacuum logic checks pass (dev/vacuum-data.mjs): time left in each unit, phases, care order, station states and parts, next run, modes, rooms');
 
 try { execFileSync(process.execPath, ['dev/house-geom.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house geometry checks (dev/house-geom.mjs)'); }
 ok('house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type');

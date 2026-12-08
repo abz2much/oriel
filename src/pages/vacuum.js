@@ -6,16 +6,8 @@ import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { isEnt, bad, tidy, hm, sameDay, esc, el } from '../util.js';
 import { STATE, VAC } from '../theme/fixed.js';
+import { VC_MAP, VC_FALL, MODE } from './vacuum-data.js';
 
-// state sensor values (Dreame) -> page state
-const VC_MAP = {
-  charging_completed: ['docked', 'vs_charged'], charging: ['docked', 'vs_charging'], idle: ['idle', 'vs_idle'],
-  sweeping: ['cleaning', 'vs_sweeping'], sweeping_and_mopping: ['cleaning', 'vs_sweep_mop'], mopping: ['cleaning', 'vs_mopping'],
-  returning: ['returning', 'vs_returning'], returning_to_wash: ['towash', 'vs_to_wash'], washing: ['washing', 'vs_washing'],
-  clean_add_water: ['filling', 'vs_filling'], drying: ['drying', 'vs_drying'], auto_emptying: ['emptying', 'vs_emptying'],
-  waiting_for_task: ['waiting', 'vs_waiting'], washing_paused: ['paused', 'paused'], paused: ['paused', 'paused'], error: ['error', 'vs_error'],
-};
-const VC_FALL = { docked: 'docked', cleaning: 'cleaning', returning: 'returning', paused: 'paused', idle: 'idle', error: 'error' };
 const [G, GT] = STATE.green, [TL, TT] = STATE.teal, [AM, AT] = STATE.amber, [RD, RT] = STATE.red, [GR, GRT] = STATE.grey;
 const VC_ST = {
   docked: { l: 'vl_docked', c: G, t: GT, an: 'vcBreathe 4s', ctl: ['clean'], start: true },
@@ -34,7 +26,6 @@ const VC_ST = {
 };
 const VC_ICONS = { play: 'M8 5l11 7-11 7z', pause: 'M9 5v14M15 5v14', stop: 'M7 7h10v10H7z', dock: 'M4 12l8-7 8 7M6 11v9h12v-9M10 20v-5h4v5', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z' };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${VC_ICONS[n] || ''}"/></svg>`;
-const MODE = { sweeping: 'mode_sweep', mopping: 'mode_mop', sweeping_and_mopping: 'mode_sweep_mop', mopping_after_sweeping: 'mode_sweep_then_mop' };
 const SW = { idle: 'idle', washing: 'vs_washing', clean_add_water: 'sw_filling', drying: 'vs_drying', returning: 'vs_returning_short', paused: 'paused' };
 const F1_BUTTONS = { docked: ['start'], idle: ['start', 'dock'], cleaning: ['pause', 'stop', 'dock'], paused: ['start', 'stop', 'dock'], returning: ['stop'], error: ['dock', 'stop'] };
 
