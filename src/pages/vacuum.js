@@ -6,16 +6,16 @@
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { isEnt, bad, tidy, hm, sameDay, esc } from '../util.js';
-import { STATE, VAC_ART } from '../theme/fixed.js';
+import { STATE } from '../theme/fixed.js';
 import { MODE, fmtLeft, careItems, phaseOf, heroText, stationState, stationPart, nextRun, modeChoices, roomsOf, roomOrder } from './vacuum-data.js';
-import { stationArt, robotArt } from './vacuum-art.js';
+import { stationArt, robotArt, vacPalette } from './vacuum-art.js';
 
 const [TL, TT] = STATE.teal, [AM, AT] = STATE.amber, [RD, RT] = STATE.red;
 const VC_ICONS = { play: 'M8 5l11 7-11 7z', pause: 'M9 5v14M15 5v14', stop: 'M7 7h10v10H7z', dock: 'M4 12l8-7 8 7M6 11v9h12v-9M10 20v-5h4v5', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z' };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${VC_ICONS[n] || ''}"/></svg>`;
 const F1_BUTTONS = { docked: 'start', idle: 'start', cleaning: 'pause', paused: 'start', returning: 'stop', error: 'dock' };
 /* where each part's label sits, from its point on the drawing */
-const OFF = { clean_water: [-150, -60], dirty_water: [-170, 40], dust_bag: [140, -50], detergent: [120, -80], mop: [150, 60] };
+const OFF = { clean_water: [-150, -60], dirty_water: [-200, 10], dust_bag: [140, -50], detergent: [120, -80], mop: [150, 60] };
 const MODE_OPT = { sweep: 'sweeping', mop: 'sweeping_and_mopping' };
 const ART_X = 340, ART_Y = 60, ART_W = 580;
 
@@ -62,7 +62,7 @@ const CSS = `
 .vcLbl.l{text-align:right;align-items:flex-end} .vcLbl.r{text-align:left;align-items:flex-start}
 .vcLbl b{font-weight:500;font-size:14px} .vcLbl small{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 .vcLbl.bad small{color:var(--vc-rd);font-weight:500} .vcLbl.am small{color:var(--vc-am)}
-.vcOut{position:absolute;transform:translate(-50%,-50%);font-size:22px;font-weight:600;white-space:nowrap;color:${VAC_ART.text}}
+.vcOut{position:absolute;transform:translate(-50%,-50%);font-size:22px;font-weight:600;white-space:nowrap}
 #vcNow{left:900px;top:300px;width:340px}
 #vcNow .h{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
 #vcNowR{font-size:40px;font-weight:200;line-height:1.15;color:var(--vc-tl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
@@ -120,8 +120,8 @@ const CSS = `
 #vcToast{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));border-radius:20px;padding:10px 18px;font-size:12.5px;display:none;z-index:30;max-width:760px}
 `;
 
-const F1_HTML = (sfx) => `<div id="vcF1${sfx}" class="vcF1"><div class="h" id="vcF1N${sfx}"></div>
-  <div class="row" id="vcF1R${sfx}">${robotArt(52)}<div><b><span id="vcF1S${sfx}">–</span> · <span id="vcF1B${sfx}">–</span>%</b><small class="soft" id="vcF1K${sfx}"></small></div></div>
+const F1_HTML = (sfx, pal) => `<div id="vcF1${sfx}" class="vcF1"><div class="h" id="vcF1N${sfx}"></div>
+  <div class="row" id="vcF1R${sfx}">${robotArt(52, pal)}<div><b><span id="vcF1S${sfx}">–</span> · <span id="vcF1B${sfx}">–</span>%</b><small class="soft" id="vcF1K${sfx}"></small></div></div>
   <div id="vcF1C${sfx}" class="f1c"></div></div>`;
 const HTML = (extra) => `<div id="vcWrap">
   <div id="vcLeft" class="abs">
@@ -153,7 +153,8 @@ const VacuumExt = {
     const list = (this._c.vacuum.vacuums || []).filter((v) => v && isEnt(v.entity));
     const main = list[0], rest = list.slice(1, 4);
     const pg = document.createElement('div');
-    pg.id = 'pgVacuum'; pg.innerHTML = HTML(rest.map((v, i) => F1_HTML(i ? '_' + (i + 1) : '')).join(''));
+    pg.id = 'pgVacuum'; const pal = vacPalette(this._c.general && this._c.general.theme);
+    pg.innerHTML = HTML(rest.map((v, i) => F1_HTML(i ? '_' + (i + 1) : '', pal)).join(''));
     const $ = (id) => pg.querySelector('#' + id) || this.shadowRoot.getElementById(id); /* the phone layout moves the pop-ups out of the page */
     const th = Object.assign({ warn_pct: 50, low_pct: 20, low_battery: 20 }, main.thresholds || {});
     this._vcc = Object.assign({ settings: [], schedule: [], consumables: [], station: [], base_clean: {}, clean_script: {} }, main, { th, night_from: this._c.vacuum.night_from, night_to: this._c.vacuum.night_to });
@@ -375,7 +376,8 @@ const VacuumExt = {
     const key = robot + '|' + tower + '|' + S0.parts.join(',');
     if (key !== S0.artKey) {
       S0.artKey = key;
-      const a = S0.art = stationArt({ parts: S0.parts, robot, tower });
+      const pal = vacPalette(this._c.general && this._c.general.theme);
+      const a = S0.art = stationArt({ parts: S0.parts, robot, tower, pal });
       $('vcPic').innerHTML = a.svg;
       let ln = '', lb = '';
       const add = (part, id) => {
@@ -389,7 +391,7 @@ const VacuumExt = {
       const mp = S0.sta.find((o) => o.part === 'mop_pad');
       if (robot === 'dock') add('mop', mp ? mp.x.entity : c.drying_left);
       $('vcLn').innerHTML = ln; $('vcLbls').innerHTML = lb;
-      const out = $('vcArt').querySelector('.vcOut'); out.style.left = (a.robotAt[0] / a.box.w * 100) + '%'; out.style.top = (a.robotAt[1] / a.box.h * 100) + '%';
+      const out = $('vcArt').querySelector('.vcOut'); out.style.left = (a.robotAt[0] / a.box.w * 100) + '%'; out.style.top = (a.robotAt[1] / a.box.h * 100) + '%'; out.style.color = pal.text;
     }
     $('vcArt').classList.toggle('grey', ph.key === 'unavail');
     const out = $('vcArt').querySelector('.vcOut');

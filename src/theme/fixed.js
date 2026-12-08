@@ -119,11 +119,21 @@ export const ENERGY_ART = {
   batt9: '#ece5db', batt10: '#d6ccbf', batt11: '#bfb3a5', batt12: '#2a2421',
 };
 
-/* The Vacuum page's drawing (src/pages/vacuum-art.js): base station tower, ramp and robot. Like the Energy drawings it
-   keeps this palette in every theme. */
-export const VAC_ART = {
-  shadow: 'rgba(0,0,0,.28)', rampTop: '#5b4c42', rampL: '#3e332c', rampR: '#30271f', tray: '#4b3e35', edge: 'rgba(255,255,255,.08)',
-  towerTop: '#4e423a', towerL: '#2f2620', towerR: '#3a2f28', clean: '#7fb4d6', dirty: '#8f8a7a', glass: 'rgba(255,255,255,.3)',
-  hatch: 'rgba(255,255,255,.08)', hatchEdge: 'rgba(255,255,255,.22)', robotFoot: '#120d0b', robotSide: '#2a221d', robotTop: '#3d332d',
-  robotEdge: '#7a6a5e', lidarSide: '#241c17', lidarTop: '#2d241e', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)', text: '#f3e9df',
+/* The Vacuum page's drawing (src/pages/vacuum-art.js): base station tower, ramp and robot. Unlike the Energy drawings it
+   follows the theme: light themes get this white station; dark themes get a graphite one tinted by the theme's own
+   colour (vacPalette in vacuum-art.js mixes it from VAC_DARK), a little lighter than the page so it stands out. */
+export const VAC_LIGHT = {
+  shadow: 'rgba(0,0,0,.16)', rampTop: '#efebe5', rampL: '#d6d0c7', rampR: '#c4bdb3', tray: '#e2ddd5', edge: 'rgba(0,0,0,.06)',
+  towerTop: '#faf8f5', towerL: '#e2ddd6', towerR: '#c4bcb2', clean: '#8cc0df', dirty: '#b3ab97', glass: 'rgba(255,255,255,.5)',
+  hatch: 'rgba(0,0,0,.04)', hatchEdge: 'rgba(0,0,0,.16)', robotFoot: '#8e877e', robotSide: '#d4cec6', robotTop: '#f6f3ef',
+  robotEdge: '#b4ada3', lidarSide: '#c9c2b9', lidarTop: '#e6e1da', led: '#e39a2f', steam: 'rgba(255,255,255,.8)', outline: 'rgba(0,0,0,.22)', text: '#3a322c',
+};
+/* dark themes: the colours that do not follow the theme, and how each tinted surface is mixed (grey toward the theme's
+   base, then lighter + or darker - by the amount) */
+export const VAC_DARK = {
+  grey: '#8c8c8c', toBase: 0.65,
+  fixed: { shadow: 'rgba(0,0,0,.32)', edge: 'rgba(255,255,255,.1)', clean: '#7fb4d6', dirty: '#8f8a7a', glass: 'rgba(255,255,255,.3)',
+    hatch: 'rgba(255,255,255,.08)', hatchEdge: 'rgba(255,255,255,.24)', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)', text: '#f3eee8' },
+  tint: { rampTop: 0.12, rampL: -0.12, rampR: -0.28, tray: 0.04, towerTop: 0.16, towerL: -0.22, towerR: -0.08,
+    robotFoot: -0.7, robotSide: -0.35, robotTop: 0.08, robotEdge: 0.38, lidarSide: -0.4, lidarTop: -0.15 },
 };

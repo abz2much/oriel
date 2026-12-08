@@ -115,7 +115,7 @@ const calls = (page) => page.evaluate(() => window.__calls.map((c) => ({ d: c.d,
   check('running: Kitchen cleaning, Hallway next, rooms cannot be picked', /\bact\b/.test(v.rooms.find((x) => x.id === 1).cls) && /\bnext\b/.test(v.rooms.find((x) => x.id === 2).cls) && v.rooms.every((x) => /\boff\b/.test(x.cls) || /\bact\b|\bnext\b/.test(x.cls)), v.rooms);
   await shot(page, 'running');
   check('running: the rooms stay on one row (no row over the drawing)', v.rows === 1, v.rows);
-  check('running: "Out cleaning" is light text on the dark ramp', v.out && v.out.col.match(/\d+/g).slice(0, 3).every((n) => +n > 200), v.out && v.out.col);
+  check('running: "Out cleaning" is shown on the ramp (its contrast in every theme is checked in case 16)', !!(v.out && v.out.col), v.out && v.out.col);
   check('running: the toast does not cover the bar', v.toast.top >= v.bar.bottom - 1 || v.toast.height === 0, [v.toast.top, v.bar.bottom]);
   check('running: bar Pause, Stop, Send home', v.keys.join() === 'pause,stop,dock' && v.go === null && /Send home/.test(v.all), v.keys);
   check('running: line "Sweep · 2 rooms", "Cleaning for 12 min"', v.state === 'Cleaning' && v.line === 'Sweep · 2 rooms' && /Cleaning for 12 min/.test(v.last), [v.line, v.last]);
@@ -216,6 +216,49 @@ const calls = (page) => page.evaluate(() => window.__calls.map((c) => ({ d: c.d,
   check('reduced motion: steam has no animation', v.stmAnim === 'none', v.stmAnim);
   await page.close();
 }
+// 16. the drawing in every theme: the station stands out from the page (light themes: a white station, dark themes: a graphite one
+//     tinted by the theme), "Out cleaning" reads on the ramp, and no part label sits on the drawing
+{
+  const { THEMES } = await import('../src/theme/themes.js');
+  const lum = (c) => { const m = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const hex2rgb = (h) => 'rgb(' + [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') + ')';
+  const bad = [], tops = {};
+  for (const id of Object.keys(THEMES)) {
+    const cfg = structuredClone(base); cfg.general = Object.assign({}, cfg.general, { theme: id });
+    const { page } = await open({ cfg, states: RUN });
+    const o = await page.evaluate(() => {
+      const r = document.querySelector('oriel-shell').shadowRoot, f = (e) => e && getComputedStyle(e).fill;
+      const t = r.querySelectorAll('#vaTower > polygon'), ramp = r.querySelector('#vaRamp > polygon:last-of-type'), out = r.querySelector('.vcOut');
+      return { top: f(t[2]), left: f(t[1]), right: f(t[0]), ramp: f(r.querySelectorAll('#vaRamp > polygon')[2]), outInk: out && !out.closest('.hide') ? getComputedStyle(out).color : null };
+    });
+    const pageBg = THEMES[id].base ? hex2rgb(THEMES[id].base) : 'rgb(184,168,150)';
+    tops[id] = o.top;
+    const best = o.top ? Math.max(...[o.top, o.left, o.right].map((c) => ratio(c, pageBg))) : 0; /* the face that stands out most: the lit top on dark themes, a shaded side on light ones */
+    if (best < 1.5) bad.push(`${id}: station faces ${o.top} ${o.left} ${o.right} vs page ${pageBg}: best ${best.toFixed(2)}`);
+    if (THEMES[id].style !== 'dark' && lum(o.top) < 0.6) bad.push(`${id}: light theme but the station is dark (${o.top})`);
+    if (!o.outInk || ratio(o.outInk, o.ramp) < 4.5) bad.push(`${id}: "Out cleaning" ${o.outInk} on ramp ${o.ramp} = ${o.outInk ? ratio(o.outInk, o.ramp).toFixed(2) : '-'}`);
+    await page.close();
+  }
+  check('every theme: the station stands out from the page, white on light themes, and "Out cleaning" reads on the ramp', bad.length === 0, bad);
+  check('dark themes: the station is tinted by the theme (Cocoa Bark and Midnight Signal differ)', tops['cocoa-bark'] !== tops['midnight-signal'], [tops['cocoa-bark'], tops['midnight-signal']]);
+  const { page } = await open({});
+  const over = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, svg = r.querySelector('#vcPic svg'), shapes = [...r.querySelectorAll('#vaTower polygon, #vaRamp polygon')];
+    const out = [];
+    r.querySelectorAll('.vcLbl').forEach((l) => {
+      const q = l.querySelector('b').getBoundingClientRect(), s2 = l.querySelector('small').getBoundingClientRect(), m = svg.getScreenCTM().inverse();
+      for (const b of [q, s2]) for (let i = 0; i <= 6; i++) for (let j = 0; j <= 2; j++) {
+        const pt = svg.createSVGPoint(); pt.x = b.left + b.width * i / 6; pt.y = b.top + b.height * j / 2; const p = pt.matrixTransform(m);
+        if (shapes.some((s) => s.isPointInFill(p))) { out.push(l.dataset.part); return; }
+      }
+    });
+    return [...new Set(out)];
+  });
+  check('no part label sits on the drawing', over.length === 0, over);
+  await page.close();
+}
+
 await browser.close();
 
 // 13. text fits its boxes at 1280 x 800 and other sizes, normal text and 25 % larger
