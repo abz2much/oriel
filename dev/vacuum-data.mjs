@@ -1,6 +1,7 @@
 /* Checks the Vacuum page's pure logic (src/pages/vacuum-data.js): time-left units, the robot's phase (on the dock or out,
    a run or not), care order and levels, station parts and states, the next scheduled run, the mode buttons, the room list
    and the state wording. Usage: node dev/vacuum-data.mjs. Exits 1 on a failure. */
+import { stationArt, robotArt } from '../src/pages/vacuum-art.js';
 import { fmtLeft, careItems, phaseOf, heroText, stationState, stationPart, nextRun, modeChoices, roomsOf, roomOrder } from '../src/pages/vacuum-data.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
@@ -115,6 +116,20 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check('rooms: all nine, by their order, custom name first', r.length === 9 && r[0].id === 9 && r.find((x) => x.id === 3).name === 'Snug', r.slice(0, 2));
   check('rooms: none on a camera with no rooms', roomsOf(S('idle', {})).length === 0 && roomsOf(undefined).length === 0);
   check('room order: picked rooms follow the robot\'s order', eq(roomOrder([1, 9, 5], r), [9, 5, 1]), roomOrder([1, 9, 5], r));
+}
+
+// ---- the drawing
+{
+  const d = stationArt({ parts: ['clean_water', 'dust_bag'], robot: 'dock', tower: true });
+  check('art: anchors for configured parts and the mop, none for others', d.anchors.clean_water && d.anchors.dust_bag && d.anchors.mop && !d.anchors.detergent, Object.keys(d.anchors));
+  check('art: docked robot drawn, tanks tinted', d.svg.includes('id="vaRobot"') && d.svg.includes('class="vaTank"') && d.svg.includes('id="vaSteam"'));
+  check('art: box and robot point given', d.box.w > 0 && d.box.h > 0 && d.robotAt.length === 2);
+  const a = stationArt({ parts: ['clean_water'], robot: 'away', tower: true });
+  check('art: away has no robot and a dotted outline', !a.svg.includes('id="vaRobot"') && a.svg.includes('stroke-dasharray'));
+  const n = stationArt({ parts: [], robot: 'dock', tower: false });
+  check('art: no tower means no tank windows', !n.svg.includes('class="vaTank"') && n.svg.includes('id="vaRobot"'));
+  check('art: anchors sit inside the box', Object.values(d.anchors).every(([x, y]) => x >= 0 && y >= 0 && x <= d.box.w && y <= d.box.h), d.anchors);
+  check('art: small robot', /^<svg[^>]*viewBox/.test(robotArt(40)));
 }
 
 let bad = 0; results.forEach(([s, n, x]) => { if (s === 'FAIL') bad++; console.log(s.padEnd(5), n, s === 'FAIL' ? x : ''); });

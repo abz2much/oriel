@@ -118,3 +118,12 @@ export const ENERGY_ART = {
   batt1: '#f4efe7', batt2: '#ddd4c8', batt3: '#5a534d', batt4: '#4a443f', batt5: '#3e3935', batt6: '#f7f2ea', batt7: '#c9beb1', batt8: 'rgba(0,0,0,.12)',
   batt9: '#ece5db', batt10: '#d6ccbf', batt11: '#bfb3a5', batt12: '#2a2421',
 };
+
+/* The Vacuum page's drawing (src/pages/vacuum-art.js): base station tower, ramp and robot. Like the Energy drawings it
+   keeps this palette in every theme. */
+export const VAC_ART = {
+  shadow: 'rgba(0,0,0,.28)', rampTop: '#5b4c42', rampL: '#3e332c', rampR: '#30271f', tray: '#4b3e35', edge: 'rgba(255,255,255,.08)',
+  towerTop: '#4e423a', towerL: '#2f2620', towerR: '#3a2f28', clean: '#7fb4d6', dirty: '#8f8a7a', glass: 'rgba(255,255,255,.3)',
+  hatch: 'rgba(255,255,255,.08)', hatchEdge: 'rgba(255,255,255,.22)', robotFoot: '#120d0b', robotSide: '#2a221d', robotTop: '#3d332d',
+  robotEdge: '#7a6a5e', lidarSide: '#241c17', lidarTop: '#2d241e', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)',
+};
