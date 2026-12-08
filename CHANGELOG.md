@@ -2,6 +2,26 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+A new Climate page built around round thermostat dials.
+
+### Added
+- **Climate: thermostat dials.** One round dial per thermostat (up to 4), with the target, the current temperature and the status. Drag the knob or tap − and +; one call is sent when you let go. The dial works with the arrow keys and screen readers as a slider.
+- **Climate: the last 12 hours under each dial**, with the outside temperature in grey and shading where the heating was on.
+- **Climate: next scheduled change.** New optional `next_time` (a timestamp sensor or a Schedule helper) and `next_temperature` on each thermostat. The heating card shows the soonest change, hidden when it would not change the target.
+- **Climate: rooms** show humidity (new optional `humidity` on `climate.rooms` and on the house plan rooms), a trend arrow for the last hour, Coldest and Warmest tags and the average.
+- **Climate: window alert** when a window in `general.windows` is open while the heating is on.
+- **Climate: `dial_min` and `dial_max`** set the dial's range (default 12 to 28).
+- **Editor:** the new keys, and auto-detect suggests next-change sensors from the thermostat's own device and pairs a room's humidity sensor by device or area.
+
+### Changed
+- **Climate: the weather is a band across the top**: now, the next 12 hours on a true scale with rain chance, and 5 days as a list. New built-in weather icons.
+- **Climate: heating status** comes only from the thermostat's `hvac_action`, so a room just under its target shows Idle when the thermostat is idle.
+- **Climate: the last-12-hours graph card and the room bars are gone**; their information is under each dial and in the room rows.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the Climate page changed, on purpose.
+- `npm test` checks the Climate page's logic (`dev/climate-data.mjs`) and the page as drawn (`dev/climate.mjs`).
+
 ## [0.10.0] - 2026-12-08
 
 A new Vacuum page built around a drawing of the robot on its base station, and fixes for text that overlapped on real tablets.

@@ -2,6 +2,7 @@
 
 This page covers how each part of Oriel behaves. For the list of options, see [Configuration](configuration.md).
 
+- [Climate dials](#climate-dials)
 - [Themes](#themes)
 - [Idle clock](#idle-clock)
 - [Auto rotation](#auto-rotation)
@@ -9,6 +10,17 @@ This page covers how each part of Oriel behaves. For the list of options, see [C
 - [Wall tablet setup](#wall-tablet-setup)
 - [Troubleshooting](#troubleshooting)
 - [Accessibility](#accessibility)
+
+## Climate dials
+
+The Climate page puts the heating in the middle: one round dial per thermostat, with the weather across the top and the rooms on the right.
+
+- **The ring** runs from 12° to 28° (change it with `dial_min` and `dial_max`). The coloured arc runs up to the current temperature, a small dot marks it, and the large knob is the target. While a thermostat heats, its arc is orange with a soft glow and the gap up to the target is dotted.
+- **Change the target** by dragging the knob, pressing on the ring, or tapping − and +. One call is sent when you let go. The dial keeps the new value while Home Assistant catches up.
+- **The status** is what the thermostat reports (`hvac_action`). A room a little under its target can say Idle: thermostats switch on only once the room drops past their margin.
+- **Next change.** With `next_time` (and optionally `next_temperature`) set, the card's bottom line shows the next scheduled change, such as "Next: 21° at 03:00".
+- **Window alert.** An open window while the heating is on shows at the top of the Rooms card, with how long it has been open.
+- On a phone, the page is one column: the weather (now, 5 days, the next 12 hours), one large dial per row, then the rooms.
 
 ## Themes
 

@@ -171,6 +171,7 @@ check('latest reading unusable → null', trendOf([{ t: s0 - 4000, v: 21 }, { t:
   check('dial: gradient ids are unique per dial', /id="clg-a"/.test(hot) && /id="clg-b"/.test(idle));
   const bad = WX_CONDITIONS.filter((c) => !wxIcon(c, CLIMATE.wx).startsWith('<svg'));
   check('every weather condition has an icon', WX_CONDITIONS.length >= 15 && !bad.length, bad);
+  check('light-theme icons use their own greys (clouds stay visible on light glass)', wxIcon('cloudy', CLIMATE.wxLight).includes(CLIMATE.wxLight.cloud) && CLIMATE.wxLight.cloud !== CLIMATE.wx.cloud);
   check('an unknown condition gets the cloudy icon', wxIcon('martian-dust', CLIMATE.wx) === wxIcon('cloudy', CLIMATE.wx));
   const sp = sparkSvg({ vals: [20, 20.2, null, 20.4, 20.5], outside: [10, 10, 11, 11, 11], heat: [false, true, false, false, true], lo: 9, hi: 22, w: 300, h: 64, pal });
   check('small chart: a gap splits the line into two paths', (sp.match(/class="ln"/g) || []).length === 2, (sp.match(/class="ln"/g) || []).length);

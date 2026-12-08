@@ -156,4 +156,5 @@ export const CLIMATE = {
     heatInk: '#5c2805', coldInk: '#0b2f58', heatTag: 'rgba(200,100,28,.16)', coldTag: 'rgba(31,95,166,.14)', rainBar: 'rgba(31,95,166,.55)',
   },
   wx: { sun: '#ffc247', cloud: '#dfe5dc', cloudDark: '#9aa3a0', rain: '#6db3f2', snow: '#eaf3ff', bolt: '#ffc247', moon: '#e8e2c8', fog: '#b9c0bc' },
+  wxLight: { sun: '#e8a21f', cloud: '#8f979b', cloudDark: '#5f676b', rain: '#2f7fc8', snow: '#6f8fb8', bolt: '#d48a00', moon: '#a8955a', fog: '#7d8589' }, /* on light glass: pale clouds would vanish */
 };

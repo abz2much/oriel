@@ -250,7 +250,7 @@ const ClimateExt = {
       cl.sig.now = nsig;
       $('clWxT').textContent = temp != null ? Math.round(temp) + '°' : '–';
       $('clWxP').textContent = ok ? (WX[s.state] || cap(String(s.state).replace(/[-_]/g, ' '))) : '–';
-      $('clWxI').innerHTML = ok ? wxIcon(s.state, CLIMATE.wx) : '';
+      $('clWxI').innerHTML = ok ? wxIcon(s.state, (this._dark ? CLIMATE.wx : CLIMATE.wxLight)) : '';
       $('clWxF').textContent = [fl != null ? t('feels_short', { t: Math.round(fl) }) : '', w != null ? t('wind_x', { w: Math.round(w) + (a.wind_speed_unit ? ' ' + a.wind_speed_unit : '') }) : ''].filter(Boolean).join(' · ');
       $('clWxL').textContent = [rp != null ? t('rain_x', { p: Math.round(rp) }) : '', h != null ? t('humidity_x', { h: Math.round(h) }) : ''].filter(Boolean).join(' · ');
     }
@@ -265,7 +265,7 @@ const ClimateExt = {
         const dt = new Date(d.datetime), row = document.createElement('div'); row.className = 'dr';
         let wd = ''; try { wd = dt.toLocaleDateString(this.lang(), { weekday: 'short' }); } catch (e) { wd = ''; }
         const hh = num(d.temperature), ll = num(d.templow), p = num(d.precipitation_probability);
-        row.innerHTML = `<span></span>${wxIcon(d.condition, CLIMATE.wx)}<b></b><span class="soft"></span><span class="crain"></span>`;
+        row.innerHTML = `<span></span>${wxIcon(d.condition, (this._dark ? CLIMATE.wx : CLIMATE.wxLight))}<b></b><span class="soft"></span><span class="crain"></span>`;
         const [n, , b, l, r] = row.children; n.textContent = wd; b.textContent = hh != null ? Math.round(hh) + '°' : '–'; l.textContent = ll != null ? Math.round(ll) + '°' : '';
         r.textContent = p != null ? Math.round(p) + '%' : ''; r.style.color = pal.coldInk;
         row.setAttribute('aria-label', [wd, WX[d.condition] || '', hh != null ? Math.round(hh) + '°' : '', ll != null ? t('low_x', { l: Math.round(ll) }) : '', p != null ? t('rain_x', { p: Math.round(p) }) : ''].filter(Boolean).join(', '));
