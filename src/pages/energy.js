@@ -101,11 +101,11 @@ const CSS = `
 /* today */
 #enToday{left:100px;top:478px;width:1156px;height:70px}
 #enTg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;height:100%}
-#enTg .tl{height:auto;border-radius:20px;padding:9px 14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;min-width:0;color:rgb(var(--oriel-ink))}
-#enTg .tl small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));display:flex;align-items:center;gap:6px;white-space:nowrap}
+#enTg .tl{height:auto;border-radius:20px;padding:7px 14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;min-width:0;color:rgb(var(--oriel-ink))}
+#enTg .tl small{font-size:12px;line-height:1.2;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));display:flex;align-items:center;gap:6px;white-space:nowrap}
 #enTg .tl small i{width:7px;height:7px;border-radius:50%;display:block;flex:none} #enTg .tl small span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #enTg .tl small .stc{flex:none;margin-left:auto}
-#enTg .tl b{font-weight:300;font-size:23px;white-space:nowrap}
+#enTg .tl b{font-weight:300;font-size:23px;line-height:1;white-space:nowrap}
 #enTg .tl b em{font-style:normal;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-left:3px}
 #enTg .tl.good b{color:rgb(var(--oriel-good))}#enTg .tl.bad b{color:rgb(var(--oriel-bad))}
 /* the cards along the bottom */

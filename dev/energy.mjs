@@ -19,7 +19,7 @@ async function open(opts = {}) {
   const page = await browser.newPage({ viewport: { width: opts.w || 1280, height: opts.h || 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   if (opts.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setContent('<!doctype html><html><body style="margin:0"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
+  await page.setContent(`<!doctype html><html><body style="margin:0${opts.lh ? ';line-height:' + opts.lh : ''}"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>`); /* lh: the line spacing the page around the card sets (Home Assistant sets 1.6) */
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
   const states = mkStates(Object.assign({}, opts.prefs ? ENERGY_DEVICES.states : {}, opts.states || {}));
@@ -152,6 +152,25 @@ for (const Z of [1, 1.2]) {
   check(`running down, text x${Z}: two-line estimate and both packs shown`, o.two && o.packs === 2, o);
   check(`running down, text x${Z}: every row shown is inside the card`, o.outside.length === 0, o.outside);
   check(`running down, text x${Z}: no errors`, errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- inside Home Assistant: the page around the card sets line-height 1.6 (Oriel inherits it unless it sets its own).
+//      With real values, normal text and the tablet's larger text, the Today tiles fit their row and the layout matches the test page.
+for (const Z of [1, 1.3]) {
+  const states = { 'sensor.solar_today': st(1.0, { unit_of_measurement: 'kWh' }) };
+  const { page, errors } = await open({ lh: 1.6, states });
+  if (Z !== 1) await page.evaluate((z) => { const r = document.querySelector('oriel-shell').shadowRoot; [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * z + 'px', 'important'); }); }, Z);
+  await page.evaluate(() => document.querySelector('oriel-shell')._update()); await page.waitForTimeout(300);
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, tg = r.getElementById('enTg'), today = r.getElementById('enToday');
+    const tiles = [...r.querySelectorAll('#enTg .tl')].filter((t) => t.offsetHeight);
+    return { lh: getComputedStyle(r.getElementById('wrap')).lineHeight, row: today.clientHeight, need: Math.max(tg.scrollHeight, ...tiles.map((t) => t.scrollHeight)), tiles: tiles.length,
+      below: Math.round(r.getElementById('enFc').getBoundingClientRect().top - Math.max(...tiles.map((t) => t.getBoundingClientRect().bottom))) };
+  });
+  check(`inside Home Assistant (line-height 1.6), text x${Z}: Oriel keeps its own line spacing`, o.lh === 'normal', o.lh);
+  check(`inside Home Assistant (line-height 1.6), text x${Z}: the Today tiles fit their row and stay clear of the cards below`, o.tiles > 0 && o.need <= o.row && o.below >= 4, o);
+  check(`inside Home Assistant, text x${Z}: no errors`, errors.length === 0, errors.join('; '));
   await page.close();
 }
 
