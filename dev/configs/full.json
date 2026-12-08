@@ -160,7 +160,8 @@
                 6
               ],
               "temperature": "sensor.living_room_temperature",
-              "presence": "binary_sensor.living_room_presence"
+              "presence": "binary_sensor.living_room_presence",
+              "type": "living"
             },
             {
               "name": "Kitchen",
@@ -171,7 +172,8 @@
                 3.5
               ],
               "temperature": "sensor.kitchen_temperature",
-              "presence": "binary_sensor.kitchen_presence"
+              "presence": "binary_sensor.kitchen_presence",
+              "type": "kitchen"
             },
             {
               "name": "Hall",
@@ -180,7 +182,8 @@
                 3.5,
                 5,
                 2.5
-              ]
+              ],
+              "type": "hall"
             }
           ]
         },
@@ -196,7 +199,8 @@
                 6
               ],
               "temperature": "sensor.bedroom_temperature",
-              "presence": "binary_sensor.bedroom_presence"
+              "presence": "binary_sensor.bedroom_presence",
+              "type": "bedroom"
             },
             {
               "name": "Bedroom 2",
@@ -205,7 +209,8 @@
                 0,
                 5,
                 3.2
-              ]
+              ],
+              "type": "bedroom"
             },
             {
               "name": "Bathroom",
@@ -214,9 +219,27 @@
                 3.2,
                 5,
                 2.8
-              ]
+              ],
+              "type": "bathroom"
             }
           ]
+        }
+      ],
+      "plot": {
+        "back_garden": 5,
+        "front_garden": 1.8,
+        "driveway": "right"
+      },
+      "kit": {
+        "side": "back"
+      },
+      "openings": [
+        {
+          "floor": 0,
+          "side": "front",
+          "from": 7,
+          "to": 8,
+          "type": "door"
         }
       ]
     }

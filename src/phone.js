@@ -8,7 +8,8 @@ import { S } from './strings.js';
 import { icon } from './util.js';
 
 export const PHONE_MAX = 700;
-const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the whole house and its power tags fit this box; labels are sized apart from the drawing */
+const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the stage's tablet box; the phone box is the drawing's own bounds (PHONE_VB until it is built) */
+const PHONE_PAD = 12; /* drawing units around the house on the phone */
 const LABEL_PX = 12.4; /* the smallest label text on the phone, in screen pixels */
 /* Pop-ups that live inside a page on the tablet; the phone moves them to the screen level so they are sheets over the whole screen. */
 const OVERLAYS = ['lrPanel', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvToast', 'syToast'];
@@ -361,36 +362,38 @@ addMethods({
     const t = this.$('tabs') && this.$('tabs').querySelector('[data-more]'); if (t) t.setAttribute('aria-expanded', String(m.classList.contains('show')));
   },
 
-  /* Home's whole house, scaled to the card width. The room and power labels are sized apart from the drawing so their text
-     stays at 12 px or more, then only the labels that fit inside the card without overlapping are shown (power labels first). */
+  /* Home's whole house, scaled to the card width. The room labels are sized apart from the drawing so their text
+     stays at 12 px or more, then only the labels that fit inside the card without overlapping are shown. */
   _phoneHouse() {
     const svg = this.$('stage'); if (!svg) return;
     if (!this._phone) {
       if (svg.getAttribute('viewBox') !== HOUSE_VB) svg.setAttribute('viewBox', HOUSE_VB);
-      if (this._phoneLab) { this._phoneLab = false; this._pk = 1.16; this._tagK = 1.3; this._phoneLabelsOff(); }
+      svg.style.aspectRatio = '';
+      if (this._phoneLab) { this._phoneLab = false; this._pk = 1.16; this._phoneLabelsOff(); }
       return;
     }
-    svg.setAttribute('viewBox', PHONE_VB.join(' '));
+    const b = this._houseBox, vb = b ? [b.x - PHONE_PAD, b.y - PHONE_PAD, b.w + 2 * PHONE_PAD, b.h + 2 * PHONE_PAD] : PHONE_VB;
+    this._phoneVB = vb;
+    svg.setAttribute('viewBox', vb.map((v) => v.toFixed(1)).join(' '));
+    svg.style.aspectRatio = vb[2].toFixed(1) + ' / ' + vb[3].toFixed(1);
     this._phoneFitLabels(true);
   },
   _phoneLabelsOff() {
-    const T = this._flow ? Object.values(this._flow.tags) : [];
-    T.forEach((o) => { o.nx = o.ny = 0; o.g.style.display = ''; this._tagPlace(o); });
     (this._pills || []).forEach((o) => { o.nx = o.ny = 0; o.g.style.display = ''; this._layoutPill(o, o.sub || ''); });
   },
   _phoneFitLabels(force) {
     const svg = this.$('stage'); if (!svg || !this._phone) return;
     const sr = svg.getBoundingClientRect(); if (!sr.width || !svg.getClientRects().length) { this._phoneHousePending = true; return; } /* Home is not showing: fit it when it is */
     this._phoneHousePending = false;
-    const k = sr.width / PHONE_VB[2], T = ['solar', 'home', 'batt', 'grid'].map((key) => this._flow && this._flow.tags[key]).filter(Boolean), pills = this._pills || [];
-    const sig = JSON.stringify([Math.round(sr.width), pills.map((o) => o.sub || ''), pills.length, T.length]);
+    const k = sr.width / (this._phoneVB || PHONE_VB)[2], pills = this._pills || [];
+    const sig = JSON.stringify([Math.round(sr.width), pills.map((o) => o.sub || ''), pills.length]);
     if (!force && sig === this._phoneSig) return; this._phoneSig = sig;
     this._phoneLab = true;
-    this._pk = LABEL_PX / (12.5 * k); this._tagK = LABEL_PX / (12 * k); /* label text = LABEL_PX on screen */
+    this._pk = LABEL_PX / (12.5 * k); /* label text = LABEL_PX on screen */
     this._phoneLabelsOff();
     const taken = [], gap = 6, m = 3;
-    T.map((o) => [o, o.rect]).concat(pills.map((o) => [o, o.rect])).forEach(([o, box]) => {
-      const place = () => (o.rect === box && o.P ? this._tagPlace(o) : this._layoutPill(o, o.sub || ''));
+    pills.map((o) => [o, o.rect]).forEach(([o, box]) => {
+      const place = () => this._layoutPill(o, o.sub || '');
       let r = box.getBoundingClientRect(), dx = 0, dy = 0;
       if (r.left < sr.left + m) dx = sr.left + m - r.left; else if (r.right > sr.right - m) dx = sr.right - m - r.right;
       if (r.top < sr.top + m) dy = sr.top + m - r.top; else if (r.bottom > sr.bottom - m) dy = sr.bottom - m - r.bottom;
