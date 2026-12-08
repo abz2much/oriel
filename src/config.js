@@ -35,7 +35,7 @@ export const DEFAULT_CONFIG = {
     battery_power: '', battery_power_positive: 'charging',
     grid: { mode: 'entity', entity: '', positive: 'import', inverter_ac: '' },
     battery: { soc: [], capacity: '', capacity_kwh: null, reserve_pct: 10, warranty_cycles: null, packs: [] },
-    today: { solar_yield: '', house_use: '', grid_import: '', grid_export: '', battery_charged: '', net_cost: '', standing_charge: null },
+    today: { solar_yield: '', house_use: '', grid_import: '', grid_export: '', battery_charged: '', battery_discharged: '', net_cost: '', standing_charge: null },
     price: '',
     forecast: { days: [], remaining_today: '', peak_today: '', peak_tomorrow: '', bands: [10, 20] },
     consumers: { heat_pump: { power: '', today: '', month: '' }, appliances: [] },

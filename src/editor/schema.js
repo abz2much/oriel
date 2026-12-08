@@ -169,7 +169,7 @@ export const SECTIONS = [
         fields: [
           ent('today.solar_yield', 'sensor', Object.assign({ w: ['solar', 'pv', 'yield'] }, ENERGY)), ent('today.house_use', 'sensor', Object.assign({ w: ['house', 'consumption'] }, ENERGY)),
           ent('today.grid_import', 'sensor', Object.assign({ w: ['import'] }, ENERGY)), ent('today.grid_export', 'sensor', Object.assign({ w: ['export'] }, ENERGY)),
-          ent('today.battery_charged', 'sensor', Object.assign({ w: ['battery', 'charge'] }, ENERGY)), ent('today.net_cost', 'sensor', { dc: 'monetary', w: ['cost'] }), num('today.standing_charge', 0, 100, 0.01),
+          ent('today.battery_charged', 'sensor', Object.assign({ w: ['battery', 'charge'] }, ENERGY)), ent('today.battery_discharged', 'sensor', Object.assign({ w: ['battery', 'discharge'] }, ENERGY)), ent('today.net_cost', 'sensor', { dc: 'monetary', w: ['cost'] }), num('today.standing_charge', 0, 100, 0.01),
           ent('price', ['sensor', 'input_number'], { w: ['price', 'tariff', 'rate'] }),
         ],
       },

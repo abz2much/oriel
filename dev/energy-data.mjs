@@ -1,6 +1,9 @@
 /* Checks the Energy page's pure logic (src/pages/energy-data.js): the flow split and ring shares, and the
    Big consumers ranking from Home Assistant's Energy settings. Usage: node dev/energy-data.mjs. Exits 1 on a failure. */
 import { flowSplit, rankConsumers, sumChanges } from '../src/pages/energy-data.js';
+import { SECTIONS } from '../src/editor/schema.js';
+import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
+import { ED } from '../src/strings.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -84,6 +87,14 @@ check('no registry (older HA): nothing thrown, nothing dropped but sub-devices',
 // ---- statistics sum
 check('sumChanges adds the hourly changes', near(sumChanges({ 'sensor.x': [{ change: 0.5 }, { change: 0.25 }, { change: null }] }, 'sensor.x'), 0.75));
 check('sumChanges: no rows gives null', sumChanges({}, 'sensor.x') === null && sumChanges(null, 'sensor.x') === null);
+
+// ---- the battery's discharged-today setting
+{
+  const fields = JSON.stringify(SECTIONS.find((x) => x.key === 'energy'));
+  check('editor: Energy has a Battery discharged today field', fields.includes('"today.battery_discharged"'));
+  check('config: battery_discharged defaults to empty', DEFAULTS.energy.today.battery_discharged === '', DEFAULTS.energy.today);
+  check('editor: the field has a plain label', ED['energy.today.battery_discharged'] === 'Battery discharged today', ED['energy.today.battery_discharged']);
+}
 
 for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'FAIL' && x ? '  ' + x : ''}`);
 if (results.some((r) => r[0] === 'FAIL')) process.exit(1);

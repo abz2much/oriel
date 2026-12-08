@@ -639,7 +639,7 @@ export const ED = {
   'energy.battery.soc': 'Battery charge sensors (averaged)', 'energy.battery.capacity': 'Capacity sensor', 'energy.battery.capacity_kwh': 'Or capacity (kWh)', 'energy.battery.reserve_pct': 'Reserve (%)',
   'energy.battery.warranty_cycles': 'Warranty cycles', 'energy.battery.packs': 'Battery packs', 'energy.battery.packs.soc': 'Charge', 'energy.battery.packs.health': 'Health', 'energy.battery.packs.cycles': 'Cycles', 'energy.battery.packs.temperature': 'Temperature',
   'energy.today.solar_yield': 'Solar today', 'energy.today.house_use': 'House use today', 'energy.today.grid_import': 'Grid import today', 'energy.today.grid_export': 'Grid export today',
-  'energy.today.battery_charged': 'Battery charged today', 'energy.today.net_cost': 'Net cost today', 'energy.today.standing_charge': 'Standing charge per day', 'energy.price': 'Electricity price',
+  'energy.today.battery_charged': 'Battery charged today', 'energy.today.battery_discharged': 'Battery discharged today', 'energy.today.net_cost': 'Net cost today', 'energy.today.standing_charge': 'Standing charge per day', 'energy.price': 'Electricity price',
   'energy.forecast.days': 'Forecast per day (today first, up to 8)', 'energy.forecast.remaining_today': 'Forecast left today', 'energy.forecast.peak_today': 'Peak time today', 'energy.forecast.peak_tomorrow': 'Peak time tomorrow',
   'energy.forecast.bands.0': 'Low band below (kWh)', 'energy.forecast.bands.1': 'High band from (kWh)',
   'energy.consumers.heat_pump.power': 'Heat pump power', 'energy.consumers.heat_pump.today': 'Heat pump energy today', 'energy.consumers.heat_pump.month': 'Heat pump energy this month',
