@@ -101,6 +101,7 @@ const want = { 'house.view': ['front', 'back'], 'house.walls.left': ['wall', 'pa
 const nums = ['house.plot.back_garden', 'house.plot.front_garden', 'house.kit.at'];
 const hf = await HS(Object.keys(want).concat(nums));
 check('house: dropdowns for view, side walls, panels, driveway and kit side, with the right choices', Object.entries(want).every(([n, o]) => hf[n] && hf[n].tag === 'SELECT' && JSON.stringify(hf[n].opts) === JSON.stringify(o)), JSON.stringify(hf));
+check('house: no Scale field (the drawing always fits the card)', !(await R(() => !!window.__ed.shadowRoot.querySelector('ha-form [data-name="house.scale"]'))));
 check('house: number boxes for the gardens and the kit position', nums.every((n) => hf[n] && hf[n].tag === 'INPUT'), JSON.stringify(nums.map((n) => hf[n])));
 check('house: every new field has its own label (no fallback words)', Object.keys(hf).every((n) => hf[n] && hf[n].label === ED['home.' + n]), JSON.stringify(Object.keys(hf).map((n) => [n, hf[n] && hf[n].label])));
 await R(() => window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.0"] .lbl').click()); await p.waitForTimeout(100);

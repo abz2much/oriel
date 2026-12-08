@@ -611,7 +611,7 @@ export const ED = {
   'home.room_panel.appliances.door': 'Door sensor', 'home.room_panel.appliances.temperature': 'Current temperature', 'home.room_panel.appliances.setpoint': 'Target temperature',
   'home.room_panel.appliances.burners': 'Hob burner level sensors', 'home.room_panel.appliances.tap_script': 'Script to run on tap (else details open)',
   'home.camera_popups': 'Pop-ups', 'home.camera_popups.flag': 'Show while this is on', 'home.camera_popups.camera': 'Camera',
-  'home.house.mirror': 'Mirror left to right', 'home.house.roof': 'Draw the roof', 'home.house.scale': 'Scale (empty: fit)',
+  'home.house.mirror': 'Mirror left to right', 'home.house.roof': 'Draw the roof',
   'home.house.view': 'Drawn from', 'home.house.walls.left': 'Left side wall', 'home.house.walls.right': 'Right side wall', 'home.house.solar_panels': 'Solar panels on the roof',
   'home.house.plot.back_garden': 'Back garden depth (plan units, 0: none)', 'home.house.plot.front_garden': 'Front garden depth (plan units, 0: none)', 'home.house.plot.driveway': 'Driveway',
   'home.house.kit.side': 'Inverter and batteries on the', 'home.house.kit.at': 'Inverter and batteries: distance along that wall (empty: middle)',

@@ -97,7 +97,7 @@ export const SECTIONS = [
         fields: [
           opts('house.view', ['front', 'back']), bool('house.mirror'), opts('house.walls.left', ['wall', 'party'], 'house.walls'), opts('house.walls.right', ['wall', 'party'], 'house.walls'),
           bool('house.roof'), opts('house.solar_panels', ['auto', 'back', 'front', 'none']), num('house.plot.back_garden', 0, 50, 0.5), num('house.plot.front_garden', 0, 50, 0.5),
-          opts('house.plot.driveway', ['none', 'left', 'right']), opts('house.kit.side', SIDE4, 'side'), num('house.kit.at', 0, 100, 0.1), num('house.scale', 1, 200, 1),
+          opts('house.plot.driveway', ['none', 'left', 'right']), opts('house.kit.side', SIDE4, 'side'), num('house.kit.at', 0, 100, 0.1),
         ],
         lists: [{
           key: 'house.floors', max: 2, label: (i) => i.name,

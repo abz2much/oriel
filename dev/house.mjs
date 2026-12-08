@@ -14,7 +14,7 @@ const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAI
 const browser = await chromium.launch();
 const clone = (o) => JSON.parse(JSON.stringify(o));
 /* the house as a 0.8.0 config wrote it: no room types, no garden, kit or view */
-const OLD_HOUSE = { floors: [
+const OLD_HOUSE = { scale: 1.2, floors: [
   { name: 'Ground floor', rooms: [{ name: 'Living room', rect: [0, 0, 5, 6], temperature: 'sensor.living_room_temperature', presence: 'binary_sensor.living_room_presence' }, { name: 'Kitchen', rect: [5, 0, 5, 3.5], temperature: 'sensor.kitchen_temperature', presence: 'binary_sensor.kitchen_presence' }, { name: 'Hall', rect: [5, 3.5, 5, 2.5] }] },
   { name: 'First floor', rooms: [{ name: 'Bedroom', rect: [0, 0, 5, 6], temperature: 'sensor.bedroom_temperature', presence: 'binary_sensor.bedroom_presence' }, { name: 'Bedroom 2', rect: [5, 0, 5, 3.2] }, { name: 'Bathroom', rect: [5, 3.2, 5, 2.8] }] }] };
 const withHouse = (h) => { const c = clone(base); c.home.house = Object.assign({}, h); return c; };
