@@ -37,8 +37,9 @@ const CSS = `
 #clDials.n4{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 #clTh .dc{border-radius:22px;background:rgba(var(--oriel-glass),.25);padding:8px 14px 6px;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;--dz:206px}
 #clDials.n1 .dc{--dz:220px}
-#clTh .dname{position:relative;align-self:flex-start;max-width:100%;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:500;padding:0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-#clTh .dname::after{content:"";position:absolute;left:-10px;right:-10px;top:-12px;bottom:-12px}
+#clTh .dname{position:relative;z-index:1;align-self:flex-start;max-width:100%;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:500;padding:0;cursor:pointer;text-align:left}
+#clTh .dname span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* the ellipsis here, so the button's tap area is not clipped */
+#clTh .dname::after{content:"";position:absolute;left:-10px;right:-10px;top:-14px;bottom:-14px}
 #clTh .dw{position:relative;width:var(--dz);height:var(--dz);flex:none;margin-top:-6px}
 #clTh .dial{position:absolute;inset:0;border-radius:50%;touch-action:none;outline:none;cursor:grab}
 #clTh .dial:focus-visible{box-shadow:0 0 0 3px rgba(var(--oriel-accent),.8)}
@@ -118,12 +119,12 @@ const ClimateExt = {
     const box = $('clDials'); box.className = cl.th.length <= 1 ? 'n1' : cl.th.length === 2 ? 'n2' : 'n4'; cl.dials = [];
     cl.th.forEach((x) => {
       const d = document.createElement('div'); d.className = 'dc'; d.dataset.id = x.entity;
-      d.innerHTML = `<button type="button" class="dname"></button><div class="dw"><div class="dial" role="slider" tabindex="0"><div class="cart"></div>
+      d.innerHTML = `<button type="button" class="dname"><span></span></button><div class="dw"><div class="dial" role="slider" tabindex="0"><div class="cart"></div>
         <div class="mid"><span class="clbl soft">${esc(S.set_to)}</span><span class="ctgt">–</span><span class="cnw soft"></span><span class="cst"></span></div></div>
         <div class="ctl2"><button type="button" class="sb" aria-label="${esc(S.lower)}">${icon('minus')}</button><button type="button" class="sb" aria-label="${esc(S.raise)}">${icon('plus')}</button></div></div>
         <div class="sp2"></div>`;
       const nm = x.name || this.name(x.entity), dial = d.querySelector('.dial'), [bm, bp] = d.querySelectorAll('.ctl2 button');
-      d.querySelector('.dname').textContent = nm; dial.setAttribute('aria-label', nm);
+      d.querySelector('.dname span').textContent = nm; dial.setAttribute('aria-label', nm);
       this.tap(d.querySelector('.dname'), () => this.moreInfo(x.entity));
       bm.addEventListener('click', () => this._bump(x.entity, -1, x.step)); bp.addEventListener('click', () => this._bump(x.entity, 1, x.step));
       dial.addEventListener('keydown', (e) => {

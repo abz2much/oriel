@@ -20,8 +20,8 @@ const NEXT = Object.assign({},
   S('sensor.ground_floor_next_time', iso(T0 + 5 * 3600e3), { device_class: 'timestamp' }), S('sensor.ground_floor_next_temperature', '21.5', { unit_of_measurement: '°C' }),
   S('sensor.first_floor_next_time', iso(T0 + 3600e3), { device_class: 'timestamp' }), S('sensor.first_floor_next_temperature', '19', { unit_of_measurement: '°C' }));
 
-async function open(cfg, extra, { w = 1280, h = 800, lh, before } = {}) {
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
+async function open(cfg, extra, { w = 1280, h = 800, lh, before, touch } = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: !!touch });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -276,6 +276,61 @@ for (const Z of [1, 1.3]) {
   check(`line-height 1.6, text ×${Z}: nothing leaves its card`, o.out.length === 0, o.out);
   check(`line-height 1.6, text ×${Z}: no cards overlap`, o.over.length === 0, o.over);
   check(`line-height 1.6, text ×${Z}: no page errors`, errors.length === 0, errors);
+  await page.close();
+}
+
+// ---- phone (Task 5): one column — weather, dials, window alert, rooms; dials ≥ 240 px one per row; 5 days in a row;
+//      no sideways scroll; text ≥ 12 px; taps ≥ 44 px; text × 1.2 still fits; a touch drag sends one call
+for (const [W, H] of [[390, 844], [360, 800]]) {
+  const win = S('binary_sensor.living_room_window', 'on', { device_class: 'window', friendly_name: 'Living room window' }, { last_changed: iso(T0 - 12 * 60000) });
+  const { page, errors } = await open(full, win, { w: W, h: H, touch: true });
+  const o = await sr(page, (r) => {
+    const R = (e) => e.getBoundingClientRect(), top = (e) => (e ? Math.round(R(e).top + r.getElementById('pages').scrollTop) : null);
+    const dials = [...r.querySelectorAll('#clDials .dial')], days = [...r.querySelectorAll('#clDays .dr')];
+    const small = [], taps = [];
+    r.querySelectorAll('#pgClimate *').forEach((e) => {
+      if (!e.getClientRects().length || e.closest('.hide')) return;
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (own && e.tagName !== 'text' && parseFloat(getComputedStyle(e).fontSize) < 12) small.push(e.className + ' ' + getComputedStyle(e).fontSize);
+      if (e.tagName === 'text') { const svg = e.ownerSVGElement, vb = svg.viewBox.baseVal, k = vb && vb.width ? R(svg).width / vb.width : 1, px = parseFloat(e.getAttribute('font-size')) * k; if (px < 11.9) small.push('svg text "' + e.textContent + '" ' + px.toFixed(1)); }
+    });
+    r.querySelectorAll('#pgClimate button, #pgClimate .dial, #clAlert, #clRl .rr').forEach((e) => {
+      if (!e.getClientRects().length || e.closest('.hide')) return;
+      e.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = R(e), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+      const miss = [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => { const h = r.elementFromPoint(cx + dx, cy + dy); return !h || (h !== e && !e.contains(h)); });
+      if (miss.length) taps.push((e.className || e.id) + ' ' + JSON.stringify(miss));
+    });
+    const pages = r.getElementById('pages');
+    return { phone: r.getElementById('wrap').classList.contains('phone'), wx: top(r.getElementById('clWx')), dial: top(dials[0]), alert: top(r.getElementById('clAlert')), room: top(r.querySelector('#clRl .rr')),
+      widths: dials.map((d) => Math.round(R(d).width)), dtops: dials.map(top), daytops: [...new Set(days.map((d) => Math.round(R(d).top)))].length, days: days.length,
+      hrs: top(r.getElementById('clHrs')), dayTop: top(days[0]), sideways: pages.scrollWidth > pages.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth, small, taps };
+  });
+  check(`phone ${W}×${H}: phone layout; order weather, dials, window alert, rooms`, o.phone && o.wx < o.dial && o.dial < o.alert && o.alert < o.room, o);
+  check(`phone ${W}×${H}: each dial ≥ 240 px wide, one per row`, o.widths.length === 3 && o.widths.every((x) => x >= 240) && new Set(o.dtops).size === 3, [o.widths, o.dtops]);
+  check(`phone ${W}×${H}: 5 days in one row, above the next 12 hours`, o.days === 5 && o.daytops === 1 && o.dayTop < o.hrs, o);
+  check(`phone ${W}×${H}: no sideways scroll`, !o.sideways, o.sideways);
+  check(`phone ${W}×${H}: all text 12 px or more`, o.small.length === 0, o.small.slice(0, 6));
+  check(`phone ${W}×${H}: every tap target takes taps across 44 px`, o.taps.length === 0, o.taps.slice(0, 6));
+  // text × 1.2: nothing leaves its card, still no sideways scroll
+  await sr(page, (r) => { [...r.querySelectorAll('#pgClimate *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * 1.2 + 'px', 'important'); }); });
+  await page.evaluate(() => document.querySelector('oriel-shell')._update()); await page.waitForTimeout(300);
+  const z = await sr(page, (r) => {
+    const out = [], R = (e) => e.getBoundingClientRect();
+    r.querySelectorAll('#pgClimate .card').forEach((c) => { if (c.classList.contains('hide')) return; const cb = R(c); c.querySelectorAll('*').forEach((e) => { if (!e.getClientRects().length || e.closest('.hide') || (e.closest('svg') && e.tagName !== 'svg')) return; const b = R(e); if (b.width && (b.right > cb.right + 1 || b.left < cb.left - 1)) out.push(c.id + ' ' + (e.className || e.tagName)); }); });
+    const pages = r.getElementById('pages'); return { out: [...new Set(out)].slice(0, 6), sideways: pages.scrollWidth > pages.clientWidth + 1 };
+  });
+  check(`phone ${W}×${H}, text ×1.2: nothing past a card's side, no sideways scroll`, z.out.length === 0 && !z.sideways, z);
+  // a touch drag on the ground floor dial: one call when let go
+  await page.evaluate(() => document.querySelector('oriel-shell')._update());
+  await sr(page, (r) => r.querySelector('.dc[data-id="climate.ground_floor"] .dial').scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(200);
+  const k = await knobPoint(page, GF), to = await dialPoint(page, GF, angleOf(23)), cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: k.x, y: k.y }] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: k.x + ((to.x - k.x) * i) / 6, y: k.y + ((to.y - k.y) * i) / 6 }] });
+  const mid = (await temps(page)).length;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(150);
+  const sent = await temps(page);
+  check(`phone ${W}×${H}: a touch drag sends one set_temperature when let go`, mid === 0 && sent.length === 1 && Math.abs(sent[0][2].temperature - 23) <= 0.5, sent.map((c) => c[2].temperature));
+  check(`phone ${W}×${H}: no page errors`, errors.length === 0, errors);
   await page.close();
 }
 

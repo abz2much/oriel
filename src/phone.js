@@ -87,14 +87,24 @@ const PHONE_CSS = `
 #wrap.phone .pgc .col{display:contents}
 #wrap.phone .pgc .card{padding:16px 18px;overflow:visible;flex:none;border-radius:26px}
 #wrap.phone .pgc .fit{overflow:visible;flex:none}
-/* Climate */
-#wrap.phone #clWx{padding:16px 18px} #wrap.phone #clWx .hd h3{display:none} #wrap.phone #clWx .hd{justify-content:flex-end}
-#wrap.phone #clWx .cur{margin:4px 0 4px} #wrap.phone #clWx .big{font-size:52px}
-#wrap.phone #clDays{margin-top:16px;gap:6px} #wrap.phone #clDays .d{padding:8px 2px} #wrap.phone #clDays .d .h{font-size:18px}
-#wrap.phone #clWx .cap{margin:18px 0 6px} #wrap.phone #clHours{height:120px;gap:4px;padding:10px}
-#wrap.phone #clTh,#wrap.phone #clHist{padding:16px 18px}
-#wrap.phone #clTh .tv{width:78px;font-size:30px} #wrap.phone #clTh .ctl{gap:6px}
-#wrap.phone #clRooms .rr .nm{width:96px} #wrap.phone #clRooms .rr .bar{margin:0 10px}
+/* Climate: one column — weather (now, 5 days in a row, the next 12 hours), one dial per row, then rooms (the window alert first) */
+#wrap.phone #clGrid{position:static;width:auto;height:auto;display:flex;flex-direction:column;gap:12px}
+#wrap.phone #clWx{flex-direction:column;gap:14px;padding:16px 18px}
+#wrap.phone #clWx .bnow{width:auto}
+#wrap.phone #clDays{order:1;width:auto;flex-direction:row;justify-content:space-between;gap:6px}
+#wrap.phone #clDays .dr{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;min-width:0;border-top:0;border-radius:14px;background:rgba(var(--oriel-glass),.25);padding:8px 2px}
+#wrap.phone #clDays .dr b{padding:0;text-align:center}
+#wrap.phone #clHrs{order:2;height:170px;flex:none}
+#wrap.phone #clTh,#wrap.phone #clRooms{padding:16px 18px}
+#wrap.phone #clDials,#wrap.phone #clDials.n4{display:flex;flex-direction:column;gap:12px}
+#wrap.phone #clTh .dc,#wrap.phone #clDials.n4 .dc{display:flex;flex-direction:column;align-items:center;--dz:260px;padding:10px 14px 8px}
+#wrap.phone #clTh .dname{min-height:44px} #wrap.phone #clTh .dname::after{top:0;bottom:0} /* a full-height row: its tap area stays clear of the dial */
+#wrap.phone #clTh .dw,#wrap.phone #clDials.n4 .dw{display:flex;flex-direction:column;align-items:center;width:auto;height:auto;margin-top:0}
+#wrap.phone #clTh .dial,#wrap.phone #clDials.n4 .dial{position:relative;inset:auto;width:var(--dz);height:var(--dz)}
+#wrap.phone #clTh .ctl2,#wrap.phone #clDials.n4 .ctl2{position:static;transform:none;margin:2px 0 4px;gap:28px} /* − + under the dial, not inside its box */
+#wrap.phone #clDials.n4 .mid{padding-bottom:8%} #wrap.phone #clDials.n4 .mid .clbl{display:block} #wrap.phone #clDials.n4 .mid .ctgt{font-size:44px}
+#wrap.phone #clFoot{flex-wrap:wrap}
+#wrap.phone #clRl{overflow:visible;flex:none}
 /* Family */
 #wrap.phone #fmCal .ch,#wrap.phone #fmCal .cs .none{display:none}
 #wrap.phone #fmBinRows{gap:8px} #wrap.phone #fmBinRows .bn{min-width:0;flex:1 1 0;padding:10px 8px} #wrap.phone #fmBinRows .bn .dy{font-size:17px;overflow-wrap:normal;white-space:nowrap}
