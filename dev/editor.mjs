@@ -181,6 +181,9 @@ check('layout: General has a layout dropdown', !!layoutField, JSON.stringify(lay
 await gen((sec) => { const i = sec.querySelector('ha-form [data-name="layout"]'); i.value = 'phone'; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(100);
 out = await R(() => window.__out[window.__out.length - 1]);
 check('layout: choosing phone is saved as general.layout', out.general.layout === 'phone', String(out.general.layout));
+// 6d. the scene page style was retired in 0.8.0: General has no Page style field
+const styleField = await gen((sec) => !!sec.querySelector('ha-form [data-name="page_style"]'));
+check('page style: retired, General has no Page style field', !styleField);
 await R((cfg) => { const c = JSON.parse(JSON.stringify(cfg)); c.general.theme = 'sunset'; window.__ed.setConfig(c); }, input); await p.waitForTimeout(100);
 await openGeneral(); await p.waitForTimeout(100);
 await unfold(); await p.waitForTimeout(50);
