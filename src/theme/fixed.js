@@ -23,6 +23,8 @@ export const ENERGY = {
   bandHigh: '#7da24a', bandMid: '#e0a02e', bandLow: '#c8573a', /* solar forecast: high, medium, low */
   trendDown: '#b9dc8a', trendUp: '#f0b36b',
   pvOn: '#6f98c8', pvOff: '#34465c',
+  pillSolar: 'rgba(255,194,71,.34)', pillGrid: 'rgba(79,143,214,.26)', pillExport: 'rgba(185,220,138,.5)', /* status pills on the source cards */
+  surplusBg: 'linear-gradient(90deg,rgba(255,194,71,.32),rgba(255,194,71,.16))', surplusEdge: 'rgba(232,162,31,.45)',
 };
 /* PV strings: [generating, idle]. */
 export const STRING_COL = [['#6f98c8', '#34465c'], ['#d9a441', '#5a4a2c'], ['#5fb3a2', '#2c4f48'], ['#b58ad6', '#4a3a5a']];

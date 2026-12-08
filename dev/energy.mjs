@@ -1,0 +1,139 @@
+/* Checks the Energy page as drawn: the house ring and its shares, the moving lines and their kW labels, the surplus banner,
+   the battery card's today lines, the today row, and Big consumers from Home Assistant's Energy settings (with the fallback).
+   Also: a config with no battery, the phone layout and reduced motion.
+   Usage: node dev/energy.mjs   Uses made-up mock data only. Exits 1 if any check fails. */
+import './freeze-time.mjs';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { mkStates, CALLWS_SRC, CALLAPI_SRC, ENERGY_DEVICES } from './mock.mjs';
+
+const bundle = fs.readFileSync('dist/oriel.js', 'utf8');
+const base = JSON.parse(fs.readFileSync('dev/configs/full.json', 'utf8'));
+const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : (typeof x === 'string' ? x : JSON.stringify(x))]);
+const browser = await chromium.launch();
+const st = (v, a) => [String(v), a];
+const W = (u) => ({ unit_of_measurement: u || 'W', device_class: 'power' });
+
+/* opens the Energy page; opts: { cfg, states (overrides), prefs: true to use HA's Energy settings, w, h, reduced } */
+async function open(opts = {}) {
+  const page = await browser.newPage({ viewport: { width: opts.w || 1280, height: opts.h || 800 } });
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  if (opts.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setContent('<!doctype html><html><body style="margin:0"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
+  await page.addScriptTag({ content: bundle, type: 'module' });
+  await page.waitForFunction(() => customElements.get('oriel-shell'));
+  const states = mkStates(Object.assign({}, opts.prefs ? ENERGY_DEVICES.states : {}, opts.states || {}));
+  await page.evaluate(({ cfg, st, ws, api, dev }) => {
+    window.__ws = []; window.__api = [];
+    if (dev) { window.__energyPrefs = dev.prefs; window.__energyKwh = dev.kwh; }
+    const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
+    e.hass = { states: st, entities: dev ? dev.entities : undefined, devices: dev ? dev.devices : undefined, services: { light: {}, climate: {}, script: {} }, language: 'en-GB', locale: { language: 'en-GB' },
+      config: { currency: 'GBP', components: [] }, callService: () => Promise.resolve(), callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
+    e._setPage('energy');
+  }, { cfg: opts.cfg || base, st: states, ws: CALLWS_SRC, api: CALLAPI_SRC, dev: opts.prefs ? ENERGY_DEVICES : null });
+  await page.waitForTimeout(700);
+  return { page, errors };
+}
+const read = (page) => page.evaluate(() => {
+  const r = document.querySelector('oriel-shell').shadowRoot, g = (id) => r.getElementById(id);
+  const shown = (e) => !!e && !e.closest('.hide') && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+  const txt = (id) => (g(id) ? g(id).textContent.replace(/\s+/g, ' ').trim() : null);
+  const arc = (id) => { const e = g(id); if (!e) return null; const d = (e.getAttribute('stroke-dasharray') || '0').split(/[ ,]+/).map(Number); return d[0]; };
+  const line = (id) => ({ on: !!g(id) && g(id).classList.contains('on') && shown(g(id).closest('svg')), rev: !!g(id) && g(id).classList.contains('rev'), shown: shown(g(id)) });
+  return {
+    ring: { s: arc('enRgS'), b: arc('enRgB'), g: arc('enRgG') }, split: txt('enSplit'), house: txt('enVHouse'),
+    fs: line('enFS'), fb: line('enFB'), fg: line('enFG'), ts: shown(g('enTrS')), tb: shown(g('enTrB')), tg: shown(g('enTrG')),
+    ps: shown(g('enPS')) ? txt('enPS') : '', pb: shown(g('enPB')) ? txt('enPB') : '', pg: shown(g('enPG')) ? txt('enPG') : '',
+    sur: shown(g('enSur')) ? txt('enSur') : '', night: g('enSolC').classList.contains('night'),
+    bat: shown(g('enBatC')), soc: txt('enBSoc'), ch: shown(g('enBChR')) ? txt('enBCh') : null, dis: shown(g('enBDisR')) ? txt('enBDis') : null,
+    level: g('enBLv') ? g('enBLv').getAttribute('points') : null,
+    tiles: [...r.querySelectorAll('#enTg .tl')].filter(shown).map((t) => t.querySelector('small').textContent.trim()),
+    cons: [...r.querySelectorAll('#enMach .ap2')].filter(shown).map((d) => d.querySelector('span').textContent.trim()),
+    consSub: txt('enConsSub'),
+    anim: g('enFS') ? getComputedStyle(g('enFS')).animationName : null,
+  };
+});
+
+// ---- daytime: solar 3.4 kW, house 0.6, battery charging 1.5, exporting 1.3; HA's Energy settings list devices
+{
+  const cfg = structuredClone(base); cfg.energy.today.battery_charged = 'sensor.bat_in_today';
+  const { page, errors } = await open({ cfg, prefs: true, states: { 'sensor.bat_in_today': st(4.2, { unit_of_measurement: 'kWh' }) } });
+  const o = await read(page);
+  check('day: the ring is all solar', o.ring.s > 99 && o.ring.b === 0 && o.ring.g === 0, o.ring);
+  check('day: split line says Solar 100%', /Solar 100%/.test(o.split || ''), o.split);
+  check('day: House now 0.60 kW', /0\.60\s*kW/.test(o.house || ''), o.house);
+  check('day: solar line runs to the house with 3.40 kW', o.fs.on && !o.fs.rev && o.ps === '3.40 kW', [o.fs, o.ps]);
+  check('day: battery line runs from the house (charging) with 1.50 kW', o.fb.on && o.fb.rev && o.pb === '1.50 kW', [o.fb, o.pb]);
+  check('day: grid line runs from the house (export) with 1.30 kW', o.fg.on && o.fg.rev && o.pg === '1.30 kW', [o.fg, o.pg]);
+  check('day: surplus banner names the spare solar', /1\.30 kW spare solar going to the grid/.test(o.sur), o.sur);
+  check('day: the solar card is not dimmed', !o.night);
+  check('day: battery card shows 62% and its level', o.bat && o.soc === '62' && !!o.level, [o.soc, o.level]);
+  check('battery: Charged today shows when set', o.ch === '4.2 kWh', o.ch);
+  check('battery: Discharged today is hidden when not set', o.dis === null, o.dis);
+  check('today row: battery charged is not a tile, Price now is', !o.tiles.some((t) => /battery/i.test(t)) && o.tiles.includes('Price now'), o.tiles);
+  check('Big consumers: top 3 by today kWh from Energy settings', JSON.stringify(o.cons) === '["Heat pump","Fridge freezer","Washer"]', o.cons);
+  check('Big consumers: says where it comes from', /Energy settings/.test(o.consSub || ''), o.consSub);
+  check('day: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- evening: battery discharging 0.6, grid importing 0.2, solar 0.2, house 1.0; discharged line set; no Energy settings
+{
+  const cfg = structuredClone(base); cfg.energy.today.battery_discharged = 'sensor.bat_out_today';
+  const { page, errors } = await open({ cfg, states: { 'sensor.solar_power': st(200, W()), 'sensor.house_power': st(1000, W()), 'sensor.battery_power': st(-600, W()), 'sensor.grid_power': st(200, W()), 'sensor.bat_out_today': st(3.1, { unit_of_measurement: 'kWh' }) } });
+  const o = await read(page);
+  check('evening: ring shares 20 / 60 / 20', Math.abs(o.ring.s - 20) < 0.6 && Math.abs(o.ring.b - 60) < 0.6 && Math.abs(o.ring.g - 20) < 0.6, o.ring);
+  check('evening: battery and grid lines both run to the house', o.fb.on && !o.fb.rev && o.fg.on && !o.fg.rev, [o.fb, o.fg]);
+  check('evening: no surplus banner', o.sur === '', o.sur);
+  check('battery: Discharged today shows when set', o.dis === '3.1 kWh', o.dis);
+  check('Big consumers: no Energy settings falls back to the configured heat pump and appliances', o.cons[0] === 'Heat pump' && o.cons.includes('Washer'), o.cons);
+  check('evening: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- night: all from the grid
+{
+  const { page, errors } = await open({ states: { 'sensor.solar_power': st(0, W()), 'sensor.house_power': st(300, W()), 'sensor.battery_power': st(0, W()), 'sensor.grid_power': st(300, W()), 'sensor.pv_east_power': st(0, W()), 'sensor.pv_west_power': st(0, W()) } });
+  const o = await read(page);
+  check('night: ring all grid, no surplus, solar line off, solar card dimmed', o.ring.g > 99 && o.sur === '' && !o.fs.on && o.night, [o.ring, o.sur, o.fs, o.night]);
+  check('night: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- no battery configured
+{
+  const cfg = structuredClone(base); delete cfg.energy.battery_power; cfg.energy.battery = { soc: [] }; cfg.home.energy_card = Object.assign({}, cfg.home.energy_card, { battery_soc: '' });
+  const { page, errors } = await open({ cfg });
+  const o = await read(page);
+  check('no battery: card, line and label gone', !o.bat && !o.tb && !o.fb.on && o.pb === '', [o.bat, o.tb, o.fb, o.pb]);
+  check('no battery: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- Energy settings call fails: falls back, no crash
+{
+  const { page, errors } = await open({ prefs: true });
+  await page.evaluate(() => { const e = document.querySelector('oriel-shell'), ws = e.hass.callWS; e.hass = Object.assign({}, e.hass, { callWS: (m) => (m.type === 'energy/get_prefs' ? Promise.reject(new Error('unknown command')) : ws(m)) }); e._en.consAt = 0; e._en.histAt = 0; });
+  await page.waitForTimeout(500);
+  const o = await read(page);
+  check('settings call fails: no page errors', errors.length === 0, errors.join('; '));
+  check('settings call fails: rows still shown', o.cons.length > 0, o.cons);
+  await page.close();
+}
+
+// ---- phone and reduced motion
+{
+  const { page, errors } = await open({ w: 390, h: 844, prefs: true, reduced: true });
+  const o = await read(page);
+  const wide = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot, pg = r.getElementById('pgEnergy'), W = document.documentElement.clientWidth;
+    return { doc: document.documentElement.scrollWidth - W, out: [...pg.querySelectorAll('#enWrap > *')].filter((e) => e.getClientRects().length && !e.closest('.hide')).filter((e) => { const b = e.getBoundingClientRect(); return b.right > W + 1 || b.left < -1; }).map((e) => e.id) }; });
+  check('phone: no sideways scroll, every part inside the screen', wide.doc <= 0 && wide.out.length === 0, wide);
+  check('phone: house, battery and consumers shown', o.bat && /kW/.test(o.house || '') && o.cons.length === 3, [o.bat, o.house, o.cons]);
+  check('reduced motion: the dots do not move', o.anim === 'none', o.anim);
+  check('phone: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+await browser.close();
+for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'FAIL' && x ? '  ' + x : ''}`);
+if (results.some((r) => r[0] === 'FAIL')) process.exit(1);

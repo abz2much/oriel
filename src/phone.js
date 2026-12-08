@@ -122,30 +122,27 @@ const PHONE_CSS = `
 /* Energy, Security, Vacuum, Nova, System: the fixed 1280 x 800 blocks become one column of full-width cards */
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#nvWrap,#syWrap){position:static;left:auto;width:auto;height:auto;pointer-events:auto;display:flex;flex-direction:column;gap:12px}
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#syWrap)>.abs,#wrap.phone #nvWrap>:is(#nvChat,#nvQuiet,#nvLock,#nvBrief,#nvRem,#nvSug){position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
-/* Energy */
-#wrap.phone #enFlow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px;overflow:visible;align-items:stretch}
-#wrap.phone #enFlow .hd{position:static;grid-column:1/-1}
-#wrap.phone #enFlow #enSvg{display:none}
-#wrap.phone #enFlow .fp{position:static;transform:none;left:auto!important;top:auto!important;grid-row:3;justify-self:center}
-#wrap.phone #enPSB,#wrap.phone #enPBH{grid-column:1} #wrap.phone #enPSH{grid-column:2} #wrap.phone #enPSG,#wrap.phone #enPGH{grid-column:3}
-#wrap.phone #enFlow .nd{position:static;width:auto;height:auto;min-height:92px;left:auto;top:auto}
-#wrap.phone #enFlow #enSol{grid-column:1/-1;grid-row:2;justify-self:center;width:220px;max-width:100%}
-#wrap.phone #enBat{grid-column:1;grid-row:4} #wrap.phone #enHouse{grid-column:2;grid-row:4} #wrap.phone #enGrid{grid-column:3;grid-row:4}
-#wrap.phone #enFlow .nd .v{font-size:24px;white-space:normal;line-height:1.15}
-#wrap.phone #enFlow #enNote{position:static;grid-column:1/-1;grid-row:5;left:auto;right:auto;bottom:auto;padding:0}
-#wrap.phone #enBatC{padding:14px 16px;overflow:visible} #wrap.phone #enBatC .pk{flex:none;min-height:46px;max-height:none}
-#wrap.phone #enToday{padding:14px 16px}
+/* Energy: the house and its split first (the drawing scaled to the width), then the source cards, the battery, today and the cards; no lines */
+#wrap.phone #enLines,#wrap.phone #enWrap .fp{display:none}
+#wrap.phone #enCen{order:1;height:auto} #wrap.phone #enSur{order:2;width:auto;height:auto;min-height:30px;white-space:normal;text-align:center;padding:4px 12px}
+#wrap.phone #enHouseW{order:3;height:auto} #wrap.phone #enHouseW svg{width:100%;height:auto}
+#wrap.phone #enNote{order:4} #wrap.phone #enSolC{order:5} #wrap.phone #enGridC{order:6} #wrap.phone #enBatC{order:7}
+#wrap.phone #enToday{order:8} #wrap.phone #enFc{order:9} #wrap.phone #enChart{order:10} #wrap.phone #enCons{order:11} #wrap.phone #enHealth{order:12}
+#wrap.phone #enSplit{flex-wrap:wrap;height:auto;gap:4px 12px}
+#wrap.phone #pgEnergy .src{min-height:132px;padding:8px 14px 8px 2px}
+#wrap.phone #pgEnergy .src>svg{width:112px;height:auto}
+#wrap.phone #enBatC{padding:14px 16px;overflow:visible} #wrap.phone #enBatC .sbar{margin-top:14px} #wrap.phone #enBatC .pk{flex:none;min-height:46px;max-height:none}
+#wrap.phone #enBatC .art{width:104px;height:auto}
+#wrap.phone #enToday{height:auto} #wrap.phone #enTg{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))} #wrap.phone #enTg .tl{min-height:66px;gap:6px}
 #wrap.phone #enChart,#wrap.phone #enFc,#wrap.phone #enCons{padding:14px 16px}
 #wrap.phone #enCh,#wrap.phone #enFcS{width:100%;height:auto;max-width:none}
-#wrap.phone #pgEnergy .z,#wrap.phone #enTg .tl b.z{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))} #wrap.phone :is(#enHpW,#enCTot).z{color:rgba(var(--oriel-on-dark),.6)} /* zero amounts: the soft colour of their unit */
+#wrap.phone #pgEnergy .z,#wrap.phone #enTg .tl b.z{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))} #wrap.phone #enCTot.z{color:rgba(var(--oriel-on-dark),.6)} /* zero amounts: the soft colour of their unit */
 /* invisible tap areas that reached into the next control: Home's heating rows meet halfway (their rows are 42 px apart);
    the Security header chips and Nova's status chip keep their 46 px area, moved up clear of the row below */
 #wrap.phone #heat .l::after{top:-4px;bottom:-4px}
 #wrap.phone :is(#scOpenChip,#scTamper)::after{top:calc(min(0px,calc(50% - 23px)) - 5px);bottom:calc(min(0px,calc(50% - 23px)) + 5px)}
 #wrap.phone #nvQs::after{top:calc(min(0px,calc(50% - 23px)) - 3px);bottom:calc(min(0px,calc(50% - 23px)) + 3px)}
 #wrap.phone #enFc .ch{flex-wrap:wrap}
-#wrap.phone #enCons .hp{height:auto;min-height:96px;gap:6px}
-#wrap.phone #enCons{top:auto!important;height:auto!important} /* the tablet stacks it under Today with inline styles */
 #wrap.phone #enHealth{height:auto;flex-wrap:wrap;padding:10px 12px;border-radius:24px;gap:8px} #wrap.phone #enHealth .sp{display:none}
 /* Security */
 #wrap.phone #scHero{height:auto;padding:16px 18px;overflow:hidden} #wrap.phone #scState{font-size:50px;margin-top:12px}
