@@ -132,6 +132,29 @@ const read = (page) => page.evaluate(() => {
   await page.close();
 }
 
+// ---- the same full card while it runs down (a two-line estimate) — at normal text and with the tablet's larger text: rows that do not fit are left out, nothing is cut
+for (const Z of [1, 1.2]) {
+  const cfg = structuredClone(base); const B = cfg.energy.battery;
+  B.warranty_cycles = 6000; B.packs = [{ name: 'Pack 1', soc: 'sensor.p1_soc', health: 'sensor.p1_soh', cycles: 'sensor.p1_cyc', temperature: 'sensor.p1_t' }, { name: 'Pack 2', soc: 'sensor.p2_soc', health: 'sensor.p2_soh', cycles: 'sensor.p2_cyc', temperature: 'sensor.p2_t' }];
+  cfg.energy.today.battery_charged = 'sensor.bat_in_today'; cfg.energy.today.battery_discharged = 'sensor.bat_out_today';
+  const n = (v, u) => st(v, { unit_of_measurement: u || '' });
+  const states = { 'sensor.battery_level': n(33, '%'), 'sensor.battery_power': st(-1760, W()), 'sensor.bat_in_today': n(10, 'kWh'), 'sensor.bat_out_today': n(7.1, 'kWh'),
+    'sensor.p1_soc': n(32, '%'), 'sensor.p1_soh': n(98, '%'), 'sensor.p1_cyc': n(325), 'sensor.p1_t': n(14, '°C'), 'sensor.p2_soc': n(33, '%'), 'sensor.p2_soh': n(98, '%'), 'sensor.p2_cyc': n(325), 'sensor.p2_t': n(15, '°C') };
+  const { page, errors } = await open({ cfg, states });
+  if (Z !== 1) await page.evaluate((z) => { const r = document.querySelector('oriel-shell').shadowRoot; [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * z + 'px', 'important'); }); }, Z);
+  await page.evaluate(() => document.querySelector('oriel-shell')._update()); await page.waitForTimeout(300);
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, c = r.getElementById('enBatC'), cb = c.getBoundingClientRect(), R = (e) => e.getBoundingClientRect();
+    const rows = [...c.children].filter((e) => !e.classList.contains('art') && !e.classList.contains('hide') && getComputedStyle(e).display !== 'none' && e.getClientRects().length);
+    return { estT: r.getElementById('enEst').textContent, two: R(r.getElementById('enEst')).height > 24, packs: r.querySelectorAll('#enPacks .pk').length,
+      outside: rows.filter((e) => R(e).bottom > cb.bottom - 8).map((e) => e.id || e.className) };
+  });
+  check(`running down, text x${Z}: two-line estimate and both packs shown`, o.two && o.packs === 2, o);
+  check(`running down, text x${Z}: every row shown is inside the card`, o.outside.length === 0, o.outside);
+  check(`running down, text x${Z}: no errors`, errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
 // ---- Energy settings call fails: falls back, no crash
 {
   const { page, errors } = await open({ prefs: true });
