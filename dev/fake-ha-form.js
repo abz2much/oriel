@@ -19,7 +19,7 @@
         if (help) { const h = document.createElement('small'); h.textContent = help; lab.appendChild(h); }
         let inp;
         if (sel.boolean) { inp = document.createElement('input'); inp.type = 'checkbox'; }
-        else if (sel.select) { inp = document.createElement('select'); inp.innerHTML = '<option value=""></option>' + sel.select.options.map((o) => `<option>${o}</option>`).join(''); }
+        else if (sel.select) { inp = document.createElement('select'); inp.innerHTML = '<option value=""></option>' + sel.select.options.map((o) => (o && typeof o === 'object' ? `<option value="${o.value}">${o.label}</option>` : `<option>${o}</option>`)).join(''); }
         else { inp = document.createElement('input'); inp.type = sel.number ? 'number' : 'text'; if (sel.entity) inp.placeholder = (sel.entity.domain || ['any']).join(', ') + (sel.entity.multiple ? ' (comma list)' : ''); }
         inp.dataset.name = s.name;
         inp.style.cssText = 'height:40px;border:1px solid #9e9e9e;border-radius:6px;padding:0 10px;font:inherit;font-size:13.5px;color:#212121';

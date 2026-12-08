@@ -131,6 +131,7 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
   check('panels: auto without solar is none', P({ solar_panels: 'auto' }, { hasSolar: false, hasBatt: false, packs: 0 }).panels === null);
   check('panels: true is back (older configs)', P({ solar_panels: true }).panels === 'back');
   check('panels: front', P({ solar_panels: 'front' }).panels === 'front');
+  check('panels: "none" or "false" from the editor dropdown draws no panels', P({ solar_panels: 'none' }).panels === null && P({ solar_panels: 'false' }).panels === null);
   check('panels: false, or no roof, is none', P({ solar_panels: false }).panels === null && P({ roof: false }).panels === null);
 }
 

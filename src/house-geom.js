@@ -50,7 +50,7 @@ export function normalisePlan(house, ctx) {
   });
   // roof panels
   let panels = null;
-  if (h.roof !== false && h.solar_panels !== false) {
+  if (h.roof !== false && ![false, 'false', 'none'].includes(h.solar_panels)) {
     const sp = h.solar_panels;
     panels = sp === 'front' || sp === 'back' ? sp : sp === true ? 'back' : c.hasSolar ? 'back' : null;
     if (panels) panels = flipSide(panels, false, fy);
