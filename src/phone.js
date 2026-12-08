@@ -158,19 +158,19 @@ const PHONE_CSS = `
 #wrap.phone #scEv{height:auto;padding:14px 18px;overflow:visible} #wrap.phone .scEvr{height:auto;min-height:44px}
 #wrap.phone #scHg{grid-template-columns:1fr;grid-auto-rows:auto;flex:none} #wrap.phone .scHb{min-height:44px} #wrap.phone .scHb[style*="visibility: hidden"]{display:none} /* unused slots of the tablet's fixed grid */
 #wrap.phone #scCams .scHd{flex-wrap:wrap;row-gap:2px} #wrap.phone #scCams .scHd small{white-space:normal;flex-basis:100%}
-/* Vacuum */
-#wrap.phone #vcWrap>.abs{top:auto!important;left:auto!important;width:auto!important;height:auto!important} /* the page positions its cards with inline styles on the tablet */
-#wrap.phone #vcHero{order:1;height:auto;padding:16px 18px;overflow:hidden} #wrap.phone .vcF1{order:2;height:auto;padding:14px 16px} #wrap.phone #vcSet{order:3;height:auto} #wrap.phone #vcSch{order:4;height:auto;overflow:visible}
-#wrap.phone #vcMapP{order:5;height:auto;padding:12px} #wrap.phone #vcMaint{order:6;height:auto} #wrap.phone #vcSta{order:7;height:auto}
-#wrap.phone #vcSub{height:auto;min-height:36px} #wrap.phone #vcLast{margin:0;padding:0;min-height:44px;display:flex;align-items:center}
-#wrap.phone #vcChips{position:static;margin-top:10px;left:auto;right:auto;bottom:auto}
-#wrap.phone #vcCtl{position:static;margin-top:12px;left:auto;right:auto;bottom:auto}
-#wrap.phone #vcSg{grid-template-columns:1fr} #wrap.phone .vcT{height:auto;min-height:56px}
-#wrap.phone #vcMap{width:100%;height:auto} #wrap.phone #vcMap .rm text{font-size:12.6px}
-#wrap.phone #vcMapMsg{position:static;margin:12px 0 0;left:auto;right:auto;top:auto}
-#wrap.phone #vcRooms{position:static;margin-top:10px;left:auto;right:auto;bottom:auto}
-#wrap.phone .vcF1 .row{flex-wrap:wrap} #wrap.phone .vcF1 .f1c{width:100%} #wrap.phone .vcF1 .f1c .vcB{flex:1} #wrap.phone .vcF1 .kv{grid-template-columns:1fr} #wrap.phone .vcF1 .kv .vcT[style*="visibility: hidden"]{display:none} /* unused slots of the tablet's three-column row */
-#wrap.phone #vcWg{grid-template-columns:repeat(2,1fr)} #wrap.phone .vcW{height:auto;min-height:48px}
+/* Vacuum: state, the drawing scaled to the width (no part labels: they would be too small; a part that needs attention shows on the Base station line), where the run is, rooms two per row, the bar kept above the tab bar, care and base station, other vacuums */
+#wrap.phone #vcWrap>.abs{top:auto!important;left:auto!important;width:auto!important;height:auto!important} /* the page positions its blocks with inline styles on the tablet */
+#wrap.phone #vcLeft{order:1} #wrap.phone #vcArt{order:2;height:auto;margin:-8px 0} #wrap.phone #vcNow{order:3} #wrap.phone #vcRooms{order:4} #wrap.phone #vcBar{order:5} #wrap.phone #vcLeft2{order:6} #wrap.phone #vcOther{order:7;max-height:none;overflow:visible}
+#wrap.phone #vcPic svg{position:static;width:100%;height:auto;display:block} #wrap.phone #vcLn,#wrap.phone #vcLbls{display:none}
+#wrap.phone #vcBat{height:44px;border-radius:22px;padding:0 16px;font-size:14px} #wrap.phone #vcBat::after{display:none}
+#wrap.phone #vcBaseLine{min-height:44px} #wrap.phone #vcLast,#wrap.phone #vcNext{min-height:44px;display:flex;align-items:center;margin-top:0} #wrap.phone #vcNext:empty{display:none}
+#wrap.phone :is(#vcCareH,#vcNow .h,.vcF1 .h){font-size:12px}
+#wrap.phone #vcNowR{font-size:34px} #wrap.phone #vcNowP i{flex:1}
+#wrap.phone #vcRooms{bottom:auto!important;display:grid;grid-template-columns:1fr 1fr;gap:8px} #wrap.phone #vcRooms .vcR{justify-content:center;min-width:0;padding:0 12px} #wrap.phone #vcRooms .vcR span:not(.n){overflow:hidden;text-overflow:ellipsis}
+#wrap.phone #vcBar{position:sticky!important;bottom:calc(var(--tb) + 8px)!important;z-index:5;flex-wrap:wrap;border-radius:26px;padding:10px;gap:8px;box-shadow:0 10px 30px rgba(var(--oriel-shadow-deep),.3)}
+#wrap.phone #vcPicked{flex-basis:100%;padding:0 10px} #wrap.phone #vcPicked:empty{display:none}
+#wrap.phone #vcMode{flex:1 1 100%;height:50px} #wrap.phone #vcMode button{flex:1;height:44px} #wrap.phone #vcBar .vcB{flex:1;justify-content:center}
+#wrap.phone .vcF1 .row{min-height:44px} #wrap.phone .vcF1 .f1c .vcB{width:100%;justify-content:center}
 /* Nova */
 #wrap.phone #nvWrap>#nvChat{order:1;height:460px;height:min(460px,60dvh)} #wrap.phone #nvQuiet{order:2;height:auto} #wrap.phone #nvLock{order:3;height:auto;padding-bottom:16px}
 #wrap.phone #nvBrief{order:4;height:auto} #wrap.phone #nvRem{order:5;height:auto} #wrap.phone #nvSug{order:6;height:auto}

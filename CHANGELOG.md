@@ -2,6 +2,26 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-08
+
+A new Vacuum page built around a drawing of the robot on its base station, and fixes for text that overlapped on real tablets.
+
+### Added
+- **Vacuum: a new page.** The robot on its base station, drawn, with a label for each station part (clean and dirty water, dust bag, detergent, mop pad). On the left: its state, battery, last clean, the next scheduled run, the three parts that need care soonest and when the base station was last cleaned. Other vacuums get a small card on the right.
+- **Vacuum: clean the rooms you pick.** With `integration: dreame` and a map camera, tap rooms, choose **Sweep** or **Sweep + mop**, then Clean. The numbers on the buttons follow the robot's own room order. The mode is set first, then the rooms are sent. Starting always asks first, and a failed call says so.
+- **Vacuum: while it cleans.** "Out cleaning" on the ramp, and next to the station the room it is in, *Room 1 of 2* and the next room (for runs started from Oriel), and the progress. Drying, washing and emptying after a run show on the drawing, with the time left when `drying_left` is set.
+- **Vacuum: the drawing follows the theme.** A white station on light themes, a graphite one tinted by the theme on dark themes.
+- **Editor:** each station entry has a **Part** (`part`: `clean_water`, `dirty_water`, `dust_bag`, `detergent`, `mop_pad` or `other`; empty means it is worked out from the entity ID), and each vacuum has `drying_left` and `drying_progress`.
+
+### Changed
+- **Oriel keeps its own line spacing.** Home Assistant sets a line spacing of 1.6 on the page around the card, and Oriel used to inherit it, so text took more room on a real tablet than in the checks and could overlap. Text on every page now sits a little tighter.
+- **Energy: the Today tiles** are a little tighter inside, so they fit their row with larger system text.
+- **Energy: the Battery card** leaves out its least important rows (Warranty cycles, then Discharged today, then Charged today) when they do not fit, rather than cutting them off.
+- **Rail labels** never split a word across two lines; a word too wide for the rail gets slightly smaller text.
+- **Vacuum: `schedule[].detail` and `station_status` are no longer shown.** Configs that have them still load.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the Vacuum page and the Energy Today tiles moved, on purpose.
+- `npm test` checks the Vacuum page's logic (`dev/vacuum-data.mjs`) and the page as drawn (`dev/vacuum.mjs`), and Oriel inside a page with Home Assistant's line spacing.
+
 ## [0.9.0] - 2026-12-08
 
 A new Energy page: the house in the middle, a ring around it showing where its power comes from, and detailed drawings for the solar array, the grid meter and the battery. And a new house drawing on Home.

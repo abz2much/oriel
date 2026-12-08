@@ -1,85 +1,105 @@
-/* Vacuum page. The first vacuum in config.vacuum.vacuums gets the full layout (hero, settings, schedule, and with
-   integration: dreame also the room map, maintenance and base station). Any others get a compact card each.
-   Starting a clean, cleaning rooms, resuming and resetting the base counter always ask first; pause, stop and dock do not.
-   Timers only run while the page is showing. */
+/* Vacuum page. The first vacuum in config.vacuum.vacuums gets the full layout: its state on the left (no card), the base
+   station drawing in the middle with a label on each configured part, the rooms under it (Dreame map camera) and a bar to
+   start, pause or stop. Other vacuums get a small card each in the right column. Rooms are cleaned in the robot's own room
+   order, and the numbers on the room buttons follow that order. Starting a clean, resuming and resetting the base counter
+   always ask first; pause, stop and dock do not. Timers only run while the page is showing. */
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
-import { isEnt, bad, tidy, hm, sameDay, esc, el } from '../util.js';
-import { STATE, VAC } from '../theme/fixed.js';
+import { isEnt, bad, tidy, hm, sameDay, esc } from '../util.js';
+import { STATE } from '../theme/fixed.js';
+import { MODE, fmtLeft, careItems, phaseOf, heroText, stationState, stationPart, nextRun, modeChoices, roomsOf, roomOrder } from './vacuum-data.js';
+import { stationArt, robotArt, vacPalette } from './vacuum-art.js';
 
-// state sensor values (Dreame) -> page state
-const VC_MAP = {
-  charging_completed: ['docked', 'vs_charged'], charging: ['docked', 'vs_charging'], idle: ['idle', 'vs_idle'],
-  sweeping: ['cleaning', 'vs_sweeping'], sweeping_and_mopping: ['cleaning', 'vs_sweep_mop'], mopping: ['cleaning', 'vs_mopping'],
-  returning: ['returning', 'vs_returning'], returning_to_wash: ['towash', 'vs_to_wash'], washing: ['washing', 'vs_washing'],
-  clean_add_water: ['filling', 'vs_filling'], drying: ['drying', 'vs_drying'], auto_emptying: ['emptying', 'vs_emptying'],
-  waiting_for_task: ['waiting', 'vs_waiting'], washing_paused: ['paused', 'paused'], paused: ['paused', 'paused'], error: ['error', 'vs_error'],
-};
-const VC_FALL = { docked: 'docked', cleaning: 'cleaning', returning: 'returning', paused: 'paused', idle: 'idle', error: 'error' };
-const [G, GT] = STATE.green, [TL, TT] = STATE.teal, [AM, AT] = STATE.amber, [RD, RT] = STATE.red, [GR, GRT] = STATE.grey;
-const VC_ST = {
-  docked: { l: 'vl_docked', c: G, t: GT, an: 'vcBreathe 4s', ctl: ['clean'], start: true },
-  idle: { l: 'vl_idle', c: G, t: GT, an: 'vcBreathe 4s', ctl: ['clean'], start: true },
-  waiting: { l: 'vl_waiting', c: AM, t: AT, an: 'none', ctl: ['clean'], start: true },
-  cleaning: { l: 'vl_cleaning', c: TL, t: TT, an: 'vcPulse 3s', ctl: ['pause', 'stop', 'dock'], run: true },
-  returning: { l: 'vl_returning', c: TL, t: TT, an: 'vcPulse 3s', ctl: ['stop'], run: true },
-  towash: { l: 'vl_towash', c: AM, t: AT, an: 'vcPulse 4s', ctl: ['stop'], run: true, st: true },
-  washing: { l: 'vl_washing', c: AM, t: AT, an: 'vcPulse 4s', ctl: ['stop'], run: true, st: true },
-  filling: { l: 'vl_filling', c: AM, t: AT, an: 'vcPulse 4s', ctl: ['stop'], run: true, st: true },
-  drying: { l: 'vl_drying', c: AM, t: AT, an: 'vcBreathe 5s', ctl: ['stop'], run: true, st: true },
-  emptying: { l: 'vl_emptying', c: AM, t: AT, an: 'vcPulse 4s', ctl: ['stop'], run: true, st: true },
-  paused: { l: 'vl_paused', c: AM, t: AT, an: 'none', ctl: ['resume', 'stop', 'dock'], run: true },
-  error: { l: 'vl_error', c: RD, t: RT, an: 'none', ctl: ['dock', 'stop'], bad: true },
-  unavail: { l: 'vl_unavail', c: GR, t: GRT, an: 'none', ctl: [] },
-};
+const [TL, TT] = STATE.teal, [AM, AT] = STATE.amber, [RD, RT] = STATE.red;
 const VC_ICONS = { play: 'M8 5l11 7-11 7z', pause: 'M9 5v14M15 5v14', stop: 'M7 7h10v10H7z', dock: 'M4 12l8-7 8 7M6 11v9h12v-9M10 20v-5h4v5', spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z' };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${VC_ICONS[n] || ''}"/></svg>`;
-const MODE = { sweeping: 'mode_sweep', mopping: 'mode_mop', sweeping_and_mopping: 'mode_sweep_mop', mopping_after_sweeping: 'mode_sweep_then_mop' };
-const SW = { idle: 'idle', washing: 'vs_washing', clean_add_water: 'sw_filling', drying: 'vs_drying', returning: 'vs_returning_short', paused: 'paused' };
-const F1_BUTTONS = { docked: ['start'], idle: ['start', 'dock'], cleaning: ['pause', 'stop', 'dock'], paused: ['start', 'stop', 'dock'], returning: ['stop'], error: ['dock', 'stop'] };
+const F1_BUTTONS = { docked: 'start', idle: 'start', cleaning: 'pause', paused: 'start', returning: 'stop', error: 'dock' };
+/* where each part's label sits, from its point on the drawing */
+const OFF = { clean_water: [-150, -60], dirty_water: [-200, 10], dust_bag: [140, -50], detergent: [120, -80], mop: [150, 60] };
+const MODE_OPT = { sweep: 'sweeping', mop: 'sweeping_and_mopping' };
+const ART_X = 340, ART_Y = 60, ART_W = 580;
 
 const CSS = `
 #pgVacuum .abs{position:absolute}
 #vcWrap{position:absolute;left:var(--dx,0px);top:0;width:1280px;height:800px;pointer-events:none}
 #vcWrap>*{pointer-events:auto}
 #pgVacuum .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#pgVacuum .vcHd{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:500;gap:8px}
-#pgVacuum .vcHd>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pgVacuum .vcHd small{font-size:12px;font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pgVacuum .dark .vcHd small{color:rgba(var(--oriel-on-dark),.6)}
-#pgVacuum .chip{height:26px;font-size:12px;padding:0 10px;white-space:nowrap;position:relative;cursor:pointer}
-#pgVacuum .chip::after{content:"";position:absolute;left:-3px;right:-3px;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px))}
-#pgVacuum .big[role=button]{position:relative} #pgVacuum .big[role=button]::after{content:"";position:absolute;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px));left:min(0px,calc(50% - 23px));right:min(0px,calc(50% - 23px))}
-#pgVacuum .chip.bad{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad));border-color:rgb(var(--oriel-bad-line-2))}
-#pgVacuum .chip.warn{background:rgb(var(--oriel-warn-bg));color:rgb(var(--oriel-warn));border-color:rgb(var(--oriel-warn-line))}
-#pgVacuum .chip.ok{background:rgba(var(--oriel-ok-fill),.55);color:rgb(var(--oriel-ink))}
-#pgVacuum .chip.dk{background:rgba(var(--oriel-on-dark),.1);border-color:rgba(var(--oriel-on-dark),.18);color:rgb(var(--oriel-on-dark))}
-#pgVacuum .chip.dk.bad{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad))}
-#vcHero{left:100px;top:84px;width:330px;height:318px;padding:16px 20px;overflow:hidden;transition:background .6s}
-#vcHero::before{content:"";position:absolute;inset:0;border-radius:28px;pointer-events:none;animation:var(--an,none) ease-in-out infinite}
-@keyframes vcBreathe{0%,100%{box-shadow:inset 0 0 22px color-mix(in srgb,var(--gc) 20%,transparent)}50%{box-shadow:inset 0 0 70px color-mix(in srgb,var(--gc) 55%,transparent)}}
-@keyframes vcPulse{0%,100%{box-shadow:inset 0 0 22px color-mix(in srgb,var(--gc) 25%,transparent)}50%{box-shadow:inset 0 0 60px color-mix(in srgb,var(--gc) 65%,transparent)}}
-@keyframes vcRing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.4);opacity:0}}
-@media (prefers-reduced-motion:reduce){#vcHero::before{animation:none!important;box-shadow:inset 0 0 0 4px var(--gc)}#vcMap .rbring{animation:none!important;opacity:.5}}
-#vcHero.alert{background:rgb(var(--oriel-bad-bg))}
-#vcState{font-size:46px;font-weight:200;line-height:1.05;margin-top:12px;white-space:nowrap;cursor:pointer}
-#vcSub{font-size:14px;margin-top:6px;font-weight:300;line-height:1.3;height:46px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-#vcProg{height:8px;border-radius:4px;background:rgba(var(--oriel-ink),.12);margin-top:4px;overflow:hidden;visibility:hidden}
-#vcProg i{display:block;height:100%;background:${TL};border-radius:4px;transform:translateX(-100%);transition:transform .6s}
-#vcLast{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin:-6px 0 -14px;padding:14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#vcChips{position:absolute;left:20px;right:20px;bottom:76px;display:flex;gap:6px}
-#vcChips .chip{min-width:0;overflow:hidden;text-overflow:ellipsis;display:inline-block;line-height:24px}
-#vcCtl{position:absolute;left:14px;right:14px;bottom:14px;height:50px;display:flex;gap:8px}
-.vcB{flex:1;height:50px;border-radius:25px;border:1px solid rgba(var(--oriel-glass),.7);background:rgba(var(--oriel-glass),.55);display:flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:13.5px;color:rgb(var(--oriel-ink));cursor:pointer;padding:0 8px;white-space:nowrap}
-.vcB:active{background:rgb(var(--oriel-raised))}
-.vcB.pri{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500;border-color:rgba(var(--oriel-glass),.6)}
-.vcB .ic{width:18px;height:18px}
-#vcSet{left:100px;top:414px;width:330px;min-height:152px;padding:14px 16px}
-#vcSg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.vcT{position:relative;border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);min-height:46px;padding:5px 8px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;min-width:0}
-#vcSg .vcT:last-child:nth-child(odd){grid-column:1/-1}
-.vcT.dd b{padding-right:10px}
-.vcT.dd::after{content:"";position:absolute;right:9px;top:55%;border:4px solid transparent;border-top-color:rgba(var(--oriel-ink),.5)}
+#pgVacuum .soft{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#vcLeft{left:100px;top:84px;width:240px}
+#vcName{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vcState{font-size:46px;font-weight:200;line-height:1.1;margin-top:8px;white-space:nowrap;cursor:pointer}
+#vcLine{font-size:15px;line-height:1.3;margin-top:4px;min-height:20px}
+#vcLine.am{color:var(--vc-am)}#vcLine.rd{color:var(--vc-rd);font-weight:500}
+#vcBat{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:13px;font-size:12.5px;margin-top:12px;background:rgba(var(--oriel-glass),.4);border:1px solid rgba(var(--oriel-glass),.6);cursor:pointer;position:relative}
+#vcBat::after{content:"";position:absolute;inset:-9px -3px}
+#vcBat.warn{background:rgb(var(--oriel-warn-bg));color:rgb(var(--oriel-warn));border-color:rgb(var(--oriel-warn-line))}
+#vcLast{font-size:12.5px;line-height:1.5;margin-top:14px;white-space:pre-line;cursor:pointer}
+#vcNext{font-size:12.5px;line-height:1.5;margin-top:4px;cursor:pointer;min-height:19px}
+#pgVacuum #vcNext.am{color:var(--vc-am)}
+#vcLeft2{left:100px;top:340px;width:240px}
+#vcCareH{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
+#vcCare{margin-top:8px}
+.vcRing{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
+.vcRing svg{width:44px;height:44px;flex:none;transform:rotate(-90deg)}
+.vcRing circle{fill:none;stroke-width:4}
+.vcRing .tr{stroke:rgba(var(--oriel-ink),.14)} .vcRing .ar{stroke:rgb(var(--oriel-accent-strong));stroke-linecap:round}
+.vcRing.warn .ar{stroke:var(--vc-am)} .vcRing.bad .ar{stroke:var(--vc-rd)}
+.vcRing b{display:block;font-weight:500;font-size:14px} .vcRing small{display:block;font-size:12.5px}
+#pgVacuum .vcRing.warn small{color:var(--vc-am)} #pgVacuum .vcRing.bad small{color:var(--vc-rd)}
+#vcBaseLine{margin-top:16px;font-size:14px;cursor:pointer}
+#vcBaseLine small{display:block;font-size:12.5px;margin-top:2px}
+#vcBaseLine.bad small{color:var(--vc-rd)} #vcBaseLine em{font-style:normal;color:var(--vc-rd)}
+#vcBaseB{margin-top:8px;height:44px;border-radius:22px;border:0;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font:inherit;font-size:13px;padding:0 16px;cursor:pointer;display:none;white-space:nowrap}
+#vcBaseLine.bad #vcBaseB{display:block}
+#vcArt{left:${ART_X}px;top:${ART_Y}px;width:${ART_W}px;height:600px;pointer-events:none}
+#vcArt.grey #vcPic{filter:grayscale(1);opacity:.45}
+#vcPic svg,#vcLn{position:absolute;left:0;top:0;width:${ART_W}px;height:600px;overflow:visible}
+#vcLn line{stroke:rgba(var(--oriel-ink),.55);stroke-width:1} #vcLn circle{fill:rgb(var(--oriel-ink))}
+#vcArt .stm{animation:vcSteam 2.4s ease-in-out infinite;transform-box:fill-box;opacity:0}
+@keyframes vcSteam{0%{opacity:0;transform:translateY(6px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-12px)}}
+@media (prefers-reduced-motion:reduce){#vcArt .stm{animation:none;opacity:.8}.vcR.act{box-shadow:0 0 0 2px ${TL}!important}}
+.vcLbl{position:absolute;min-height:44px;display:flex;flex-direction:column;justify-content:center;background:none;border:0;font:inherit;color:rgb(var(--oriel-ink));padding:0 2px;cursor:pointer;pointer-events:auto;white-space:nowrap}
+.vcLbl.l{text-align:right;align-items:flex-end} .vcLbl.r{text-align:left;align-items:flex-start}
+.vcLbl b{font-weight:500;font-size:14px} .vcLbl small{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+.vcLbl.bad small{color:var(--vc-rd);font-weight:500} .vcLbl.am small{color:var(--vc-am)}
+.vcOut{position:absolute;transform:translate(-50%,-50%);font-size:22px;font-weight:600;white-space:nowrap}
+#vcNow{left:900px;top:300px;width:340px}
+#vcNow .h{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
+#vcNowR{font-size:40px;font-weight:200;line-height:1.15;color:var(--vc-tl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#vcNowS{font-size:14px;margin-top:4px;line-height:1.35}
+#vcNowP{display:flex;align-items:center;gap:10px;margin-top:12px} #vcNowP span{font-size:14px}
+#vcNowP i{display:block;width:170px;height:8px;border-radius:4px;background:rgba(var(--oriel-ink),.12);overflow:hidden}
+#vcNowP i b{display:block;height:100%;border-radius:4px;background:${TL}}
+#vcNowC{font-size:12.5px;margin-top:4px}
+#vcRooms{left:330px;width:720px;top:auto;bottom:140px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.vcR{height:50px;border-radius:25px;border:1px solid rgba(var(--oriel-glass),.55);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;gap:8px;padding:0 18px;font:inherit;font-size:14px;color:rgb(var(--oriel-ink));cursor:pointer;white-space:nowrap}
+.vcR .n{display:none;width:22px;height:22px;border-radius:11px;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));margin-left:-8px}
+.vcR.num .n{display:inline-flex}
+.vcR small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+.vcR.sel{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500;border-color:transparent}
+.vcR.act{background:rgba(var(--oriel-glass),.6);box-shadow:0 0 0 1.5px ${TL},0 0 14px 2px ${TL}}
+.vcR.act small{color:var(--vc-tl)}
+.vcR.next{background:rgba(var(--oriel-glass),.5)}
+.vcR.off{cursor:default} #vcRooms.tight{gap:6px} #vcRooms.tight .vcR{height:44px;font-size:13px;padding:0 13px;gap:6px} .vcR.off:not(.act):not(.next){opacity:.5}
+#vcBar{left:370px;top:700px;width:640px;height:60px;border-radius:30px;background:rgba(var(--oriel-ink-fill),.92);color:rgb(var(--oriel-on-dark));display:flex;align-items:center;gap:8px;padding:0 6px 0 24px}
+#vcPicked{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(var(--oriel-on-dark),.75)}
+#vcMode{display:flex;height:44px;border-radius:22px;background:rgba(var(--oriel-on-dark),.1);padding:3px;flex:none}
+#vcMode button{height:38px;border-radius:19px;border:0;background:none;font:inherit;font-size:13px;color:rgb(var(--oriel-on-dark));padding:0 14px;cursor:pointer;white-space:nowrap;position:relative}
+#vcMode button::after{content:"";position:absolute;inset:-3px 0}
+#vcMode button.on{background:rgb(var(--oriel-on-dark));color:rgb(var(--oriel-ink-fill));font-weight:500}
+#vcBar .vcB{height:48px;border-radius:24px;border:0;background:rgba(var(--oriel-on-dark),.12);color:rgb(var(--oriel-on-dark));font:inherit;font-size:14px;padding:0 18px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+#vcBar .vcB.pri{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500}
+#vcBar .vcB .ic{width:18px;height:18px}
+#vcMore{width:48px;height:48px;border-radius:24px;border:0;background:rgba(var(--oriel-on-dark),.12);color:rgb(var(--oriel-on-dark));font:inherit;font-size:20px;cursor:pointer;flex:none;line-height:1}
+#vcOther{left:1060px;top:110px;width:196px;max-height:180px;overflow-y:auto}
+.vcF1{padding:4px 0 14px}
+.vcF1 .h{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcF1 .row{display:flex;align-items:center;gap:10px;margin-top:8px;cursor:pointer}
+.vcF1 .row svg{flex:none}
+.vcF1 b{display:block;font-weight:500;font-size:13.5px;white-space:nowrap} .vcF1 small{display:block;font-size:12px;line-height:1.35}
+.vcF1 .f1c{margin-top:10px}
+.vcF1 .f1c .vcB{height:44px;border-radius:22px;border:1px solid rgba(var(--oriel-glass),.7);background:rgba(var(--oriel-glass),.45);font:inherit;font-size:13px;color:rgb(var(--oriel-ink));padding:0 16px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.vcF1 .f1c .vcB.pri{background:rgba(var(--oriel-glass),.7)}
 #vcMenu{position:absolute;z-index:18;display:none;min-width:150px;padding:6px;border-radius:20px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.98),rgba(var(--oriel-sheet-b),.98));box-shadow:0 18px 40px rgba(var(--oriel-shadow-deep),.35);color:rgb(var(--oriel-ink))}
 #vcMenu.show{display:block}
 #vcMenu button{display:block;width:100%;height:44px;border:0;border-radius:14px;background:none;font:inherit;font-size:14px;text-align:left;padding:0 14px;color:rgb(var(--oriel-ink));cursor:pointer;white-space:nowrap}
@@ -87,62 +107,7 @@ const CSS = `
 #vcMenu .stp{display:flex;align-items:center;gap:6px}
 #vcMenu .stp button{width:52px;text-align:center;padding:0;font-size:22px}
 #vcMenu .stp span{flex:1;text-align:center;font-size:14px;min-width:70px}
-.vcT small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
-.vcT b{font-weight:400;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#vcSch{left:100px;top:578px;width:330px;height:198px;padding:14px 16px;overflow:hidden}
-.vcS{border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);padding:8px 12px;margin-top:6px;cursor:pointer}
-.vcS b{display:block;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vcS span{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:1px;line-height:1.3}
-.vcS.off b{color:rgb(var(--oriel-bad))}
-#vcMapP{left:446px;top:84px;width:350px;height:692px;padding:14px 16px}
-#vcMap{display:block;margin:6px auto 0}
-#vcMap .rm{cursor:pointer}
-#vcMap .rm rect{fill:rgba(var(--oriel-glass),.55);stroke:rgba(var(--oriel-glass),.9);stroke-width:1.2}
-#vcMap .rm.sel rect{fill:rgba(var(--oriel-accent-fill),.85);stroke:rgb(var(--oriel-accent-strong));stroke-width:2}
-#vcMap .rm.act rect{fill:${VAC.activeRoom};stroke:${TL};stroke-width:2}
-#vcMap .rm text{font-family:inherit;font-size:12px;fill:rgb(var(--oriel-ink));pointer-events:none;font-weight:400}
-#vcMap .rm.sel text{fill:rgb(var(--oriel-ink-on-accent))}
-#vcMap .rb{fill:rgb(var(--oriel-ink))}
-#vcMap .rbring{fill:none;stroke:${TL};stroke-width:2;transform-box:fill-box;transform-origin:center;animation:vcRing 2s ease-out infinite}
-#vcMapMsg{position:absolute;left:16px;right:16px;top:240px;text-align:center;font-size:13px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));display:none}
-#vcRooms{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:absolute;left:16px;right:16px;bottom:14px}
-.vcR{height:50px;border-radius:18px;border:1px solid rgba(var(--oriel-glass),.55);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font:inherit;font-size:13px;color:rgb(var(--oriel-ink));cursor:pointer;min-width:0}
-.vcR span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vcR small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
-.vcR.sel{background:rgba(var(--oriel-accent-fill),.8);color:rgb(var(--oriel-ink-on-accent));box-shadow:0 0 0 1.5px rgb(var(--oriel-accent-strong))}
-.vcR.sel small{color:rgba(var(--oriel-ink-on-accent),var(--oriel-soft-on-accent,.62))}
-.vcR.act{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px ${TL},0 0 14px 2px ${TL}}
-.vcR.off{opacity:.5;cursor:default}
-.vcR.go{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));justify-content:center;gap:8px;border:0}
-.vcR.go.dim{opacity:.35;cursor:default}
-#vcMaint{left:812px;top:84px;width:444px;min-height:240px;padding:14px 16px}
-#vcCons{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:12px}
-.vcC{cursor:pointer;min-width:0}
-.vcC .t{display:flex;justify-content:space-between;font-size:13px;gap:6px}
-.vcC .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vcC .t em{font-style:normal;color:rgba(var(--oriel-on-dark),.6);font-size:12px}
-.vcC .b{height:8px;border-radius:4px;background:rgba(var(--oriel-on-dark),.14);margin-top:5px;overflow:hidden}
-.vcC .b i{display:block;height:100%;border-radius:4px;background:${G}}
-.vcC.o .b i{background:${AM}}.vcC.r .b i{background:${VAC.worn}}
-.vcC .h{font-size:12px;color:rgba(var(--oriel-on-dark),.6);margin-top:3px;white-space:nowrap}
-#vcSta{left:812px;top:336px;width:444px;min-height:236px;padding:14px 16px}
-#vcWg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
-.vcW{border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);min-height:48px;padding:5px 10px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;min-width:0}
-.vcW small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
-.vcW b{font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vcW.bad{background:rgb(var(--oriel-bad-bg));border-color:rgb(var(--oriel-bad-line))}.vcW.bad b{color:rgb(var(--oriel-bad))}
-#vcBase{margin-top:8px;height:50px;border-radius:18px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:13px;cursor:pointer}
-#vcBase>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#vcBase small{margin-left:auto;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-size:12px;white-space:nowrap}
-#vcBase.bad{background:rgb(var(--oriel-bad-bg));border-color:rgb(var(--oriel-bad-line))}
-#vcBase button{margin-left:auto;height:36px;border-radius:18px;border:0;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font:inherit;font-size:12.5px;padding:0 14px;cursor:pointer;display:none;white-space:nowrap}
-#vcBase.bad button{display:block}#vcBase.bad small{display:none}
-.vcF1{left:812px;top:584px;width:444px;min-height:192px;padding:14px 16px}
-.vcF1 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
-.vcF1 .f1c{display:flex;gap:6px}
-.vcF1 .f1c .vcB{flex:none;height:44px;padding:0 12px;font-size:12.5px;gap:5px}
-.vcF1 .big{font-size:30px;font-weight:200;line-height:1}
-.vcF1 .kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+#vcMenu .hd{font-size:12px;padding:6px 14px 2px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #vcConf{position:absolute;left:0;top:0;width:1280px;height:800px;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:20}
 #vcConf.show{display:flex}
 #vcConf .pn{width:460px;padding:24px;border-radius:28px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.97),rgba(var(--oriel-sheet-b),.97));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5);color:rgb(var(--oriel-ink))}
@@ -152,33 +117,31 @@ const CSS = `
 #vcConf .btns{display:flex;gap:8px;margin-top:16px}
 #vcConf .btns button{flex:1;height:50px;border-radius:25px;border:0;font:inherit;font-size:15px;cursor:pointer;background:rgba(var(--oriel-ink),.1);color:rgb(var(--oriel-ink))}
 #vcConf .btns button.go{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));font-weight:500;color:rgb(var(--oriel-on-accent))}
-#vcToast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));border-radius:20px;padding:10px 18px;font-size:12.5px;display:none;z-index:30;max-width:760px}
+#vcToast{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));border-radius:20px;padding:10px 18px;font-size:12.5px;display:none;z-index:30;max-width:760px}
 `;
 
-const F1_HTML = (sfx) => `<div id="vcF1${sfx}" class="abs glass mid vcF1"><div class="vcHd"><span id="vcF1N${sfx}"></span><span class="chip" id="vcF1S${sfx}">–</span></div>
-    <div class="row"><div class="big"><span id="vcF1B${sfx}">–</span><span style="font-size:14px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))">%</span></div><div id="vcF1C${sfx}" class="f1c"></div></div>
-    <div class="kv" id="vcF1K${sfx}"></div></div>`;
+const F1_HTML = (sfx, pal) => `<div id="vcF1${sfx}" class="vcF1"><div class="h" id="vcF1N${sfx}"></div>
+  <div class="row" id="vcF1R${sfx}">${robotArt(52, pal)}<div><b><span id="vcF1S${sfx}">–</span> · <span id="vcF1B${sfx}">–</span>%</b><small class="soft" id="vcF1K${sfx}"></small></div></div>
+  <div id="vcF1C${sfx}" class="f1c"></div></div>`;
 const HTML = (extra) => `<div id="vcWrap">
-  <div id="vcHero" class="abs glass mid">
-    <div class="vcHd"><span id="vcName"></span><span class="chip" id="vcBat">–</span></div>
-    <div id="vcState">–</div><div id="vcSub"></div>
-    <div id="vcProg"><i></i></div>
-    <div id="vcLast"></div>
-    <div id="vcChips"><span class="chip" id="vcCMode">–</span><span class="chip" id="vcCMt">–</span></div>
-    <div id="vcCtl"></div>
+  <div id="vcLeft" class="abs">
+    <div id="vcName" class="soft"></div><div id="vcState">–</div><div id="vcLine"></div>
+    <span id="vcBat">–</span>
+    <div id="vcLast" class="soft"></div><div id="vcNext" class="soft"></div>
   </div>
-  <div id="vcSet" class="abs glass"><div class="vcHd"><span>${esc(S.cleaning_settings)}</span><small>${esc(S.tap_to_change)}</small></div><div id="vcSg"></div></div>
-  <div id="vcSch" class="abs glass"><div class="vcHd"><span>${esc(S.schedule)}</span><small>${esc(S.read_only_lc)}</small></div><div id="vcSl"></div></div>
-  <div id="vcMapP" class="abs glass">
-    <div class="vcHd"><span id="vcMapT"></span><span class="chip" id="vcMapChip">–</span></div>
-    <svg id="vcMap" width="318" height="440" viewBox="0 0 318 440"></svg>
-    <div id="vcMapMsg">${esc(S.map_not_available)}</div>
-    <div id="vcRooms"></div>
+  <div id="vcLeft2" class="abs">
+    <div id="vcCareH" class="soft">${esc(S.care)}</div><div id="vcCare"></div>
+    <div id="vcBaseLine">${esc(S.base_station)}<small id="vcBaseT" class="soft">–</small><button type="button" id="vcBaseB">${esc(S.mark_cleaned)}</button></div>
   </div>
-  <div id="vcMaint" class="abs dark"><div class="vcHd"><span>${esc(S.maintenance)}</span><span class="chip dk" id="vcMChip">–</span></div><div id="vcCons"></div></div>
-  <div id="vcSta" class="abs glass"><div class="vcHd"><span>${esc(S.base_station)}</span><small id="vcStaS">–</small></div><div id="vcWg"></div>
-    <div id="vcBase"><span id="vcBaseT">–</span><small>${esc(S.read_only_lc)}</small><button type="button" id="vcBaseB">${esc(S.mark_cleaned)}</button></div></div>
-  ${extra}
+  <div id="vcArt" class="abs"><div id="vcPic"></div><svg id="vcLn" aria-hidden="true"></svg><div id="vcLbls"></div><div class="vcOut hide"></div></div>
+  <div id="vcNow" class="abs"><div class="h soft">${esc(S.now_in_hd)}</div><div id="vcNowR"></div><div id="vcNowS" class="soft"></div>
+    <div id="vcNowP"><i><b></b></i><span></span></div><div id="vcNowC" class="soft">${esc(S.of_whole_clean)}</div></div>
+  <div id="vcRooms" class="abs"></div>
+  <div id="vcBar" class="abs"><div id="vcPicked"></div>
+    <div id="vcMode" role="group"><button type="button" data-mode="sweep">${esc(S.mode_sweep)}</button><button type="button" data-mode="mop">${esc(S.mode_sweep_mop)}</button></div>
+    <div id="vcBtns" style="display:contents"></div>
+    <button type="button" id="vcMore" aria-label="${esc(S.more_settings)}">⋯</button></div>
+  <div id="vcOther" class="abs">${extra}</div>
   <div id="vcConf"><div class="pn" role="dialog" aria-modal="true"><h3 id="vcCT">–</h3><p id="vcCP"></p><p class="nt" id="vcCN"></p>
     <div class="btns"><button type="button" id="vcCX">${esc(S.cancel)}</button><button type="button" class="go" id="vcCG">OK</button></div></div></div>
   <div id="vcMenu"></div>
@@ -190,11 +153,12 @@ const VacuumExt = {
     const list = (this._c.vacuum.vacuums || []).filter((v) => v && isEnt(v.entity));
     const main = list[0], rest = list.slice(1, 4);
     const pg = document.createElement('div');
-    pg.id = 'pgVacuum'; pg.innerHTML = HTML(rest.map((v, i) => F1_HTML(i ? '_' + (i + 1) : '')).join(''));
+    pg.id = 'pgVacuum'; const pal = vacPalette(this._c.general && this._c.general.theme);
+    pg.innerHTML = HTML(rest.map((v, i) => F1_HTML(i ? '_' + (i + 1) : '', pal)).join(''));
     const $ = (id) => pg.querySelector('#' + id) || this.shadowRoot.getElementById(id); /* the phone layout moves the pop-ups out of the page */
     const th = Object.assign({ warn_pct: 50, low_pct: 20, low_battery: 20 }, main.thresholds || {});
     this._vcc = Object.assign({ settings: [], schedule: [], consumables: [], station: [], base_clean: {}, clean_script: {} }, main, { th, night_from: this._c.vacuum.night_from, night_to: this._c.vacuum.night_to });
-    this._vc = { pg, $, rest, vis: false, tm: null, sig: null, ver: 0, sel: new Set(), rm: {}, mapSig: '', unSince: 0, lastCls: null, pend: null, toastT: null, guard: 0, f1Key: {} };
+    this._vc = { pg, $, rest, vis: false, tm: null, sig: null, ver: 0, sel: [], queue: null, mode: null, trig: {}, trigAsked: false, artKey: '', unSince: 0, lastPh: null, pend: null, toastT: null, guard: 0, f1Key: {}, barKey: '' };
     this._vcBuild();
     this._vc.obs = new MutationObserver(() => this._vcVis()); this._vc.obs.observe(pg, { attributes: true, attributeFilter: ['class'] });
     this._vc.onVis = () => this._vcVis();
@@ -204,88 +168,54 @@ const VacuumExt = {
   _vcTap(node, id) { if (!node || !isEnt(id)) return; this.tap(node, (e) => { e.stopPropagation(); this.moreInfo(id); }); },
   _vcName() { return this._vcc.name || this.name(this._vcc.entity); },
   _vcDreame() { return this._vcc.integration === 'dreame'; },
+  _vcRoomsOn() { return this._vcDreame() && isEnt(this._vcc.map_camera); },
 
   _vcBuild() {
     const c = this._vcc, S0 = this._vc, $ = S0.$, B = c.base_clean || {};
-    $('vcName').textContent = this._vcName();
-    this._vcTap($('vcState'), c.entity); this._vcTap($('vcBat'), c.battery || c.entity);
-    $('vcCMode').addEventListener('click', (e) => { e.stopPropagation(); if (S0.set[0]) this._vcMenu(S0.set[0], $('vcCMode')); });
-    this._vcTap($('vcMapChip'), c.map_camera); this._vcTap($('vcLast'), c.last_run); this._vcTap($('vcStaS'), c.station_status); this._vcTap($('vcBase'), B.date || B.days);
-    // settings tiles: label, select (or number) entity, kind (mode | opt | wet | raw)
-    S0.set = (c.settings || []).filter((s) => s && isEnt(s.entity)).map((s) => {
-      const d = document.createElement('div'); d.className = 'vcT'; d.innerHTML = '<small></small><b>–</b>'; d.firstChild.textContent = s.label || this.name(s.entity);
-      const o = { s, v: d.lastChild, d };
-      if (s.kind !== 'raw') { d.classList.add('dd'); this.tap(d, (e) => { e.stopPropagation(); this._vcMenu(o); }); } else d.style.cursor = 'default';
-      $('vcSg').appendChild(d); return o;
-    });
-    $('vcSet').classList.toggle('hide', !S0.set.length);
-    $('vcCMode').classList.toggle('hide', !S0.set.length || S0.set[0].s.kind !== 'mode');
-    // schedule: this vacuum's automations, then the others'
-    S0.sch = [c].concat(S0.rest).reduce((a, v) => a.concat((v.schedule || []).filter((x) => x && isEnt(x.automation))), []).slice(0, 3).map((x) => {
-      const d = document.createElement('div'); d.className = 'vcS'; d.innerHTML = '<b></b><span></span>'; this._vcTap(d, x.automation); $('vcSl').appendChild(d); return { x, d };
-    });
-    $('vcSch').classList.toggle('hide', !S0.sch.length);
-    // maintenance
-    S0.cons = (c.consumables || []).filter((x) => x && isEnt(x.percent)).map((x) => {
-      const d = document.createElement('div'); d.className = 'vcC'; d.innerHTML = '<div class="t"><span></span><em>–</em></div><div class="b"><i></i></div><div class="h"></div>';
-      d.querySelector('span').textContent = x.name || this.name(x.percent); this._vcTap(d, x.percent); $('vcCons').appendChild(d);
-      return { x, d, em: d.querySelector('em'), bar: d.querySelector('i'), h: d.querySelector('.h') };
-    });
-    // base station
-    S0.sta = (c.station || []).filter((x) => x && isEnt(x.entity)).map((x) => {
-      const d = document.createElement('div'); d.className = 'vcW'; d.innerHTML = '<small></small><b>–</b>'; d.firstChild.textContent = x.name || this.name(x.entity);
-      this._vcTap(d, x.entity); $('vcWg').appendChild(d); return { x, d, v: d.lastChild };
-    });
-    $('vcBase').classList.toggle('hide', !isEnt(B.days));
+    S0.pg.style.setProperty('--vc-tl', this._stateText ? this._stateText(TT) : TL);
+    S0.pg.style.setProperty('--vc-am', this._stateText ? this._stateText(AT) : AM);
+    S0.pg.style.setProperty('--vc-rd', this._stateText ? this._stateText(RT) : RD);
+    $('vcName').textContent = this._vcName() + (c.map_title ? ' · ' + c.map_title : '');
+    this._vcTap($('vcState'), c.entity); this._vcTap($('vcBat'), c.battery || c.entity); this._vcTap($('vcLast'), c.last_run); this._vcTap($('vcBaseLine'), B.days || B.date);
+    S0.modeSet = (c.settings || []).find((s) => s && s.kind === 'mode' && isEnt(s.entity)) || null;
+    S0.set = (c.settings || []).filter((s) => s && isEnt(s.entity) && s !== S0.modeSet && s.kind !== 'raw').map((s) => ({ s, d: null }));
+    S0.sch = (c.schedule || []).filter((x) => x && isEnt(x.automation));
+    if (S0.sch.length) this._vcTap($('vcNext'), S0.sch[0].automation);
+    S0.cons = (c.consumables || []).filter((x) => x && (isEnt(x.percent) || isEnt(x.hours_left)));
+    S0.sta = (c.station || []).filter((x) => x && isEnt(x.entity)).map((x) => ({ x, part: stationPart(x) }));
+    S0.parts = [...new Set(S0.sta.map((o) => o.part).filter((p) => p !== 'other'))];
+    $('vcCareH').classList.toggle('hide', !S0.cons.length); $('vcCare').classList.toggle('hide', !S0.cons.length);
+    $('vcBaseLine').classList.toggle('hide', !isEnt(B.days) && !S0.sta.length);
     $('vcBaseB').classList.toggle('hide', !isEnt(B.reset_script));
     $('vcBaseB').addEventListener('click', (e) => {
       e.stopPropagation();
       this._vcAsk({ title: S.mark_cleaned_q, text: S.mark_cleaned_text, label: S.mark_cleaned, day: true, calls: [['script', 'turn_on', { entity_id: B.reset_script }]], msg: S.counter_reset });
     });
-    // map and rooms (Dreame), panel visibility
-    $('vcMapT').textContent = c.map_title || S.map;
-    $('vcMapP').classList.toggle('hide', !(this._vcDreame() && isEnt(c.map_camera)));
-    $('vcMaint').classList.toggle('hide', !S0.cons.length);
-    $('vcSta').classList.toggle('hide', !S0.sta.length && !isEnt(B.days));
-    // compact cards for the other vacuums
+    $('vcCare').addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('.vcRing'); if (r && isEnt(r.dataset.id)) this.moreInfo(r.dataset.id); });
+    $('vcLbls').addEventListener('click', (e) => { const l = e.target.closest && e.target.closest('.vcLbl'); if (l && isEnt(l.dataset.id)) this.moreInfo(l.dataset.id); });
+    $('vcRooms').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.vcR'); if (b) this._vcPick(+b.dataset.id); });
+    $('vcRooms').classList.toggle('hide', !this._vcRoomsOn());
+    $('vcMode').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button[data-mode]'); if (!b) return; S0.mode = b.dataset.mode; S0.ver++; this._updateVacuum(); });
+    $('vcBtns').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button[data-k]'); if (b) this._vcAct(b.dataset.k); });
+    $('vcMore').addEventListener('click', (e) => { e.stopPropagation(); this._vcMore(); });
+    $('vcMore').classList.toggle('hide', !S0.set.length);
+    // small cards for the other vacuums
     S0.f1 = S0.rest.map((v, i) => {
-      const sfx = i ? '_' + (i + 1) : '';
-      const q = (id) => $(id + sfx);
+      const sfx = i ? '_' + (i + 1) : '', q = (id) => $(id + sfx);
       q('vcF1N').textContent = v.name || this.name(v.entity);
-      this._vcTap(q('vcF1S'), v.entity); this._vcTap(q('vcF1B').parentNode, v.battery || v.entity);
-      const mode = (v.settings || []).find((s) => s && isEnt(s.entity));
-      [[S.last_run_area, v.last_area], [S.last_run_time, v.last_time], [S.mode_fan, mode && mode.entity]].forEach((x) => {
-        const d = document.createElement('div'); d.className = 'vcT'; d.innerHTML = '<small></small><b>–</b>'; d.firstChild.textContent = x[0];
-        this._vcTap(d, x[1]); q('vcF1K').appendChild(d);
-        if (!isEnt(x[1]) && x[0] !== S.mode_fan) d.style.visibility = 'hidden';
-      });
-      return { v, i, q, mode, k: [].slice.call(q('vcF1K').children).map((d) => d.lastChild) };
+      this._vcTap(q('vcF1R'), v.entity);
+      return { v, i, q };
     });
-    this._vcLayout();
+    $('vcOther').classList.toggle('hide', !S0.f1.length);
     S0.pg.addEventListener('click', (e) => { if (S0.menu && !(e.target.closest && e.target.closest('#vcMenu'))) this._vcMenuClose(); });
     $('vcCX').addEventListener('click', () => this._vcClose());
     $('vcCG').addEventListener('click', () => this._vcGo());
     $('vcConf').addEventListener('click', (e) => { if (e.target === $('vcConf')) this._vcClose(); });
-    const ids = [c.entity, c.state_sensor, c.error, c.problem, c.battery, c.progress, c.current_room, c.last_run, c.last_area, c.last_time, c.station_status, B.days, B.date];
-    S0.sch.forEach((x) => ids.push(x.x.automation));
-    S0.rest.forEach((v) => ids.push(v.entity, v.battery, v.last_area, v.last_time));
-    S0.f1.forEach((f) => { if (f.mode) ids.push(f.mode.entity); });
-    S0.set.forEach((s) => ids.push(s.s.entity)); S0.cons.forEach((x) => ids.push(x.x.percent, x.x.hours_left)); S0.sta.forEach((x) => ids.push(x.x.entity));
+    const ids = [c.entity, c.state_sensor, c.error, c.problem, c.battery, c.progress, c.current_room, c.last_run, c.last_area, c.last_time, c.station_status, c.drying_left, c.drying_progress, B.days, B.date, S0.modeSet && S0.modeSet.entity];
+    S0.sch.forEach((x) => ids.push(x.automation));
+    S0.rest.forEach((v) => { ids.push(v.entity, v.battery); (v.schedule || []).forEach((x) => x && ids.push(x.automation)); });
+    S0.set.forEach((o) => ids.push(o.s.entity)); S0.cons.forEach((x) => ids.push(x.percent, x.hours_left)); S0.sta.forEach((o) => ids.push(o.x.entity));
     S0.ids = ids.filter(isEnt);
-  },
-
-  /* right column: maintenance, base station, then the compact cards, top-down; left column likewise */
-  _vcLayout() {
-    const S0 = this._vc, $ = S0.$;
-    let y = 84;
-    // without the map panel the right column moves into its space and widens, so the middle is not left empty
-    const wide = $('vcMapP').classList.contains('hide'), x = wide ? 446 : 812, w = wide ? 810 : 444;
-    const put = (n, h) => { if (!n || n.classList.contains('hide')) return; if (y + h > 776) { n.classList.add('hide'); return; } n.style.top = y + 'px'; n.style.left = x + 'px'; n.style.width = w + 'px'; y += h + 12; };
-    put($('vcMaint'), 240); put($('vcSta'), 236);
-    S0.f1.forEach((f) => put(f.q('vcF1'), 192));
-    let yl = 414;
-    const putL = (n, h) => { if (n.classList.contains('hide')) return; n.style.top = yl + 'px'; yl += h + 12; };
-    putL($('vcSet'), 152); putL($('vcSch'), 198);
   },
 
   _vcVis() {
@@ -297,7 +227,7 @@ const VacuumExt = {
       S0.tm = setInterval(() => { if (!S0.vis) return; S0.sig = null; try { this._updateVacuum(); } catch (e) { console.warn('[oriel] vacuum tick', e); } }, 30000);
     } else {
       clearInterval(S0.tm); S0.tm = null; clearTimeout(this._timers && this._timers.vcUn); clearTimeout(this._timers && this._timers.vcRef);
-      this._vcClose(); this._vcMenuClose(); S0.sel.clear();
+      this._vcClose(); this._vcMenuClose(); S0.sel = []; S0.mode = null;
     }
   },
   _vcStop() {
@@ -310,21 +240,19 @@ const VacuumExt = {
   },
 
   /* ---------- state ---------- */
-  _vcStateNow() {
-    const c = this._vcc, S0 = this._vc, vs = this.sv(c.entity), raw = this.sv(c.state_sensor);
+  /* the robot's phase; after 90 s of no reports it is unavailable (a short gap keeps the last phase) */
+  _vcPhase() {
+    const c = this._vcc, S0 = this._vc, vs = this.sv(c.entity), raw = isEnt(c.state_sensor) ? this.sv(c.state_sensor) : undefined;
     const gone = bad(vs) && (!isEnt(c.state_sensor) || bad(raw));
     if (gone) {
       if (!S0.unSince) S0.unSince = Date.now();
-      if (!S0.lastCls || Date.now() - S0.unSince >= 90000) return { key: 'unavail', sub: t('not_reported_for_while', { name: this._vcName() }) };
+      if (!S0.lastPh || Date.now() - S0.unSince >= 90000) return { key: 'unavail', line: '', onDock: true, run: false, station: false, cleaningNow: false, raw };
       if (S0.vis) this.debounce('vcUn', 91000, () => { S0.sig = null; this._updateVacuum(); });
-      return S0.lastCls;
+      return S0.lastPh;
     }
     S0.unSince = 0;
-    let key = null, sub = '';
-    if (!bad(raw) && VC_MAP[raw]) { key = VC_MAP[raw][0]; sub = S[VC_MAP[raw][1]]; if (raw === 'charging') { const b = this._vcBatt(); sub = S.vs_charging + (b !== null ? ' · ' + Math.round(b) + '%' : ''); } }
-    else if (!bad(vs) && VC_FALL[vs]) { key = VC_FALL[vs]; sub = S[VC_ST[key].l]; }
-    else { key = 'idle'; sub = bad(raw) ? S.state_unknown : tidy(raw); }
-    const cls = { key, sub }; S0.lastCls = cls; return cls;
+    const ph = Object.assign(phaseOf(vs, raw, this.num(c.progress)), { raw });
+    S0.lastPh = ph; return ph;
   },
   _vcBatt(v) {
     v = v || this._vcc;
@@ -332,48 +260,57 @@ const VacuumExt = {
     const s = this.st(v.entity), a = s && s.attributes && s.attributes.battery_level;
     return Number.isFinite(+a) && a !== null && a !== '' ? +a : null;
   },
-  _vcStaBad(x, s) {
-    const ok = x.ok_state !== undefined && x.ok_state !== '' ? String(x.ok_state) : 'installed';
-    return s !== ok;
-  },
-  _vcStaText(x, s) {
-    if (!this._vcStaBad(x, s)) return x.ok_label || tidy(s);
-    return s === 'not_installed' || s === 'missing' ? S.missing : tidy(s);
-  },
-  _vcAttn() {
-    const c = this._vcc, th = c.th, badL = [], warn = [];
-    this._vc.cons.forEach(({ x }) => {
-      const v = this.num(x.percent); if (v === null) return;
-      if (v < th.low_pct) badL.push((x.name || '') + ' ' + Math.round(v) + '%'); else if (v < th.warn_pct) warn.push(x.name || '');
-    });
-    const stBad = [];
-    this._vc.sta.forEach(({ x }) => {
-      const s = this.sv(x.entity); if (bad(s) || !this._vcStaBad(x, s)) return;
-      stBad.push((x.name || '') + ': ' + (s === 'not_installed' || s === 'missing' ? S.missing_lc : tidy(s).toLowerCase()));
-    });
-    const B = c.base_clean || {}, days = this.num(B.days), over = days !== null && days > (Number(B.limit_days) || 13);
-    return { cons: badL, warn, stBad, over, days };
-  },
   _vcErr() {
     const c = this._vcc, e = this.sv(c.error), vs = this.st(c.entity), a = vs && vs.attributes && vs.attributes.error;
     if (!bad(e) && e !== 'no_error') return tidy(e);
     if (a && a !== 'No error' && !bad(a)) return String(a);
     if (this.sv(c.problem) === 'on') return S.problem_reported;
-    const lw = vs && vs.attributes && vs.attributes.low_water_warning;
-    if (lw && lw !== 'No warning') return String(lw);
     return '';
+  },
+  _vcRoomList() { return this._vcRoomsOn() ? roomsOf(this.st(this._vcc.map_camera)) : []; },
+  _vcRoom() { const r = this.sv(this._vcc.current_room); return bad(r) || r === undefined ? '' : String(r); },
+  _vcModeLabel(opt) { return bad(opt) || opt === undefined ? '' : MODE[opt] ? S[MODE[opt]] : tidy(opt); },
+
+  /* reads each schedule automation's own time trigger once (admins only; Home Assistant refuses others) */
+  async _vcTriggers() {
+    const S0 = this._vc, h = this._h; S0.trigAsked = true;
+    if (!h || !h.user || !h.user.is_admin || !h.callWS) return;
+    const WD = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+    const ids = [...new Set(S0.sch.map((x) => x.automation).concat(S0.rest.reduce((a, v) => a.concat((v.schedule || []).filter((x) => x && isEnt(x.automation)).map((x) => x.automation)), [])))];
+    for (const id of ids) {
+      try {
+        const r = await h.callWS({ type: 'automation/config', entity_id: id }), cfg = (r && r.config) || {};
+        const trs = [].concat(cfg.triggers || cfg.trigger || []), conds = [].concat(cfg.conditions || cfg.condition || []);
+        if (trs.length !== 1) continue;
+        const tr = trs[0], kind = tr.trigger || tr.platform;
+        if (kind !== 'time' || typeof tr.at !== 'string' || !/^\d{1,2}:\d{2}/.test(tr.at)) continue;
+        const wc = conds.find((x) => x && x.condition === 'time' && x.weekday);
+        const weekdays = tr.weekday ? [].concat(tr.weekday).map((d) => WD[d]) : wc ? [].concat(wc.weekday).map((d) => WD[d]) : [];
+        S0.trig[id] = { at: tr.at.slice(0, 5), weekdays: weekdays.filter((d) => d !== undefined) };
+      } catch (e) { /* not allowed or not found: the card's own time stays */ }
+    }
+    S0.ver++; S0.sig = null; this._updateVacuum();
   },
 
   /* ---------- update ---------- */
   _updateVacuum() {
     const S0 = this._vc; if (!S0 || !this._h) return;
+    if (!S0.trigAsked) this._vcTriggers();
     const c = this._vcc, cam = this.st(c.map_camera), at = (cam && cam.attributes) || {};
-    const un = bad(this.sv(c.entity)) && bad(this.sv(c.state_sensor));
-    const sig = S0.ids.map((id) => { const s = this.st(id); return s ? s.state : '-'; }).join('|') + '#' + (cam ? cam.state : '-') + JSON.stringify(at.vacuum_position || 0) + JSON.stringify(at.active_segments || 0) + JSON.stringify(Object.keys(at.rooms || {})) +
-      '#' + this._vcErr() + '#' + (this.st(c.entity) ? JSON.stringify((this.st(c.entity).attributes || {}).fan_speed) + JSON.stringify((this.st(c.entity).attributes || {}).battery_level) : '') + '#' + S0.ver + '#' + un + '#' + (S0.vis ? new Date().getMinutes() : '');
+    const sig = S0.ids.map((id) => { const s = this.st(id); return s ? s.state : '-'; }).join('|') + '#' + JSON.stringify(Object.keys(at.rooms || {})) + '#' + this._vcErr() +
+      '#' + (this.st(c.entity) ? JSON.stringify((this.st(c.entity).attributes || {}).battery_level) : '') + '#' + S0.ver + '#' + (S0.vis ? new Date().getMinutes() : '');
     if (sig === S0.sig) return; S0.sig = sig;
-    S0.cls = this._vcStateNow(); S0.at = this._vcAttn();
-    [this._vcHero, this._vcMapDraw, this._vcRoomsDraw, this._vcSettings, this._vcSchedule, this._vcMaintDraw, this._vcStation, this._vcF1Draw].forEach((fn) => {
+    const ph = S0.ph = this._vcPhase();
+    // the rooms Oriel sent: kept while the run lasts, gone once it is over
+    if (S0.queue) {
+      const q = S0.queue, pr = this.num(c.progress), qi = q.names.indexOf(this._vcRoom());
+      if (!ph.run) { if (q.seen || Date.now() - q.t > 120000) S0.queue = null; }
+      else if (pr !== null && q.prog !== undefined && pr < q.prog - 20) S0.queue = null; /* progress started again: a different run */
+      else { q.seen = true; if (pr !== null) q.prog = Math.max(q.prog === undefined ? 0 : q.prog, pr); if (ph.cleaningNow && qi > q.hi) q.hi = qi; } /* the furthest room reached: rooms before it are done */
+    }
+    S0.can = !ph.run && ph.key !== 'unavail';
+    if (!S0.can) S0.sel = [];
+    [this._vcLeftDraw, this._vcArtDraw, this._vcNowDraw, this._vcRoomsDraw, this._vcBarDraw, this._vcF1Draw].forEach((fn) => {
       try { fn.call(this); } catch (e) { console.warn('[oriel] vacuum section', e); }
     });
   },
@@ -385,192 +322,185 @@ const VacuumExt = {
     return this._vcDay(d) + ' ' + hm(d);
   },
   _vcDay(d) { try { return d.toLocaleDateString(this.lang(), { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d.toDateString(); } },
+  _vcNextText(entries) {
+    const nr = nextRun(entries, this._h.states, new Date(), this._vc.trig);
+    if (nr.when) return { text: t('next_when', { when: this._vcWhen(nr.when) }), off: false };
+    if (nr.off) return { text: S.schedule_off, off: true };
+    const lt = entries.map((x) => this.st(x.automation)).map((a) => a && a.attributes && a.attributes.last_triggered).filter(Boolean).map((x) => new Date(x)).sort((a, b) => b - a)[0];
+    return { text: lt && !isNaN(lt) ? t('last_ran', { when: this._vcWhen(lt) }) : '', off: false };
+  },
 
-  _vcHero() {
-    const c = this._vcc, S0 = this._vc, $ = S0.$, cls = S0.cls, d = VC_ST[cls.key] || VC_ST.idle, A = S0.at, err = this._vcErr();
-    const alert = !!(d.bad || err || A.stBad.length || A.over);
-    const col = alert && cls.key !== 'unavail' ? RD : d.c, tc = alert && cls.key !== 'unavail' ? RT : d.t;
-    const h = $('vcHero'); h.style.setProperty('--gc', col); h.style.setProperty('--an', alert && !d.run ? 'none' : d.an); h.classList.toggle('alert', alert && cls.key !== 'unavail');
-    const word = $('vcState'), wl = S[d.l]; word.textContent = wl; word.style.color = this._stateText(tc); word.style.fontSize = wl.length > 11 ? '38px' : '';
-    const room = this.sv(c.current_room), prog = this.num(c.progress), active = !!d.run;
-    let sub = cls.sub;
-    if (cls.key === 'unavail') sub = cls.sub;
-    else if (d.bad || err) sub = (err ? t('error_x', { e: err }) : t('reports_error', { name: this._vcName() })) + (d.bad ? S.check_then_dock : '');
-    else if (cls.key === 'cleaning' && !bad(room) && room !== undefined) sub = cls.sub + ' · ' + room;
-    else if (cls.key === 'paused' && !bad(room) && room !== undefined) sub = t('paused_in', { room });
-    else if (!active && (A.stBad.length || A.over)) sub = A.stBad.slice(0, 2).map((x) => x.replace(': ' + S.missing_lc, ' ' + S.missing_lc)).concat(A.over ? [t('base_cleaned_ago', { n: A.days })] : []).slice(0, 2).join(' · ');
-    $('vcSub').textContent = sub === wl ? '' : sub; // never repeat the title
-    const pr = $('vcProg'), showP = prog !== null && active; pr.style.visibility = showP ? 'visible' : 'hidden'; pr.firstChild.style.transform = `translateX(${showP ? Math.max(0, Math.min(100, prog)) - 100 : -100}%)`;
-    let last;
-    if (showP) last = t('progress_pct', { n: Math.round(prog) }) + (!bad(room) && room !== undefined && !d.st ? t('now_in', { room }) : '');
-    else if (active) last = S.run_in_progress;
+  /* ---------- left: state, last clean, next, care, base station ---------- */
+  _vcLeftDraw() {
+    const c = this._vcc, S0 = this._vc, $ = S0.$, ph = S0.ph, err = this._vcErr();
+    let title, line, lc = '';
+    if (ph.key === 'unavail') { title = S.vl_unavail; line = t('not_reported_for_while', { name: this._vcName() }); }
     else {
-      const hs = this.sv(c.last_run), dt = bad(hs) ? null : new Date(hs), ar = this.num(c.last_area), tm = this.num(c.last_time);
-      last = dt && !isNaN(dt) ? t('last_run', { when: this._vcWhen(dt) }) + (ar !== null ? ' · ' + Math.round(ar) + ' m²' : '') + (tm !== null ? ' · ' + t('min_cleaning', { n: Math.round(tm) }) : '') : S.no_run_recorded;
+      const mode = S0.modeSet ? this._vcModeLabel(this.ov('vc:' + S0.modeSet.entity, this.sv(S0.modeSet.entity))) : '';
+      const h = heroText(ph, ph.raw, { mode, rooms: S0.queue ? S0.queue.ids.length : 0 }); title = h.title; line = h.line;
+      if (ph.station) lc = 'am';
+      if (ph.key === 'error' || err) { line = err ? t('error_x', { e: err }) : t('reports_error', { name: this._vcName() }); lc = 'rd'; }
+    }
+    const st = $('vcState'); st.textContent = title; st.style.fontSize = title.length > 11 ? '38px' : '';
+    st.style.color = ph.key === 'error' ? `var(--vc-rd)` : ph.run && ph.key !== 'paused' ? 'var(--vc-tl)' : ph.key === 'paused' ? 'var(--vc-am)' : '';
+    const ln = $('vcLine'); ln.textContent = line; ln.className = lc;
+    const b = this._vcBatt(), bc = $('vcBat'); bc.textContent = b === null ? '–' : Math.round(b) + '%'; bc.className = b !== null && b < c.th.low_battery ? 'warn' : '';
+    let last = '';
+    if (ph.run) { const tm = this.num(c.last_time); if (tm !== null) last = t('cleaning_for', { n: Math.round(tm) }); }
+    else if (ph.key !== 'unavail') {
+      const hs = this.sv(c.last_run), dt = bad(hs) || hs === undefined ? null : new Date(hs), ar = this.num(c.last_area), tm = this.num(c.last_time);
+      if (dt && !isNaN(dt)) last = t('last_clean', { when: this._vcWhen(dt) });
+      if (ar !== null && tm !== null && tm > 0) last += (last ? '\n' : '') + t('area_in_time', { a: Math.round(ar), m: Math.round(tm) });
     }
     $('vcLast').textContent = last;
-    const b = this._vcBatt(), bc = $('vcBat'); bc.textContent = b === null ? '–' : Math.round(b) + '%'; bc.className = 'chip' + (b !== null && b < c.th.low_battery ? ' warn' : '');
-    const m0 = S0.set[0];
-    if (m0) { const m = this.ov('vc:' + m0.s.entity, this.sv(m0.s.entity)); $('vcCMode').textContent = bad(m) ? '–' : (MODE[m] ? S[MODE[m]] : tidy(m)) + ' ▾'; }
-    const nb = A.cons.length + A.stBad.length + (A.over ? 1 : 0), nw = A.warn.length, mt = $('vcCMt');
-    mt.style.display = cls.key === 'unavail' || (!S0.cons.length && !S0.sta.length && !isEnt((c.base_clean || {}).days)) ? 'none' : '';
-    mt.className = 'chip ' + (nb ? 'bad' : nw ? 'warn' : 'ok'); mt.textContent = nb ? t('attention_n', { n: nb }) : nw ? t('to_check_n', { n: nw }) : S.all_good;
-    // controls
-    const key = cls.key + '|' + (showP ? 1 : 0), ctl = $('vcCtl');
-    if (S0.ctlKey !== key) {
-      S0.ctlKey = key; ctl.innerHTML = '';
-      let list = d.ctl.slice();
-      if (d.st && !showP) list = ['clean'];
-      list.forEach((k) => {
-        const bt = { clean: ['pri', 'spark', (c.clean_script && c.clean_script.label) || S.start_cleaning], pause: ['', 'pause', S.pause], stop: ['', 'stop', S.stop], dock: ['', 'dock', S.dock], resume: ['pri', 'play', S.resume] }[k];
-        const e = document.createElement('button'); e.type = 'button'; e.className = 'vcB ' + bt[0]; e.innerHTML = ic(bt[1]) + '<span></span>'; e.lastChild.textContent = bt[2];
-        e.addEventListener('click', () => this._vcAct(k)); ctl.appendChild(e);
-      });
+    const nx = S0.sch.length ? this._vcNextText(S0.sch) : { text: '', off: false };
+    $('vcNext').textContent = nx.text; $('vcNext').className = 'soft' + (nx.off ? ' am' : '');
+    // care: the three things that need doing soonest
+    if (S0.cons.length) {
+      const items = careItems(S0.cons, this._h.states, c.th).slice(0, 3), C = 2 * Math.PI * 18;
+      $('vcCare').innerHTML = items.map((x) => `<div class="vcRing ${x.level === 'ok' ? '' : x.level}" data-id="${esc(x.ids.hours_left && isEnt(x.ids.hours_left) ? x.ids.hours_left : x.ids.percent || '')}"><svg viewBox="0 0 44 44"><circle class="tr" cx="22" cy="22" r="18"/><circle class="ar" cx="22" cy="22" r="18" stroke-dasharray="${(C * Math.max(0, Math.min(100, x.pct === null ? 0 : x.pct)) / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><div><b>${esc(x.name)}</b><small class="soft">${esc(t('x_left', { x: x.left }))}</small></div></div>`).join('');
     }
-    S0.canStart = !!d.start || (!!d.st && !showP);
+    // base station: when it was last cleaned, and any part that is not right
+    const B = c.base_clean || {}, days = this.num(B.days), over = days !== null && days > (Number(B.limit_days) || 13);
+    const badParts = S0.sta.map((o) => ({ o, s: stationState(o.x, this.sv(o.x.entity)) })).filter((p) => p.s.bad).map((p) => (p.o.x.name || this.name(p.o.x.entity)) + ' ' + (p.s.text === S.missing ? S.missing_lc : p.s.text.toLowerCase()));
+    const bl = $('vcBaseLine'); bl.classList.toggle('bad', over);
+    const dtx = days === null ? '' : days < 1 ? S.cleaned_today : t(Math.round(days) === 1 ? 'cleaned_1' : 'cleaned_n', { n: Math.round(days) });
+    if (!this._phone && $('vcLeft').offsetHeight) $('vcLeft2').style.top = Math.max(300, 84 + $('vcLeft').offsetHeight + 24) + 'px'; /* care follows the state block, however many lines it has */
+    $('vcBaseT').innerHTML = esc(dtx) + badParts.map((p, i) => `${dtx || i ? ' · ' : ''}<em>${esc(p)}</em>`).join('');
   },
 
-  /* ---------- map (Dreame map camera attributes: rooms, charger_position, vacuum_position) ---------- */
-  _vcMapDraw() {
-    const c = this._vcc, S0 = this._vc, $ = S0.$;
-    if (!this._vcDreame() || !isEnt(c.map_camera)) return;
-    const cam = this.st(c.map_camera), at = (cam && cam.attributes) || {}, rooms = at.rooms || {};
-    const ids = Object.keys(rooms).filter((k) => rooms[k] && ['x0', 'y0', 'x1', 'y1'].every((f) => Number.isFinite(rooms[k][f])));
-    const svg = $('vcMap'); $('vcMapMsg').style.display = ids.length ? 'none' : 'block';
-    const room = this.sv(c.current_room), run = S0.cls && (VC_ST[S0.cls.key] || {}).run;
-    const msig = ids.map((k) => k + ':' + rooms[k].x0 + ',' + rooms[k].y0 + ',' + rooms[k].x1 + ',' + rooms[k].y1 + (rooms[k].custom_name || rooms[k].name)).join(';');
-    const mk = (tg, a, p) => el(tg, a, p || svg);
-    if (msig !== S0.mapSig) {
-      S0.mapSig = msig; svg.innerHTML = ''; S0.rm = {}; S0.dot = null;
-      if (ids.length) {
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        ids.forEach((k) => { const r = rooms[k]; x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); y0 = Math.min(y0, r.y0); y1 = Math.max(y1, r.y1); });
-        const ch = at.charger_position; if (ch && Number.isFinite(ch.x)) { x0 = Math.min(x0, ch.x - 200); x1 = Math.max(x1, ch.x + 200); y0 = Math.min(y0, ch.y - 200); y1 = Math.max(y1, ch.y + 200); }
-        const pd = 14, sc = Math.min((318 - 2 * pd) / (x1 - x0), (440 - 2 * pd) / (y1 - y0)), ox = (318 - (x1 - x0) * sc) / 2, oy = pd;
-        S0.tf = { X: (x) => ox + (x - x0) * sc, Y: (y) => oy + (y1 - y) * sc, sc };
-        ids.slice().sort((a, b) => (rooms[b].x1 - rooms[b].x0) * (rooms[b].y1 - rooms[b].y0) - (rooms[a].x1 - rooms[a].x0) * (rooms[a].y1 - rooms[a].y0)).forEach((k) => {
-          const r = rooms[k], g = mk('g', { class: 'rm' }), w = (r.x1 - r.x0) * sc;
-          mk('rect', { x: S0.tf.X(r.x0), y: S0.tf.Y(r.y1), width: w, height: (r.y1 - r.y0) * sc, rx: 10 }, g);
-          const lx = Number.isFinite(r.x) ? r.x : (r.x0 + r.x1) / 2, ly = Number.isFinite(r.y) ? r.y : (r.y0 + r.y1) / 2;
-          const tx = mk('text', { x: S0.tf.X(lx), y: S0.tf.Y(ly) + 4, 'text-anchor': 'middle' }, g);
-          let nm = String(r.custom_name || r.name || t('room_n', { n: k })); if (nm.length * 6.6 > w) nm = nm.split(' ')[0]; tx.textContent = nm;
-          g.addEventListener('click', () => this._vcPick(+k)); S0.rm[k] = g;
-        });
-        if (ch && Number.isFinite(ch.x)) mk('rect', { x: S0.tf.X(ch.x) - 9, y: S0.tf.Y(ch.y) - 9, width: 18, height: 18, rx: 5, fill: 'rgb(var(--oriel-accent-strong))', stroke: 'rgb(var(--oriel-on-dark))', 'stroke-width': 1.5 });
-        S0.ring = mk('circle', { class: 'rbring', cx: 0, cy: 0, r: 8 }); S0.dot = mk('circle', { class: 'rb', cx: 0, cy: 0, r: 6.5, stroke: 'rgb(var(--oriel-on-dark))', 'stroke-width': 2 });
-      }
+  /* ---------- the drawing and its labels ---------- */
+  _vcArtDraw() {
+    const S0 = this._vc, $ = S0.$, ph = S0.ph, c = this._vcc;
+    const robot = ph.key === 'unavail' || ph.onDock ? 'dock' : 'away', tower = S0.sta.length > 0;
+    const key = robot + '|' + tower + '|' + S0.parts.join(',');
+    if (key !== S0.artKey) {
+      S0.artKey = key;
+      const pal = vacPalette(this._c.general && this._c.general.theme);
+      const a = S0.art = stationArt({ parts: S0.parts, robot, tower, pal });
+      $('vcPic').innerHTML = a.svg;
+      let ln = '', lb = '';
+      const add = (part, id) => {
+        const p = a.anchors[part], o = OFF[part]; if (!p || !o) return;
+        const x = p[0] + o[0], y = p[1] + o[1], side = o[0] < 0 ? 'l' : 'r';
+        ln += `<g data-part="${part}"><circle cx="${p[0]}" cy="${p[1]}" r="3.5"/><line x1="${p[0]}" y1="${p[1]}" x2="${x}" y2="${y}"/></g>`;
+        const pos = side === 'l' ? `right:${ART_W - x + 6}px` : `left:${x + 6}px`;
+        lb += `<button type="button" class="vcLbl ${side}" data-part="${part}" data-id="${esc(id || '')}" style="${pos};top:${y - 22}px"><b></b><small></small></button>`;
+      };
+      if (tower) S0.sta.forEach((o) => { if (o.part !== 'mop_pad' && o.part !== 'other') add(o.part, o.x.entity); });
+      const mp = S0.sta.find((o) => o.part === 'mop_pad');
+      if (robot === 'dock') add('mop', mp ? mp.x.entity : c.drying_left);
+      $('vcLn').innerHTML = ln; $('vcLbls').innerHTML = lb;
+      const out = $('vcArt').querySelector('.vcOut'); out.style.left = (a.robotAt[0] / a.box.w * 100) + '%'; out.style.top = (a.robotAt[1] / a.box.h * 100) + '%'; out.style.color = pal.text;
     }
-    const lbl = (k) => S[(VC_ST[k] || {}).l] || S.state_unknown;
-    let txt = S.state_unknown;
-    if (S0.cls.key === 'unavail') txt = S.vl_unavail;
-    else if (!run && !bad(room) && room !== undefined && S0.cls.key !== 'error') txt = t('docked_in', { room });
-    else if (!bad(room) && room !== undefined) txt = lbl(S0.cls.key) + ' · ' + room;
-    else txt = lbl(S0.cls.key);
-    if (['washing', 'filling', 'drying', 'emptying', 'towash'].includes(S0.cls.key)) txt = S.at_base_station;
-    $('vcMapChip').textContent = txt;
-    if (!ids.length) return;
-    const p = at.vacuum_position, ok = p && Number.isFinite(p.x) && S0.tf && S0.cls.key !== 'unavail';
-    if (S0.dot) { S0.dot.style.display = ok ? '' : 'none'; S0.ring.style.display = ok && S0.cls.key === 'cleaning' ? '' : 'none'; if (ok) { const x = S0.tf.X(p.x), y = S0.tf.Y(p.y); S0.dot.setAttribute('cx', x); S0.dot.setAttribute('cy', y); S0.ring.setAttribute('cx', x); S0.ring.setAttribute('cy', y); } }
-    Object.keys(S0.rm).forEach((k) => {
-      const nm = rooms[k] && (rooms[k].custom_name || rooms[k].name);
-      S0.rm[k].classList.toggle('sel', S0.sel.has(+k)); S0.rm[k].classList.toggle('act', !!(run && !bad(room) && nm === room));
-    });
+    $('vcArt').classList.toggle('grey', ph.key === 'unavail');
+    const out = $('vcArt').querySelector('.vcOut');
+    out.classList.toggle('hide', robot !== 'away');
+    out.textContent = ph.key === 'paused' ? S.vl_paused : ph.key === 'error' ? S.vl_error : ph.run ? S.out_cleaning : S.away;
+    const set = (part, name, s) => {
+      const l = $('vcLbls').querySelector(`.vcLbl[data-part="${part}"]`), g = $('vcLn').querySelector(`g[data-part="${part}"]`);
+      const show = !!s; if (l) l.classList.toggle('hide', !show); if (g) g.style.display = show ? '' : 'none';
+      if (!l || !s) return;
+      l.firstChild.textContent = name; l.lastChild.textContent = s.text; l.classList.toggle('bad', !!s.bad); l.classList.toggle('am', !!s.am);
+    };
+    S0.sta.forEach((o) => { if (o.part !== 'mop_pad' && o.part !== 'other') set(o.part, o.x.name || this.name(o.x.entity), stationState(o.x, this.sv(o.x.entity))); });
+    // the mop: drying or washing on the dock, else the mop pad sensor if there is one
+    const mp = S0.sta.find((o) => o.part === 'mop_pad'), raw = ph.raw;
+    let ms = null;
+    if (robot === 'dock' && raw === 'drying') {
+      const dl = this.st(c.drying_left), v = this.num(c.drying_left);
+      ms = { text: v !== null && v > 0 ? t('drying_left', { x: fmtLeft(v, (dl.attributes && dl.attributes.unit_of_measurement) || 'min') }) : S.st_drying, am: true };
+    } else if (robot === 'dock' && raw === 'washing') ms = { text: S.st_washing, am: true };
+    else if (robot === 'dock' && mp) ms = stationState(mp.x, this.sv(mp.x.entity));
+    set('mop', mp ? (mp.x.name || this.name(mp.x.entity)) : S.mop, ms);
+    const stm = $('vcPic').querySelector('#vaSteam'); if (stm) stm.style.display = raw === 'drying' && ph.key !== 'unavail' ? '' : 'none';
   },
-  _vcRoomList() {
-    const cam = this.st(this._vcc.map_camera), rooms = (cam && cam.attributes && cam.attributes.rooms) || {};
-    return Object.keys(rooms).filter((k) => rooms[k]).map((k) => ({ id: +k, n: String(rooms[k].custom_name || rooms[k].name || t('room_n', { n: k })), o: Number.isFinite(rooms[k].order) ? rooms[k].order : 99 })).sort((a, b) => a.o - b.o || a.id - b.id).slice(0, 7);
+
+  /* ---------- NOW IN: where the run is ---------- */
+  _vcNowDraw() {
+    const S0 = this._vc, $ = S0.$, ph = S0.ph, c = this._vcc, q = S0.queue;
+    const show = ph.run && ph.key !== 'unavail';
+    $('vcNow').classList.toggle('hide', !show); if (!show) return;
+    const room = this._vcRoom(), qi = q && room ? q.names.indexOf(room) : -1, next = q && qi >= 0 ? q.names[qi + 1] : '';
+    let big = room || S.vl_cleaning, sub = '';
+    if (ph.key === 'returning') { big = S.going_home; }
+    else if (ph.station) { big = S.base_station; sub = next ? t('x_then_y', { x: S[ph.line] || '', y: next }) : S[ph.line] || ''; }
+    else if (qi >= 0) sub = t('room_i_of_n', { i: qi + 1, n: q.names.length }) + (next ? ' · ' + t('x_next', { x: next }) : '');
+    $('vcNowR').textContent = big; $('vcNowS').textContent = sub;
+    const pr = this.num(c.progress), pp = $('vcNowP');
+    pp.classList.toggle('hide', pr === null); $('vcNowC').classList.toggle('hide', pr === null);
+    if (pr !== null) { pp.querySelector('b').style.width = Math.max(0, Math.min(100, pr)) + '%'; pp.querySelector('span').textContent = Math.round(pr) + '%'; }
   },
+
+  /* ---------- rooms ---------- */
   _vcRoomsDraw() {
-    if (!this._vcDreame() || !isEnt(this._vcc.map_camera)) return;
-    const S0 = this._vc, $ = S0.$, rg = $('vcRooms'), room = this.sv(this._vcc.current_room), run = S0.cls && (VC_ST[S0.cls.key] || {}).run;
-    const can = !!S0.canStart && S0.cls.key !== 'unavail'; if (!can) S0.sel.clear();
-    rg.innerHTML = '';
-    this._vcRoomList().forEach((r) => {
-      const b = document.createElement('button'); b.type = 'button'; const a = !!(run && !bad(room) && r.n === room);
-      b.className = 'vcR' + (S0.sel.has(r.id) ? ' sel' : '') + (a ? ' act' : '') + (can ? '' : ' off');
-      b.setAttribute('aria-pressed', String(S0.sel.has(r.id)));
-      const s1 = document.createElement('span'); s1.textContent = r.n; const s2 = document.createElement('small'); s2.textContent = a ? S.cleaning_lc : (S0.sel.has(r.id) ? S.selected : '');
-      b.appendChild(s1); b.appendChild(s2); b.addEventListener('click', () => this._vcPick(r.id)); rg.appendChild(b);
-    });
-    const n = S0.sel.size, g = document.createElement('button'); g.type = 'button'; g.className = 'vcR go' + (n && can ? '' : ' dim');
-    g.innerHTML = ic('spark') + '<span></span>'; g.lastChild.textContent = n ? t(n > 1 ? 'clean_n_rooms' : 'clean_one_room', { n }) : S.pick_rooms;
-    g.addEventListener('click', () => { if (n && can) this._vcAct('sel'); }); if (n && can) rg.appendChild(g);
+    const S0 = this._vc, $ = S0.$, ph = S0.ph, rg = $('vcRooms');
+    if (!this._vcRoomsOn()) return;
+    const list = this._vcRoomList(); rg.classList.toggle('hide', !list.length);
+    const room = this._vcRoom(), q = S0.queue, ord = roomOrder(S0.sel, list);
+    const cur = q ? Math.max(q.hi, q.names.indexOf(room)) : -1;
+    rg.innerHTML = list.map((r) => {
+      const act = ph.cleaningNow && r.name === room, qi = q ? q.ids.indexOf(r.id) : -1, nxt = !act && qi >= 0 && qi > cur && ph.run;
+      const pi = S0.can ? ord.indexOf(r.id) : -1, num = pi >= 0 ? pi + 1 : ph.run && qi >= 0 ? qi + 1 : 0;
+      const cls = 'vcR' + (pi >= 0 ? ' sel' : '') + (act ? ' act' : '') + (nxt ? ' next' : '') + (S0.can ? '' : ' off') + (num ? ' num' : '');
+      const tag = act ? S.cleaning_lc : nxt ? S.next_lc : '';
+      return `<button type="button" class="${cls}" data-id="${r.id}" aria-pressed="${pi >= 0}"><span class="n">${num || ''}</span><span>${esc(r.name)}</span>${tag ? `<small>${esc(tag)}</small>` : ''}</button>`;
+    }).join('');
+    rg.classList.remove('tight');
+    rg.classList.toggle('tight', list.length > 6 || rg.offsetHeight > 60); /* smaller buttons rather than a second row over the drawing */
   },
   _vcPick(id) {
-    const S0 = this._vc; if (!S0 || !S0.canStart || !S0.cls || S0.cls.key === 'unavail') return;
-    if (S0.sel.has(id)) S0.sel.delete(id); else S0.sel.add(id);
+    const S0 = this._vc; if (!S0 || !S0.can) return;
+    const i = S0.sel.indexOf(id); if (i >= 0) S0.sel.splice(i, 1); else S0.sel.push(id);
     S0.ver++; this._updateVacuum();
   },
 
-  /* ---------- panels ---------- */
-  _vcSettings() {
-    this._vc.set.forEach((o) => {
-      const s = this.st(o.s.entity); let v = s ? s.state : undefined; let tx = '–'; v = this.ov('vc:' + o.s.entity, v);
-      if (!bad(v)) tx = o.s.kind === 'mode' ? (MODE[v] ? S[MODE[v]] : tidy(v)) : o.s.kind === 'wet' ? t('n_of', { n: Math.round(parseFloat(v)), max: (s && s.attributes && s.attributes.max) || 32 }) : o.s.kind === 'opt' ? tidy(v) : String(v).replace(/ floor$/i, '');
-      o.v.textContent = tx;
-    });
-  },
-  _vcNext(x, now) {
-    if (!x.at || !/^\d{1,2}:\d{2}$/.test(x.at)) return null;
-    const [h, m] = x.at.split(':').map(Number), days = (x.weekdays || []).map(Number).filter((d) => d >= 0 && d <= 6);
-    for (let i = 0; i < 8; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m, 0);
-      if (d > now && (!days.length || days.includes(d.getDay()))) return d;
+  /* ---------- the bar ---------- */
+  _vcBarDraw() {
+    const c = this._vcc, S0 = this._vc, $ = S0.$, ph = S0.ph, list = this._vcRoomList(), names = (ids) => ids.map((id) => (list.find((r) => r.id === id) || {}).name).filter(Boolean);
+    let picked = '';
+    if (S0.can) picked = names(roomOrder(S0.sel, list)).join(' → ');
+    else if (ph.run) picked = S0.queue ? S0.queue.names.join(' → ') : this._vcRoom();
+    $('vcPicked').textContent = picked;
+    const mc = S0.modeSet ? modeChoices(this.st(S0.modeSet.entity)) : { sweep: false, mop: false, current: null };
+    const ovm = S0.modeSet ? this.ov('vc:' + S0.modeSet.entity, null) : null;
+    const lit = S0.mode || (ovm === MODE_OPT.sweep ? 'sweep' : ovm === MODE_OPT.mop ? 'mop' : mc.current);
+    const md = $('vcMode'); md.classList.toggle('hide', !S0.can || !(mc.sweep || mc.mop));
+    md.querySelectorAll('button').forEach((b) => { const m = b.dataset.mode; b.classList.toggle('hide', !mc[m]); b.classList.toggle('on', m === lit); b.setAttribute('aria-pressed', String(m === lit)); });
+    let keys;
+    if (ph.key === 'unavail') keys = [];
+    else if (ph.key === 'paused') keys = ['resume', 'stop', 'dock'];
+    else if (ph.run) keys = ['pause', 'stop', 'dock'];
+    else if (ph.key === 'error') keys = ['stop', 'dock'];
+    else keys = ['go'].concat(!this._vcDreame() || !ph.onDock ? ['dock'] : []);
+    const n = S0.sel.length, cs = c.clean_script || {};
+    const goL = n ? t(n > 1 ? 'clean_n_rooms' : 'clean_one_room', { n }) : cs.label || (this._vcDreame() ? S.start_cleaning : S.start);
+    const key = keys.join() + '|' + goL;
+    if (key !== S0.barKey) {
+      S0.barKey = key;
+      const B = { go: ['pri', 'spark', goL], pause: ['pri', 'pause', S.pause], resume: ['pri', 'play', S.resume], stop: ['', 'stop', S.stop], dock: ['', 'dock', S.send_home] };
+      $('vcBtns').innerHTML = keys.map((k) => `<button type="button" class="vcB ${B[k][0]}" data-k="${k}"${k === 'go' ? ' id="vcGoB"' : ''}>${ic(B[k][1])}<span>${esc(B[k][2])}</span></button>`).join('');
     }
-    return null;
   },
-  _vcSchedule() {
-    const now = new Date();
-    this._vc.sch.forEach(({ x, d }) => {
-      const a = this.st(x.automation), on = a && a.state === 'on', lt = a && a.attributes && a.attributes.last_triggered ? new Date(a.attributes.last_triggered) : null;
-      const nm = x.label || (a && a.attributes.friendly_name) || x.automation, nx = on ? this._vcNext(x, now) : null;
-      d.classList.toggle('off', !on);
-      d.children[0].textContent = !a ? t('automation_not_found', { name: x.label || x.automation }) : on ? nm : t('automation_off', { name: nm });
-      const parts = [];
-      if (nx) parts.push(t('next_on', { d: this._vcDay(nx) }));
-      if (on && x.detail) parts.push(x.detail);
-      d.children[1].textContent = parts.join(' · ') + (parts.length ? '.' : '') + (lt ? (parts.length ? ' ' : '') + t('ran_when', { when: this._vcWhen(lt) }) : (a ? '' : ''));
-      if (!lt && !parts.length && a) d.children[1].textContent = S.no_run_recorded;
-    });
-  },
-  _vcMaintDraw() {
-    const c = this._vcc, S0 = this._vc, A = S0.at, $ = S0.$;
-    S0.cons.forEach((o) => {
-      const v = this.num(o.x.percent), h = this.num(o.x.hours_left);
-      const cl = v === null ? '' : v < c.th.low_pct ? 'r' : v < c.th.warn_pct ? 'o' : '';
-      o.d.className = 'vcC ' + cl; o.em.textContent = v === null ? '–' : Math.round(v) + '%'; o.bar.style.width = v === null ? '0' : Math.max(0, Math.min(100, v)) + '%';
-      o.h.textContent = h === null ? '' : t('h_left', { n: Math.round(h) });
-    });
-    const nb = A.cons.length + A.stBad.length + (A.over ? 1 : 0), nw = A.warn.length, ch = $('vcMChip');
-    ch.className = 'chip dk' + (nb ? ' bad' : ''); ch.textContent = nb ? t('n_need_attention', { n: nb }) : nw ? t('n_to_check', { n: nw }) : S.all_good;
-  },
-  _vcStation() {
-    const c = this._vcc, S0 = this._vc, A = S0.at, $ = S0.$;
-    S0.sta.forEach((o) => {
-      const s = this.sv(o.x.entity); let tx = '–', bd = false;
-      if (!bad(s)) { bd = this._vcStaBad(o.x, s); tx = this._vcStaText(o.x, s); }
-      o.d.classList.toggle('bad', bd); o.v.textContent = tx;
-    });
-    const ss = this.sv(c.station_status); $('vcStaS').textContent = bad(ss) ? '–' : (SW[ss] ? S[SW[ss]] : tidy(ss));
-    const bs = $('vcBase'), d = A.days; bs.classList.toggle('bad', !!A.over);
-    $('vcBaseT').textContent = d === null ? S.base_date_unknown : d < 1 ? S.base_cleaned_today : t(Math.round(d) === 1 ? 'base_cleaned_1' : 'base_cleaned_n', { n: Math.round(d) });
-  },
+
+  /* ---------- other vacuums ---------- */
   _vcF1Draw() {
     const S0 = this._vc;
     S0.f1.forEach((f) => {
       const v = f.v, s = this.st(v.entity), st = s ? s.state : undefined, q = f.q;
-      const chip = q('vcF1S'); chip.textContent = bad(st) ? S.not_reporting_cap : tidy(st); chip.className = 'chip' + (bad(st) || st === 'error' ? ' warn' : '');
+      q('vcF1S').textContent = bad(st) ? S.not_reporting_cap : tidy(st);
       const b = this._vcBatt(v); q('vcF1B').textContent = b === null ? '–' : Math.round(b);
-      const a = this.num(v.last_area), tm = this.num(v.last_time), m = f.mode ? this.sv(f.mode.entity) : undefined, fan = s && s.attributes && s.attributes.fan_speed;
-      f.k[0].textContent = a === null ? '–' : Math.round(a) + ' m²'; f.k[1].textContent = tm === null ? '–' : Math.round(tm) + ' min';
-      f.k[2].textContent = f.mode ? (bad(m) ? '–' : tidy(m)) + (fan ? ' · ' + fan : '') : (fan ? tidy(fan) : '–');
-      const L = F1_BUTTONS[st] || [], key = String(st), box = q('vcF1C');
+      const rooms = v.integration === 'dreame' && isEnt(v.map_camera), sch = (v.schedule || []).filter((x) => x && isEnt(x.automation));
+      q('vcF1K').textContent = [rooms ? '' : S.whole_floor_only, sch.length ? this._vcNextText(sch).text : ''].filter(Boolean).join('\n');
+      q('vcF1K').style.whiteSpace = 'pre-line';
+      const k = F1_BUTTONS[st] || '', key = String(st), box = q('vcF1C');
       if (S0.f1Key[f.i] !== key) {
         S0.f1Key[f.i] = key; box.innerHTML = '';
-        L.forEach((n) => {
-          const bt = { start: ['pri', 'play', S.start], pause: ['', 'pause', S.pause], stop: ['', 'stop', S.stop], dock: ['', 'dock', S.dock] }[n], e = document.createElement('button');
-          e.type = 'button'; e.className = 'vcB ' + bt[0]; e.innerHTML = ic(bt[1]) + '<span></span>'; e.lastChild.textContent = bt[2]; e.addEventListener('click', () => this._vcF1Act(f, n)); box.appendChild(e);
-        });
+        if (!k) return;
+        const lab = k === 'start' ? (v.clean_script && v.clean_script.label) || S.start : { pause: S.pause, stop: S.stop, dock: S.dock }[k];
+        const e = document.createElement('button'); e.type = 'button'; e.className = 'vcB' + (k === 'start' ? ' pri' : '');
+        e.innerHTML = ic({ start: 'play', pause: 'pause', stop: 'stop', dock: 'dock' }[k]) + '<span></span>'; e.lastChild.textContent = lab;
+        e.addEventListener('click', () => this._vcF1Act(f, k)); box.appendChild(e);
       }
     });
   },
@@ -619,6 +549,27 @@ const VacuumExt = {
   },
   _vcMenuClose() { const S0 = this._vc; if (!S0) return; S0.menu = null; const m = S0.$('vcMenu'); if (m) m.classList.remove('show'); },
 
+  /* the ⋯ menu: the robot's other settings, each opening its own choices */
+  _vcMore() {
+    const S0 = this._vc, $ = S0.$, menu = $('vcMenu'), anchor = $('vcMore');
+    if (S0.menu === 'more') { this._vcMenuClose(); return; }
+    menu.innerHTML = '';
+    S0.set.forEach((o) => {
+      const s = this.st(o.s.entity), v = this.ov('vc:' + o.s.entity, s ? s.state : undefined);
+      const tx = bad(v) || v === undefined ? '–' : o.s.kind === 'wet' ? t('n_of', { n: Math.round(parseFloat(v)), max: (s && s.attributes && s.attributes.max) || 32 }) : o.s.kind === 'mode' ? this._vcModeLabel(v) : tidy(v);
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = (o.s.label || this.name(o.s.entity)) + ' · ' + tx;
+      b.addEventListener('click', (e) => { e.stopPropagation(); this._vcMenuClose(); this._vcMenu(o, anchor); });
+      menu.appendChild(b);
+    });
+    if (this._phone) { const x = document.createElement('button'); x.type = 'button'; x.className = 'mx'; x.textContent = S.close; x.addEventListener('click', (e) => { e.stopPropagation(); this._vcMenuClose(); }); menu.appendChild(x); }
+    menu.classList.add('show'); S0.menu = 'more';
+    let ax = 0, ay = 0, n = anchor; const wrap = $('vcWrap');
+    while (n && n !== wrap) { ax += n.offsetLeft; ay += n.offsetTop; n = n.offsetParent; }
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(ax + anchor.offsetWidth - w, 1280 - w - 8)) + 'px';
+    menu.style.top = Math.max(8, ay - h - 6) + 'px';
+  },
+
   /* ---------- controls ---------- */
   _vcAct(k) {
     const c = this._vcc, S0 = this._vc, e = { entity_id: c.entity }, name = this._vcName();
@@ -627,21 +578,30 @@ const VacuumExt = {
       this.call('vacuum', svc, e); this._vcToast({ pause: S.pausing, stop: S.stopping, dock: t('sending_to_dock', { name }) }[k]); this._vcLater(); return;
     }
     if (k === 'resume') { this._vcAsk({ title: S.resume_q, text: t('resume_text', { name }), label: S.resume, calls: [['vacuum', 'start', e]], msg: S.resuming }); return; }
-    if (k === 'clean') {
-      const cs = c.clean_script || {};
-      if (isEnt(cs.entity)) this._vcAsk({ title: cs.confirm_title || S.start_cleaning_q, text: cs.description || t('clean_text', { name }), label: S.clean, calls: [['script', 'turn_on', { entity_id: cs.entity }]], msg: cs.toast || S.starting_clean });
-      else this._vcAsk({ title: S.start_cleaning_q, text: t('clean_text', { name }), label: S.clean, calls: [['vacuum', 'start', e]], msg: S.starting_clean });
+    if (k !== 'go' || !S0.can) return;
+    // the mode first (if it has to change), then the clean
+    const calls = [], ms = S0.modeSet, mc = ms ? modeChoices(this.st(ms.entity)) : null, want = S0.mode && mc && mc[S0.mode] ? MODE_OPT[S0.mode] : null;
+    if (want && want !== this.sv(ms.entity)) calls.push(['select', 'select_option', { entity_id: ms.entity, option: want }]);
+    const modeTxt = this._vcModeLabel(want || (ms ? this.sv(ms.entity) : undefined));
+    if (S0.sel.length) {
+      const list = this._vcRoomList(), ids = roomOrder(S0.sel, list), names = ids.map((id) => (list.find((r) => r.id === id) || {}).name || t('room_n', { n: id }));
+      calls.push(['dreame_vacuum', 'vacuum_clean_segment', { entity_id: c.entity, segments: ids }]);
+      this._vcAsk({ title: t('clean_q', { label: names.reduce((a, x) => (a ? t('x_then_y', { x: a, y: x }) : x), '') }),
+        text: modeTxt ? t('clean_rooms_mode', { name, mode: modeTxt }) : t(ids.length > 1 ? 'clean_rooms_text' : 'clean_room_text', { name }),
+        label: S.clean, calls, msg: t('starting_x', { x: names.join(', ') }), mode: want, after: () => { S0.queue = { ids, names, t: Date.now(), seen: false, hi: -1 }; } });
       return;
     }
-    if (k === 'sel') {
-      const ids = [...S0.sel].sort((a, b) => a - b); if (!ids.length) return;
-      const names = this._vcRoomList().filter((r) => S0.sel.has(r.id)).map((r) => r.n).join(', ');
-      this._vcAsk({ title: t('clean_q', { label: names }), text: t(ids.length > 1 ? 'clean_rooms_text' : 'clean_room_text', { name }), label: S.clean, calls: [['dreame_vacuum', 'vacuum_clean_segment', { entity_id: c.entity, segments: ids }]], msg: t('starting_x', { x: names }) });
-    }
+    const cs = c.clean_script || {};
+    if (isEnt(cs.entity)) { calls.push(['script', 'turn_on', { entity_id: cs.entity }]); this._vcAsk({ title: cs.confirm_title || S.start_cleaning_q, text: cs.description || t('clean_text', { name }), label: S.clean, calls, msg: cs.toast || S.starting_clean, mode: want }); }
+    else { calls.push(['vacuum', 'start', e]); this._vcAsk({ title: S.start_cleaning_q, text: t('clean_text', { name }), label: S.clean, calls, msg: S.starting_clean, mode: want }); }
   },
   _vcF1Act(f, k) {
-    const e = { entity_id: f.v.entity }, name = f.v.name || this.name(f.v.entity);
-    if (k === 'start') { this._vcAsk({ title: t('start_x_q', { name: name.charAt(0).toLowerCase() + name.slice(1) }), text: S.start_text, label: S.start, calls: [['vacuum', 'start', e]], msg: t('starting_the', { x: name.charAt(0).toLowerCase() + name.slice(1) }) }); return; }
+    const e = { entity_id: f.v.entity }, name = f.v.name || this.name(f.v.entity), cs = f.v.clean_script || {};
+    if (k === 'start') {
+      const lc = name.charAt(0).toLowerCase() + name.slice(1);
+      this._vcAsk({ title: t('start_x_q', { name: lc }), text: S.start_text, label: S.start, calls: [isEnt(cs.entity) ? ['script', 'turn_on', { entity_id: cs.entity }] : ['vacuum', 'start', e]], msg: t('starting_the', { x: lc }) });
+      return;
+    }
     const svc = { pause: 'pause', stop: 'stop', dock: 'return_to_base' }[k];
     this.call('vacuum', svc, e); this._vcToast({ pause: S.pausing, stop: S.stopping, dock: S.sending_it_to_dock }[k]); this._vcLater();
   },
@@ -655,11 +615,17 @@ const VacuumExt = {
     setTimeout(() => { try { $('vcCX').focus({ preventScroll: true }); } catch (e) { /* not shown */ } }, 30);
   },
   _vcClose() { const S0 = this._vc; if (!S0) return; S0.pend = null; const n = S0.$('vcConf'); if (n) n.classList.remove('show'); },
-  _vcGo() {
+  /* runs the calls one after the other: the rooms go only once the mode has been set */
+  async _vcGo() {
     const S0 = this._vc; if (!S0 || !S0.pend || Date.now() < S0.guard) return;
     const p = S0.pend; this._vcClose();
-    p.calls.forEach((x) => this.call(x[0], x[1], x[2]));
-    S0.sel.clear(); S0.ver++; this._vcToast(p.msg); this._vcLater();
+    if (p.mode && S0.modeSet) this.override('vc:' + S0.modeSet.entity, p.mode, 8000);
+    S0.sel = []; S0.mode = null; S0.ver++; this._vcToast(p.msg); this._updateVacuum();
+    try {
+      for (const x of p.calls) await this.call(x[0], x[1], x[2]);
+      if (p.after) p.after();
+    } catch (e) { console.warn('[oriel] vacuum call', e); this._vcToast(S.vc_failed); }
+    S0.ver++; S0.sig = null; this._updateVacuum(); this._vcLater();
   },
   _vcLater() { this.debounce('vcRef', 2500, () => { const S0 = this._vc; if (S0 && S0.vis) { S0.ver++; this._updateVacuum(); } }); },
   _vcToast(tx) {

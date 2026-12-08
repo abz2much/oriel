@@ -80,6 +80,8 @@ ok('no text outside its box or clipped on Energy, Vacuum and System at 1024x768,
 
 try { execFileSync(process.execPath, ['dev/energy-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy logic checks (dev/energy-data.mjs)'); }
 ok('Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting');
+try { execFileSync(process.execPath, ['dev/vacuum-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum logic checks (dev/vacuum-data.mjs)'); }
+ok('Vacuum logic checks pass (dev/vacuum-data.mjs): time left in each unit, phases, care order, station states and parts, next run, modes, rooms');
 
 try { execFileSync(process.execPath, ['dev/house-geom.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house geometry checks (dev/house-geom.mjs)'); }
 ok('house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type');
@@ -89,6 +91,8 @@ ok('Home house checks pass (dev/house.mjs): new drawing, labels and taps, presen
 
 try { execFileSync(process.execPath, ['dev/energy.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy page checks (dev/energy.mjs)'); }
 ok('Energy page: ring, lines and labels, surplus banner, battery today lines, Big consumers from Energy settings and its fallback, no battery, phone, reduced motion');
+try { execFileSync(process.execPath, ['dev/vacuum.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum page checks (dev/vacuum.mjs)'); }
+ok('Vacuum page: drawing and labels, drying is not a run, care units, rooms in the robot\'s order, mode set before the rooms, NOW IN, runs started elsewhere, no map, non-Dreame, Next line, text fits, reduced motion');
 
 try { execFileSync(process.execPath, ['dev/no-scene.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('old scene configs (dev/no-scene.mjs)'); }
 ok('a config that still says page_style: scene (or anything else) loads the classic pages, tablet and phone, with no errors');

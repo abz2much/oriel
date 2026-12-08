@@ -157,11 +157,11 @@ for (const [W, H] of PHONES) {
   check('Family phone: no errors', a.errors.length === 0, a.errors.join(' | ')); await a.page.close();
 }
 
-// Vacuum compact card without a map: the Pause/Stop/Dock buttons and the Mode box sit together (no blank slots between them)
+// Vacuum: another vacuum's small card — its button sits right under its state line and the card closes up (no blank slots)
 {
   const a = await open(base, 390, 844); await a.page.evaluate(() => document.querySelector('oriel-shell')._setPage('vacuum')); await a.page.waitForTimeout(700);
-  const o = await sr(a.page, (r) => { const f = r.querySelector('.vcF1'); if (!f) return null; const c = f.querySelector('.f1c').getBoundingClientRect(), kids = [...f.querySelectorAll('.kv>*')].filter((k) => getComputedStyle(k).display !== 'none'), k0 = kids[0] && kids[0].getBoundingClientRect(), fr = f.getBoundingClientRect(); return { gap: k0 ? Math.round(k0.top - c.bottom) : null, shown: kids.length, below: k0 ? Math.round(fr.bottom - k0.bottom) : null }; });
-  check('Vacuum compact card with no map: the Mode box sits right under the buttons (gap of 16 px or less) and the card closes up', !!o && o.gap !== null && o.gap <= 16 && o.shown >= 1 && o.below <= 24, JSON.stringify(o)); await a.page.close();
+  const o = await sr(a.page, (r) => { const f = r.querySelector('.vcF1'); if (!f) return null; const row = f.querySelector('.row').getBoundingClientRect(), b = f.querySelector('.f1c .vcB'), fr = f.getBoundingClientRect(); if (!b) return { gap: null }; const c = b.getBoundingClientRect(); return { gap: Math.round(c.top - row.bottom), below: Math.round(fr.bottom - c.bottom), h: Math.round(c.height) }; });
+  check('Vacuum small card: the button sits right under the state line (gap of 16 px or less), at least 44 px, and the card closes up', !!o && o.gap !== null && o.gap <= 16 && o.h >= 44 && o.below <= 24, JSON.stringify(o)); await a.page.close();
 }
 
 // Nova turned on but not installed: a centred message on the phone too

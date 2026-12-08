@@ -41,8 +41,8 @@ const SHEETS = {
   more: { open: async (p) => sr(p, (r) => r.querySelector('#tabs [data-more]').click()), panel: '#more .pn', btn: '#moreX', swipe: '#more .mh' },
   shop: { open: async (p) => { await go(p, 'home'); await p.evaluate(() => document.querySelector('oriel-shell')._openShop()); }, panel: '#shop .pn', btn: '#shopX', swipe: '#shop .hd', kb: true },
   bell: { open: async (p) => { await go(p, 'home'); const flag = (state) => p.evaluate((state) => { const e = document.querySelector('oriel-shell'); e.hass = Object.assign({}, e.hass, { states: Object.assign({}, e.hass.states, { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state, attributes: {} } }) }); }, state); await flag('off'); await p.waitForTimeout(150); await flag('on'); await p.waitForTimeout(300); }, panel: '#bell .cam', btn: '#bellX', swipe: '#bell .cap', kb: true },
-  vcConf: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.querySelector('#vcCtl .vcB.pri').click()); }, panel: '#vcConf .pn', btn: '#vcCX', swipe: '#vcConf .pn', confirm: { cancel: '#vcCX', go: '#vcCG' } },
-  vcMenu: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.querySelector('#vcSg .vcT.dd').click()); }, panel: '#vcMenu', btn: '#vcMenu .mx', kb: true },
+  vcConf: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.querySelector('#vcGoB').click()); }, panel: '#vcConf .pn', btn: '#vcCX', swipe: '#vcConf .pn', confirm: { cancel: '#vcCX', go: '#vcCG' } },
+  vcMenu: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.getElementById('vcMore').click()); }, panel: '#vcMenu', btn: '#vcMenu .mx', kb: true },
   nvConf: { open: async (p) => { await go(p, 'nova'); await sr(p, (r) => r.getElementById('nvLk').click()); }, panel: '#nvConf .pn', btn: '#nvCx', swipe: '#nvConf .pn', confirm: { cancel: '#nvCx', go: '#nvCok' } },
   lrPanel: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.querySelector('#lrLgrid .tune').click()); }, panel: '#lrPanel', btn: '#lrPx', swipe: '#lrPanel .ph', kb: true },
 };

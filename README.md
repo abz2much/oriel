@@ -20,7 +20,7 @@ A page shows up in the side rail as soon as one of its entities is set.
 | Climate | Weather with a 5-day row and a next-12-hours chart; thermostats with − and + and a heating boost; a 12-hour temperature graph; room temperatures with the coldest and warmest named. |
 | Household | A shopping list you can tick, add to and clear; a merged calendar for today, tomorrow and this week; bin collections; an optional second to-do list; Nova's reminders when Nova is on. |
 | Security | Alarm status, doors and windows, presence by floor, camera snapshots with live view on tap, recent events and device health. Read-only: it never arms, disarms or unlocks anything. |
-| Vacuum | One or more robot vacuums: status, controls with confirm steps, cleaning settings and schedule. Dreame vacuums also get the room map, parts and base station. |
+| Vacuum | The robot on its base station, drawn. Pick rooms, choose Sweep or Sweep + mop and start, with a confirm step. Shows where a run is, what needs care soonest, the base station's parts and the next scheduled run. Other robot vacuums get a small card. |
 | Nova | Chat and controls for the separate Nova assistant. Off unless you turn it on. |
 | System | Home Assistant and host status, backups, connections, low batteries, unavailable entities, tablet controls, auto rotation and an optional debug panel. Always shown. |
 
@@ -48,7 +48,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 
 1. Download `oriel.js` from the latest release.
 2. Copy it to `/config/www/oriel/oriel.js`.
-3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.9.0` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
+3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.10.0` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
 
 ## Quick start
 

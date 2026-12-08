@@ -10,7 +10,7 @@ import { ENERGY, LIGHT, CAM, STATE_ON_DARK, STATE_ON_CLASSIC } from './theme/fix
 import { themeStyle, isDarkTheme, isClassicTheme } from './theme/themes.js';
 
 const CSS = `
-:host{-webkit-text-size-adjust:100%;text-size-adjust:100%;display:block;position:relative;width:100%;overflow:hidden;background:rgb(var(--oriel-frame));font-family:'Outfit','Avenir Next','Segoe UI',system-ui,sans-serif}
+:host{-webkit-text-size-adjust:100%;text-size-adjust:100%;line-height:normal;display:block;position:relative;width:100%;overflow:hidden;background:rgb(var(--oriel-frame));font-family:'Outfit','Avenir Next','Segoe UI',system-ui,sans-serif}
 *{box-sizing:border-box}
 #wrap{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0}
 #screen{width:100%;height:800px;position:relative;overflow:hidden;color:rgb(var(--oriel-ink));
@@ -64,7 +64,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 @keyframes nvFade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .navFx{animation:nvFade .42s ease backwards;animation-delay:var(--nd,0ms)}
 @media (prefers-reduced-motion:reduce){.navFx{animation:none}.navI,.navI.go{transition:none!important}}
-#rail a .lb{font-size:12px;line-height:1.15;text-align:center;max-width:60px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#rail a .lb{font-size:12px;line-height:1.15;text-align:center;max-width:60px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:normal} /* words stay whole; _fitRail makes a word that is too wide a little smaller */
 #pages{display:contents}
 .page{position:absolute;inset:0;pointer-events:none}
 .page>*{pointer-events:auto}
@@ -279,7 +279,16 @@ export class OrielShell extends HTMLElement {
     this._built = false;
   }
 
+  /* A rail label whose longest word is wider than the rail item (larger system text, a long translation): smaller text, down to 9 px, never a word split in two. */
+  _fitRail() {
+    this.shadowRoot.querySelectorAll('#rail a .lb').forEach((lb) => {
+      lb.style.removeProperty('font-size');
+      let px = parseFloat(getComputedStyle(lb).fontSize);
+      while (lb.scrollWidth > lb.clientWidth + 0.5 && px > 9) { px -= 0.5; lb.style.setProperty('font-size', px + 'px', 'important'); }
+    });
+  }
   _fit() {
+    this._fitRail();
     const w = this.clientWidth || window.innerWidth;
     const top = this.getBoundingClientRect().top;
     const h = Math.max(300, window.innerHeight - Math.max(0, top));
@@ -384,7 +393,7 @@ export class OrielShell extends HTMLElement {
     defs.filter((d) => this._pages[d.key] && d.bottom).forEach((d) => mk(d, rail).classList.add('end'));
     // page icons scroll only when they do not fit; until then nothing clips the "on" shadow or the tap areas.
     // Measured from the icons themselves: the invisible tap areas would count as overflow in scrollHeight.
-    requestAnimationFrame(() => { const a = pl.firstElementChild, z = pl.lastElementChild; pl.classList.toggle('scroll', !!a && z.offsetTop + z.offsetHeight - a.offsetTop > pl.clientHeight + 1); });
+    requestAnimationFrame(() => { this._fitRail(); const a = pl.firstElementChild, z = pl.lastElementChild; pl.classList.toggle('scroll', !!a && z.offsetTop + z.offsetHeight - a.offsetTop > pl.clientHeight + 1); });
     try { this._phoneTabs(defs); } catch (e) { console.warn('[oriel] phone tabs', e); }
     this._navOrder = defs.filter((d) => this._pages[d.key] && !d.bottom).concat(defs.filter((d) => this._pages[d.key] && d.bottom)).map((d) => d.key); /* rail order: auto rotation follows it */
     try { this._navBuild(); } catch (e) { console.warn('[oriel] nav indicator', e); }

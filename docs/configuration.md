@@ -145,9 +145,18 @@ The page is called Household on screen. Its config key stays `family`, so existi
 | `night_from`, `night_to` | hours | Between these hours (22 and 8) the confirm step warns that it is night. |
 | `vacuums` | list, up to 4 | The first vacuum gets the full page and the others a small card each. |
 
-Each vacuum takes: `name`, `entity` (vacuum), `integration` (`generic` or `dreame`), `battery`, `state_sensor`, `map_camera`, `map_title`, `error`, `problem`, `progress`, `current_room`, `last_run`, `last_area`, `last_time`, `settings` (list of `label`, `entity`, `kind`: `mode`, `opt`, `wet` or `raw`), `clean_script` (`entity`, `label`, `confirm_title`, `description`, `toast`), `schedule` (list of `automation`, `label`, `at`, `weekdays`, `detail`), `consumables` (list of `name`, `percent`, `hours_left`), `station` (list of `name`, `entity`, `ok_state`, `ok_label`), `station_status`, `base_clean` (`days`, `date`, `reset_script`, `limit_days`) and `thresholds` (`warn_pct`, `low_pct`, `low_battery`).
+Each vacuum takes: `name`, `entity` (vacuum), `integration` (`generic` or `dreame`), `battery`, `state_sensor`, `map_camera`, `map_title`, `error`, `problem`, `progress`, `current_room`, `last_run`, `last_area`, `last_time`, `drying_left`, `drying_progress`, `settings` (list of `label`, `entity`, `kind`: `mode`, `opt`, `wet` or `raw`), `clean_script` (`entity`, `label`, `confirm_title`, `description`, `toast`), `schedule` (list of `automation`, `label`, `at`, `weekdays`, `detail`), `consumables` (list of `name`, `percent`, `hours_left`), `station` (list of `name`, `entity`, `part`, `ok_state`, `ok_label`), `station_status`, `base_clean` (`days`, `date`, `reset_script`, `limit_days`) and `thresholds` (`warn_pct`, `low_pct`, `low_battery`).
 
-`integration: dreame` turns on the room map and room cleaning. Oriel reads the map camera's `rooms` attribute and calls `dreame_vacuum.vacuum_clean_segment`. Starting, resuming and room cleaning always ask first.
+The first vacuum's page is built around a drawing of the robot on its base station. On the left: its state, battery, last clean, the next scheduled run, the three parts that need care soonest (time left in each sensor's own unit: hours, days or months) and when the base station was last cleaned. Under the drawing are the rooms and a bar to start, pause, stop or send it home. Other vacuums get a small card on the right.
+
+- **Rooms.** `integration: dreame` with a `map_camera` shows a button for each room on the map camera's `rooms` attribute. Tap the rooms you want, choose **Sweep** or **Sweep + mop**, then Clean. The robot cleans the rooms in its own room order, and the numbers on the buttons follow that order. If the chosen mode differs from the robot's, Oriel sets the `settings` entry with `kind: mode` first, then calls `dreame_vacuum.vacuum_clean_segment`. With no room picked, the button runs `clean_script` (or `vacuum.start`).
+- **While it cleans.** The ramp shows "Out cleaning", and next to the station the room it is in, "Room 1 of 2" and the next room (for runs started from Oriel), and the progress. Drying, washing and emptying after a run are not a run: rooms can be picked again.
+- **Base station parts.** Each `station` entry gets a label on the drawing. `part` says which one: `clean_water`, `dirty_water`, `dust_bag`, `detergent`, `mop_pad` or `other`. Leave it empty and Oriel works it out from the entity ID. `other` parts are not drawn; they show on the Base station line only when something is wrong. A sensor that is unavailable shows "–", not a warning.
+- **Mop drying.** While the robot dries its mop, the mop label says Drying, and with `drying_left` set it says how long is left.
+- **Next run.** The soonest next run of the `schedule` automations that are on. An administrator's tablet reads each automation's own time trigger; otherwise Oriel uses `at` and `weekdays`. When every automation is off it says "Schedule off". `schedule[].detail` is no longer shown.
+- **⋯** opens the other `settings` (suction, route and so on).
+
+Starting, resuming and room cleaning always ask first.
 
 ## system
 

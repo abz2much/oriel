@@ -19,7 +19,7 @@ async function open(opts = {}) {
   const page = await browser.newPage({ viewport: { width: opts.w || 1280, height: opts.h || 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   if (opts.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setContent('<!doctype html><html><body style="margin:0"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
+  await page.setContent(`<!doctype html><html><body style="margin:0${opts.lh ? ';line-height:' + opts.lh : ''}"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>`); /* lh: the line spacing the page around the card sets (Home Assistant sets 1.6) */
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
   const states = mkStates(Object.assign({}, opts.prefs ? ENERGY_DEVICES.states : {}, opts.states || {}));
@@ -129,6 +129,48 @@ const read = (page) => page.evaluate(() => {
   check('full battery card: the drawing stays above the reserve bar and its kWh', !o.artOverBar && !o.artOverKwh, o);
   check('full battery card: every row is inside the card', o.outside.length === 0, o.outside);
   check('full battery card: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- the same full card while it runs down (a two-line estimate) — at normal text and with the tablet's larger text: rows that do not fit are left out, nothing is cut
+for (const Z of [1, 1.2]) {
+  const cfg = structuredClone(base); const B = cfg.energy.battery;
+  B.warranty_cycles = 6000; B.packs = [{ name: 'Pack 1', soc: 'sensor.p1_soc', health: 'sensor.p1_soh', cycles: 'sensor.p1_cyc', temperature: 'sensor.p1_t' }, { name: 'Pack 2', soc: 'sensor.p2_soc', health: 'sensor.p2_soh', cycles: 'sensor.p2_cyc', temperature: 'sensor.p2_t' }];
+  cfg.energy.today.battery_charged = 'sensor.bat_in_today'; cfg.energy.today.battery_discharged = 'sensor.bat_out_today';
+  const n = (v, u) => st(v, { unit_of_measurement: u || '' });
+  const states = { 'sensor.battery_level': n(33, '%'), 'sensor.battery_power': st(-1760, W()), 'sensor.bat_in_today': n(10, 'kWh'), 'sensor.bat_out_today': n(7.1, 'kWh'),
+    'sensor.p1_soc': n(32, '%'), 'sensor.p1_soh': n(98, '%'), 'sensor.p1_cyc': n(325), 'sensor.p1_t': n(14, '°C'), 'sensor.p2_soc': n(33, '%'), 'sensor.p2_soh': n(98, '%'), 'sensor.p2_cyc': n(325), 'sensor.p2_t': n(15, '°C') };
+  const { page, errors } = await open({ cfg, states });
+  if (Z !== 1) await page.evaluate((z) => { const r = document.querySelector('oriel-shell').shadowRoot; [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * z + 'px', 'important'); }); }, Z);
+  await page.evaluate(() => document.querySelector('oriel-shell')._update()); await page.waitForTimeout(300);
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, c = r.getElementById('enBatC'), cb = c.getBoundingClientRect(), R = (e) => e.getBoundingClientRect();
+    const rows = [...c.children].filter((e) => !e.classList.contains('art') && !e.classList.contains('hide') && getComputedStyle(e).display !== 'none' && e.getClientRects().length);
+    return { estT: r.getElementById('enEst').textContent, two: R(r.getElementById('enEst')).height > 24, packs: r.querySelectorAll('#enPacks .pk').length,
+      outside: rows.filter((e) => R(e).bottom > cb.bottom - 8).map((e) => e.id || e.className) };
+  });
+  check(`running down, text x${Z}: two-line estimate and both packs shown`, o.two && o.packs === 2, o);
+  check(`running down, text x${Z}: every row shown is inside the card`, o.outside.length === 0, o.outside);
+  check(`running down, text x${Z}: no errors`, errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
+// ---- inside Home Assistant: the page around the card sets line-height 1.6 (Oriel inherits it unless it sets its own).
+//      With real values, normal text and the tablet's larger text, the Today tiles fit their row and the layout matches the test page.
+for (const Z of [1, 1.3]) {
+  const states = { 'sensor.solar_today': st(1.0, { unit_of_measurement: 'kWh' }) };
+  const { page, errors } = await open({ lh: 1.6, states });
+  if (Z !== 1) await page.evaluate((z) => { const r = document.querySelector('oriel-shell').shadowRoot; [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * z + 'px', 'important'); }); }, Z);
+  await page.evaluate(() => document.querySelector('oriel-shell')._update()); await page.waitForTimeout(300);
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, tg = r.getElementById('enTg'), today = r.getElementById('enToday');
+    const tiles = [...r.querySelectorAll('#enTg .tl')].filter((t) => t.offsetHeight);
+    return { lh: getComputedStyle(r.getElementById('wrap')).lineHeight, row: today.clientHeight, need: Math.max(tg.scrollHeight, ...tiles.map((t) => t.scrollHeight)), tiles: tiles.length,
+      below: Math.round(r.getElementById('enFc').getBoundingClientRect().top - Math.max(...tiles.map((t) => t.getBoundingClientRect().bottom))) };
+  });
+  check(`inside Home Assistant (line-height 1.6), text x${Z}: Oriel keeps its own line spacing`, o.lh === 'normal', o.lh);
+  check(`inside Home Assistant (line-height 1.6), text x${Z}: the Today tiles fit their row and stay clear of the cards below`, o.tiles > 0 && o.need <= o.row && o.below >= 4, o);
+  check(`inside Home Assistant, text x${Z}: no errors`, errors.length === 0, errors.join('; '));
   await page.close();
 }
 

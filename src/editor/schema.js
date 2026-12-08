@@ -261,7 +261,7 @@ export const SECTIONS = [
         item: {
           fields: [
             txt('name'), ent('entity', 'vacuum'), sel('integration', ['generic', 'dreame']), ent('battery', 'sensor', { dc: 'battery' }), ent('state_sensor', 'sensor'), ent('map_camera', 'camera'), txt('map_title'),
-            ent('error', 'sensor'), ent('problem', 'binary_sensor'), ent('progress', 'sensor'), ent('current_room', 'sensor'), ent('last_run', 'sensor'), ent('last_area', 'sensor'), ent('last_time', 'sensor'),
+            ent('error', 'sensor'), ent('problem', 'binary_sensor'), ent('progress', 'sensor'), ent('current_room', 'sensor'), ent('drying_left', 'sensor', { w: ['drying_left'] }), ent('drying_progress', 'sensor', { w: ['drying_progress'] }), ent('last_run', 'sensor'), ent('last_area', 'sensor'), ent('last_time', 'sensor'),
             ent('clean_script.entity', 'script'), txt('clean_script.label'), txt('clean_script.confirm_title'), txt('clean_script.description'), txt('clean_script.toast'),
             ent('station_status', 'sensor'), ent('base_clean.days', 'sensor'), ent('base_clean.date', ['input_datetime', 'sensor']), ent('base_clean.reset_script', 'script'), num('base_clean.limit_days', 1, 90),
             num('thresholds.warn_pct', 0, 100), num('thresholds.low_pct', 0, 100), num('thresholds.low_battery', 0, 100),
@@ -270,7 +270,7 @@ export const SECTIONS = [
             { key: 'settings', label: (i) => i.label || i.entity, item: { fields: [txt('label'), ent('entity', ['select', 'number']), sel('kind', ['mode', 'opt', 'wet', 'raw'])] } },
             { key: 'schedule', max: 3, label: (i) => i.label || i.automation, item: { fields: [ent('automation', 'automation'), txt('label'), txt('at'), csv('weekdays'), txt('detail')] } },
             { key: 'consumables', label: (i) => i.name, item: { fields: [txt('name'), ent('percent', 'sensor'), ent('hours_left', 'sensor')] } },
-            { key: 'station', label: (i) => i.name, item: { fields: [txt('name'), ent('entity', 'sensor'), txt('ok_state'), txt('ok_label')] } },
+            { key: 'station', label: (i) => i.name, item: { fields: [txt('name'), ent('entity', 'sensor'), opts('part', ['clean_water', 'dirty_water', 'dust_bag', 'detergent', 'mop_pad', 'other']), txt('ok_state'), txt('ok_label')] } },
           ],
         },
       }],

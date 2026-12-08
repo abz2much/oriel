@@ -512,6 +512,11 @@
         "entity": "vacuum.robot",
         "settings": [
           {
+            "label": "Mode",
+            "entity": "select.robot_mode",
+            "kind": "mode"
+          },
+          {
             "label": "Suction",
             "entity": "select.robot_suction",
             "kind": "opt"
@@ -532,7 +537,69 @@
             "detail": "when everyone is out"
           }
         ],
-        "last_run": "sensor.robot_last_clean"
+        "last_run": "sensor.robot_last_clean",
+        "integration": "dreame",
+        "battery": "sensor.robot_battery",
+        "state_sensor": "sensor.robot_state",
+        "map_camera": "camera.robot_map",
+        "map_title": "Ground floor",
+        "progress": "sensor.robot_cleaning_progress",
+        "current_room": "sensor.robot_current_room",
+        "last_area": "sensor.robot_cleaned_area",
+        "last_time": "sensor.robot_cleaning_time",
+        "clean_script": {
+          "entity": "script.clean_downstairs",
+          "label": "Clean downstairs"
+        },
+        "base_clean": {
+          "days": "sensor.robot_base_days",
+          "limit_days": 7
+        },
+        "consumables": [
+          {
+            "name": "Filter",
+            "percent": "sensor.robot_filter_left",
+            "hours_left": "sensor.robot_filter_time_left"
+          },
+          {
+            "name": "Wheels",
+            "percent": "sensor.robot_wheels_left",
+            "hours_left": "sensor.robot_wheels_time_left"
+          },
+          {
+            "name": "Scale inhibitor",
+            "percent": "sensor.robot_scale_inhibitor_left",
+            "hours_left": "sensor.robot_scale_inhibitor_time_left"
+          }
+        ],
+        "station": [
+          {
+            "name": "Clean water",
+            "entity": "sensor.robot_clean_water_tank_status"
+          },
+          {
+            "name": "Dirty water",
+            "entity": "sensor.robot_dirty_water_tank_status"
+          },
+          {
+            "name": "Dust bag",
+            "entity": "sensor.robot_dust_bag_status"
+          },
+          {
+            "name": "Detergent",
+            "entity": "sensor.robot_detergent_status"
+          },
+          {
+            "name": "Mop pad",
+            "entity": "sensor.robot_mop_pad"
+          },
+          {
+            "name": "Water",
+            "entity": "sensor.robot_low_water_warning",
+            "ok_state": "no_warning",
+            "ok_label": "OK"
+          }
+        ]
       },
       {
         "name": "Upstairs vacuum",

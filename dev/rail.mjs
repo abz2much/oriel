@@ -101,6 +101,23 @@ for (const [name, js] of [
 await tab.close();
 await (await sweep(390, 844, '#tabs a', 'tab bar 390x844', STATES.filter((s) => s[0] !== 'light panel open'))).close(); /* the phone's light panel is a sheet that covers the bar on purpose */
 
+
+// rail labels with the tablet's larger text (Android text scaling, about 1.2x): a word is never split across two lines ("Househol / d")
+{
+  const { page } = await open(1280, 800);
+  const o = await page.evaluate(() => {
+    const el = document.querySelector('oriel-shell'), r = el.shadowRoot, st = document.createElement('style');
+    st.textContent = '#rail a .lb{font-size:14.4px!important}'; r.appendChild(st); el._fit();
+    return [...r.querySelectorAll('#rail a .lb')].map((lb) => {
+      const t = lb.firstChild, words = [], re = /\S+/g; let m;
+      while ((m = re.exec(t.textContent))) { const rg = document.createRange(); rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length); words.push([m[0], rg.getClientRects().length, rg.getBoundingClientRect().right - lb.getBoundingClientRect().right]); }
+      return { lab: t.textContent, split: words.filter((w) => w[1] > 1).map((w) => w[0]), over: words.filter((w) => w[2] > 0.5).map((w) => w[0]) };
+    });
+  });
+  check('rail labels with larger text: no word split across lines and none cut at the side', o.every((x) => !x.split.length && !x.over.length), JSON.stringify(o.filter((x) => x.split.length || x.over.length)));
+  await page.close();
+}
+
 await browser.close();
 results.forEach((r) => console.log(r[0], r[1], r[2] ? '  ' + r[2] : ''));
 const f = results.filter((r) => r[0] === 'FAIL').length;

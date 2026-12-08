@@ -101,11 +101,11 @@ const CSS = `
 /* today */
 #enToday{left:100px;top:478px;width:1156px;height:70px}
 #enTg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;height:100%}
-#enTg .tl{height:auto;border-radius:20px;padding:9px 14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;min-width:0;color:rgb(var(--oriel-ink))}
-#enTg .tl small{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));display:flex;align-items:center;gap:6px;white-space:nowrap}
+#enTg .tl{height:auto;border-radius:20px;padding:7px 14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;min-width:0;color:rgb(var(--oriel-ink))}
+#enTg .tl small{font-size:12px;line-height:1.2;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));display:flex;align-items:center;gap:6px;white-space:nowrap}
 #enTg .tl small i{width:7px;height:7px;border-radius:50%;display:block;flex:none} #enTg .tl small span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #enTg .tl small .stc{flex:none;margin-left:auto}
-#enTg .tl b{font-weight:300;font-size:23px;white-space:nowrap}
+#enTg .tl b{font-weight:300;font-size:23px;line-height:1;white-space:nowrap}
 #enTg .tl b em{font-style:normal;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-left:3px}
 #enTg .tl.good b{color:rgb(var(--oriel-good))}#enTg .tl.bad b{color:rgb(var(--oriel-bad))}
 /* the cards along the bottom */
@@ -131,7 +131,7 @@ const CSS = `
 #enCons .ap2 .bar{grid-column:2/4;height:5px;border-radius:3px;background:rgba(var(--oriel-ink),.1);overflow:hidden}
 #enCons .ap2 .bar i{display:block;width:0;height:100%;border-radius:3px;background:${ENERGY.heat}}
 #enCons .ap2.run small{color:rgb(var(--oriel-ink));font-weight:500}
-#enCons .ap2.nofit{display:none}
+#enCons .ap2.nofit{display:none} #enBatC .nofit{display:none}
 #enHealth{left:100px;top:744px;width:1156px;height:36px;border-radius:18px;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box}
 #enHealth .chip{height:26px;font-size:12px;padding:0 10px;gap:6px}
 #enHealth .sp{flex:1}
@@ -342,6 +342,17 @@ const EnergyExt = {
     const cons = E.$('enCons'); if (!cons.offsetHeight) return;
     const room = cons.clientHeight - parseFloat(getComputedStyle(cons).paddingBottom);
     E.rows.forEach((r) => { if (r.d.offsetTop + r.d.offsetHeight > room) r.d.classList.add('nofit'); });
+    this._enPackBat();
+  },
+  /* The Battery card on the tablet: when its rows do not fit (two packs, a two-line estimate, larger text), leave out
+     warranty cycles, then discharged today, then charged today, rather than cut them off at the bottom. */
+  _enPackBat() {
+    const $ = this._en.$, c = $('enBatC'), opt = ['enBWarR', 'enBDisR', 'enBChR'].map((id) => $(id));
+    opt.forEach((e) => e.classList.remove('nofit'));
+    if (this._phone || !c.offsetHeight) return;
+    const bottom = () => { let b = 0; [...c.children].forEach((e) => { if (!e.classList.contains('art') && e.offsetHeight) b = Math.max(b, e.offsetTop + e.offsetHeight); }); return b; };
+    const room = c.clientHeight - parseFloat(getComputedStyle(c).paddingBottom);
+    for (const e of opt) { if (bottom() <= room) break; if (e.offsetHeight) e.classList.add('nofit'); }
   },
   _updateEnergy() {
     const c = this._enc, E = this._en; if (!E) return;
