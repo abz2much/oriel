@@ -35,7 +35,6 @@ A page appears in the side rail once at least one of its entities is set. System
 | `theme` | theme id | `classic` | Colour theme, see [Themes](features.md#themes). An unknown id falls back to Classic. |
 | `accent` | hex colour | none | Your own accent colour instead of the theme's, such as `"#2457ff"`. |
 | `layout` | `auto`, `tablet` or `phone` | `auto` | `auto` uses the phone layout when the card is narrower than 700 px (the card's own width, not the screen's). `tablet` or `phone` forces one. See [Phone layout](features.md#phone-layout). |
-| `page_style` | `classic` or `scene` | `classic` | Tablet only. See [Scene style](features.md#scene-style). |
 | `idle_clock` | object | off | `presence` (the sensor; empty means no idle clock) and `minutes` (how long the sensor must be off first, default 5, from 1 to 60). See [Idle clock](features.md#idle-clock). |
 | `auto_rotate` | object | off | `enabled` (default `false`), `idle_seconds` (default 60) and `after_touch_seconds` (default 300). See [Auto rotation](features.md#auto-rotation). |
 | `pages_order` | list | home, living, energy, climate, family, security, vacuum, nova | Order of pages in the rail (YAML only). System always comes last. |

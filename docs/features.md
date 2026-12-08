@@ -3,7 +3,6 @@
 This page covers how each part of Oriel behaves. For the list of options, see [Configuration](configuration.md).
 
 - [Themes](#themes)
-- [Scene style](#scene-style)
 - [Idle clock](#idle-clock)
 - [Auto rotation](#auto-rotation)
 - [Phone layout](#phone-layout)
@@ -53,27 +52,6 @@ A script checks every theme, Classic included, for 4.5:1 contrast on body text a
 If the theme id is unknown, the tablet shows Classic and the editor warns you. An accent that is not a hex colour is ignored, with a warning.
 
 An idea for later is a dim mode for night, since the neon accents (Midnight Signal, Forest Mint) can glare on a wall tablet in a dark room.
-
-## Scene style
-
-The scene style is an optional tablet look. Turn it on with `general.page_style: scene`, or in the editor under General › Page style on the tablet. It is off by default.
-
-On Energy, Climate, Household, Security, Vacuum and System, each page gets:
-
-- a short line and a large title at the top left, such as *Live · 18:04 · £0.24/kWh now* or *Read-only · last event 17:52*;
-- status chips under the title, built from your entities (the alarm, open doors, heating, bins and so on);
-- a drawing of what the page is about, with live labels on it;
-- compact cards in one row along the bottom, sized to fit the screen without scrolling sideways.
-
-Tap a compact card to open the page's full card in a pop-up, with all of its controls and confirm steps. Tap outside it, press the × or press Escape to close it. On Climate, the − and + on the compact card change the thermostat exactly as the full card does. On Vacuum, with a Dreame room map, the Clean a room card opens the map with its room buttons.
-
-While the scene style is on, every page uses its warm dusk look (warm light, frosted glass and white text) whatever theme you picked. Home, Living room and Nova keep their own layouts. The phone layout ignores the style.
-
-The drawings are generic and drawn in code. Labels and chips only appear for entities you have set.
-
-<table>
-<tr><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/scene-energy.jpg" alt="Scene style: Energy"></td><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/scene-household.jpg" alt="Scene style: Household"></td></tr>
-</table>
 
 ## Idle clock
 

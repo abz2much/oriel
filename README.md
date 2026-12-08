@@ -48,7 +48,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 
 1. Download `oriel.js` from the latest release.
 2. Copy it to `/config/www/oriel/oriel.js`.
-3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.7.7` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
+3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.8.0` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
 
 ## Quick start
 
@@ -64,12 +64,6 @@ The editor groups everything into sections (General, Home, Living room and so on
 
 Pick one of thirteen themes under General › Theme, or set your own accent colour. Every theme is checked for readable contrast. See [Themes](docs/features.md#themes) for the full list.
 
-For a bolder tablet look, turn on the scene style (General › Page style on the tablet). Energy, Climate, Household, Security, Vacuum and System then get a large title with status chips, a drawing of the page's subject with live labels, and compact cards that fit the screen. Tap a card to open the full version. See [Scene style](docs/features.md#scene-style).
-
-<table>
-<tr><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/scene-energy.jpg" alt="Scene style: Energy"></td><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/scene-household.jpg" alt="Scene style: Household"></td></tr>
-</table>
-
 ## Also included
 
 - On a narrow screen the same card turns into a scrolling single column with a tab bar ([phone layout](docs/features.md#phone-layout)).
@@ -84,7 +78,7 @@ Oriel loads nothing from the internet: the font is bundled and the icons are bui
 ## Documentation
 
 - [Configuration](docs/configuration.md): every option, the house plan and Nova.
-- [Features in detail](docs/features.md): themes, scene style, idle clock, auto rotation, the phone layout, wall tablet setup, troubleshooting and accessibility.
+- [Features in detail](docs/features.md): themes, idle clock, auto rotation, the phone layout, wall tablet setup, troubleshooting and accessibility.
 - [Development](docs/development.md): building, testing and releasing.
 - [Changelog](CHANGELOG.md)
 

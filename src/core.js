@@ -395,7 +395,6 @@ export class OrielShell extends HTMLElement {
     const prev = this._page; /* opts.auto: auto rotation moved the page (a person did not) */
     this._page = key;
     this._phoneMark();
-    try { this._sceneMark(); if (this._sceneSync && this._sceneOn()) this._sceneSync(); } catch (e) { console.warn('[oriel] scene style', e); }
     Object.keys(this._pages).forEach((k) => this._pages[k].el.classList.toggle('off', k !== key));
     this.$('rail').querySelectorAll('a[data-k]').forEach((a) => { const on = a.dataset.k === key; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (pg.def.update && this._h) { try { pg.def.update.call(this); } catch (e) { console.warn('[oriel] ' + key + ' update', e); } }
@@ -738,7 +737,6 @@ export class OrielShell extends HTMLElement {
   _update() {
     if (!this._built || !this._h) return;
     try { this._syncPages(); } catch (e) { console.error('[oriel] pages', e); }
-    try { this._sceneSync(); } catch (e) { console.warn('[oriel] scene style', e); }
     try { this._updateHeader(); } catch (e) { console.warn('[oriel] header', e); }
     try { this._updateHome(); } catch (e) { console.warn('[oriel] home', e); }
     Object.keys(this._pages).forEach((k) => { const d = this._pages[k].def; if (d.always) { try { d.always.call(this); } catch (e) { console.warn('[oriel] ' + k, e); } } });
