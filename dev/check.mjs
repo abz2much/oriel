@@ -91,6 +91,8 @@ ok('Home house checks pass (dev/house.mjs): new drawing, labels and taps, presen
 
 try { execFileSync(process.execPath, ['dev/energy.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy page checks (dev/energy.mjs)'); }
 ok('Energy page: ring, lines and labels, surplus banner, battery today lines, Big consumers from Energy settings and its fallback, no battery, phone, reduced motion');
+try { execFileSync(process.execPath, ['dev/vacuum.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum page checks (dev/vacuum.mjs)'); }
+ok('Vacuum page: drawing and labels, drying is not a run, care units, rooms in the robot\'s order, mode set before the rooms, NOW IN, runs started elsewhere, no map, non-Dreame, Next line, text fits, reduced motion');
 
 try { execFileSync(process.execPath, ['dev/no-scene.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('old scene configs (dev/no-scene.mjs)'); }
 ok('a config that still says page_style: scene (or anything else) loads the classic pages, tablet and phone, with no errors');

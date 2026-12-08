@@ -125,5 +125,5 @@ export const VAC_ART = {
   shadow: 'rgba(0,0,0,.28)', rampTop: '#5b4c42', rampL: '#3e332c', rampR: '#30271f', tray: '#4b3e35', edge: 'rgba(255,255,255,.08)',
   towerTop: '#4e423a', towerL: '#2f2620', towerR: '#3a2f28', clean: '#7fb4d6', dirty: '#8f8a7a', glass: 'rgba(255,255,255,.3)',
   hatch: 'rgba(255,255,255,.08)', hatchEdge: 'rgba(255,255,255,.22)', robotFoot: '#120d0b', robotSide: '#2a221d', robotTop: '#3d332d',
-  robotEdge: '#7a6a5e', lidarSide: '#241c17', lidarTop: '#2d241e', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)',
+  robotEdge: '#7a6a5e', lidarSide: '#241c17', lidarTop: '#2d241e', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)', text: '#f3e9df',
 };
