@@ -161,8 +161,47 @@ export const CALLWS_SRC = `async (m) => {
   }
   if (m && m.type === 'todo/item/list') return { items: m.entity_id === 'todo.chores' ? [ { uid: 'c1', summary: 'Water the plants', status: 'needs_action' }, { uid: 'c2', summary: 'Take out recycling', status: 'needs_action' }, { uid: 'c3', summary: 'Change bedding', status: 'needs_action' }, { uid: 'c4', summary: 'Wipe the hob', status: 'completed' } ] : ['Milk', 'Bread', 'Eggs', 'Bananas', 'Washing-up liquid', 'Pasta', 'Tomatoes', 'Cheese', 'Rice', 'Butter', 'Apples', 'Yoghurt', 'Coffee'].map((n, i) => ({ uid: 's' + i, summary: n, status: 'needs_action' })).concat([{ uid: 'd1', summary: 'Salt', status: 'completed' }, { uid: 'd2', summary: 'Flour', status: 'completed' }]) };
   if (m && m.type === 'logbook/get_events') return [];
+  // Home Assistant's Energy settings: only when a test opts in (window.__energyPrefs), so other checks keep the configured consumers
+  if (m && m.type === 'energy/get_prefs') return window.__energyPrefs || { energy_sources: [], device_consumption: [] };
+  if (m && m.type === 'recorder/statistics_during_period') {
+    const out = {}, kwh = window.__energyKwh || {}, hrs = 8;
+    (m.statistic_ids || []).forEach((id) => { if (kwh[id] !== undefined) out[id] = Array.from({ length: hrs }, (_, i) => ({ start: i, change: kwh[id] / hrs })); });
+    return out;
+  }
   return {};
 }`;
+
+/* Opt-in Energy settings for the Big consumers card: five devices, one inside another (left out) and one battery pack (left out). */
+export const ENERGY_DEVICES = {
+  states: {
+    'sensor.heat_pump_energy': ['1210', { unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing', friendly_name: 'Heat pump energy' }],
+    'sensor.washer_energy': ['310', { unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing', friendly_name: 'Washer energy' }],
+    'sensor.washer_power': ['1900', { unit_of_measurement: 'W', device_class: 'power', friendly_name: 'Washer power' }],
+    'sensor.fridge_energy': ['95', { unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing', friendly_name: 'Fridge energy' }],
+    'sensor.fridge_power': ['80', { unit_of_measurement: 'W', device_class: 'power', friendly_name: 'Fridge power' }],
+    'sensor.tv_energy': ['40', { unit_of_measurement: 'kWh', device_class: 'energy', friendly_name: 'TV energy' }],
+    'sensor.media_plug_energy': ['60', { unit_of_measurement: 'kWh', device_class: 'energy', friendly_name: 'Media plug energy' }],
+    'sensor.media_plug_power': ['110', { unit_of_measurement: 'W', device_class: 'power', friendly_name: 'Media plug power' }],
+    'sensor.pack_charged_energy': ['1700', { unit_of_measurement: 'kWh', device_class: 'energy', friendly_name: 'Pack charged energy' }],
+    'sensor.pack_level': ['93', { unit_of_measurement: '%', device_class: 'battery', friendly_name: 'Pack level' }],
+  },
+  entities: {
+    'sensor.heat_pump_energy': { device_id: 'dev_hp' }, 'sensor.heatpump_power': { device_id: 'dev_hp' },
+    'sensor.washer_energy': { device_id: 'dev_wa' }, 'sensor.washer_power': { device_id: 'dev_wa' },
+    'sensor.fridge_energy': { device_id: 'dev_fr' }, 'sensor.fridge_power': { device_id: 'dev_fr' },
+    'sensor.pack_charged_energy': { device_id: 'dev_pk' }, 'sensor.pack_level': { device_id: 'dev_pk' },
+  },
+  devices: { dev_hp: { name: 'Heat pump' }, dev_wa: { name: 'Washing machine', name_by_user: 'Washer' }, dev_fr: { name: 'Fridge freezer' }, dev_pk: { name: 'Battery pack' } },
+  prefs: { energy_sources: [], device_consumption: [
+    { stat_consumption: 'sensor.fridge_energy', stat_rate: 'sensor.fridge_power' },
+    { stat_consumption: 'sensor.washer_energy', stat_rate: 'sensor.washer_power' },
+    { stat_consumption: 'sensor.heat_pump_energy', stat_rate: 'sensor.heatpump_power' },
+    { stat_consumption: 'sensor.tv_energy', included_in_stat: 'sensor.media_plug_energy' },
+    { stat_consumption: 'sensor.media_plug_energy', stat_rate: 'sensor.media_plug_power' },
+    { stat_consumption: 'sensor.pack_charged_energy' },
+  ] },
+  kwh: { 'sensor.heat_pump_energy': 3.6, 'sensor.washer_energy': 0.9, 'sensor.fridge_energy': 1.2, 'sensor.tv_energy': 2.5, 'sensor.media_plug_energy': 0.4, 'sensor.pack_charged_energy': 6.0 },
+};
 
 /* Browser-side callApi mock: the calendar REST API (calendars/<entity>?start=&end=), dates relative to "now". */
 export const CALLAPI_SRC = `async (method, path) => {

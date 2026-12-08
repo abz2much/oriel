@@ -23,7 +23,26 @@ export const ENERGY = {
   bandHigh: '#7da24a', bandMid: '#e0a02e', bandLow: '#c8573a', /* solar forecast: high, medium, low */
   trendDown: '#b9dc8a', trendUp: '#f0b36b',
   pvOn: '#6f98c8', pvOff: '#34465c',
+  pillSolar: 'rgba(255,194,71,.34)', pillGrid: 'rgba(79,143,214,.26)', pillExport: 'rgba(185,220,138,.5)', /* status pills on the source cards */
+  surplusBg: 'linear-gradient(90deg,rgba(255,194,71,.32),rgba(255,194,71,.16))', surplusEdge: 'rgba(232,162,31,.45)',
 };
+/* The Home house drawing (src/house-art.js): plot, walls, floors, furniture, roof and kit. Kept in every theme, like the Energy drawings.
+   Live parts (panels, battery level) take their colours from ENERGY. */
+export const HOUSE_ART = {
+  grass: '#a9c08a', grassL: '#93ad72', grassR: '#7f9a61', soil: '#8a7660', soilL: '#7b6852', soilR: '#6c5b47', path: '#ece4d4', patio: '#ddd2bf', patioLine: 'rgba(120,105,85,.18)',
+  drive: '#b9b2a8', driveLine: 'rgba(90,80,70,.12)', bed: '#7d6550', bedL: '#6d5845', bedR: '#5f4c3b', flowerA: '#e7a3b4', flowerB: '#f3d27a', flowerC: '#c9a7e0',
+  slabT: '#efe8dc', slabL: '#cfc3b2', slabR: '#bcae9b',
+  wallT: '#fbf8f2', wallL: '#e7dfd2', wallR: '#d8cdbd', glass: 'rgba(150,190,225,.55)', glassT: '#cfe2f2', frame: '#f6f2ea',
+  wood: '#d9bf98', woodLine: 'rgba(120,90,60,.14)', tile: '#ece7de', tileLine: 'rgba(120,110,95,.13)', bath: '#e3ecee', hall: '#e6dccb', voidT: '#8f8274', water: '#cfe6ee',
+  sofa: '#8fa775', sofaL: '#7a9162', sofaR: '#6b8255', rug: '#e8d8c2', wood2: '#b89470', wood2L: '#a0805e', wood2R: '#8c6e50',
+  white: '#fbfaf7', whiteL: '#e9e5dd', whiteR: '#d9d3c8', blanket: '#b9dc8a', blanketL: '#a6c879', blanketR: '#94b56a',
+  dark: '#4a4440', darkL: '#3c3733', darkR: '#322e2b', leaf: '#7da24a', leafLight: '#9bc06a', trunk: '#8a6a4a', trunkR: '#6f5438',
+  fence: '#c9b08c', fenceL: '#b39a77', fenceR: '#a08864',
+  pvA: '#5a8fcf', pvB: '#2f5a8e', pvLine: '#9cc0e6', glow: '#ffc95e', shadow: '#5a4a3c',
+  kitT: '#f4f1ec', kitL: '#e2ddd5', kitR: '#d0c9bf', cable: '#4a4440', led: '#8fbf5a',
+  roofFill: 'rgba(255,255,255,.12)', roofFill2: 'rgba(255,255,255,.16)', roofEdge: 'rgba(255,255,255,.85)', guide: 'rgba(90,75,60,.28)',
+};
+
 /* PV strings: [generating, idle]. */
 export const STRING_COL = [['#6f98c8', '#34465c'], ['#d9a441', '#5a4a2c'], ['#5fb3a2', '#2c4f48'], ['#b58ad6', '#4a3a5a']];
 
@@ -78,4 +97,24 @@ export const BANNER = ['background:#b9dc8a;color:#1f1a17;font-weight:600', 'back
 export const IDLE = {
   bgA: '#2a231f', bgB: '#1d1815', bgC: '#14100e', time: '#efe9e2', date: '#cfc6bc', chipText: '#ece4dc', chip: 'rgba(255,255,255,.07)', chipLine: 'rgba(255,255,255,.13)',
   bars: [LINE.dark[0], STATE.green[0], '#ece4dc', LINE.dark[1]],
+};
+
+/* The Energy page's drawings (src/pages/energy-art.js): house, solar array, grid cabinet and battery, plus shared shades.
+   Like the Living room drawing they keep this palette in every theme. */
+export const ENERGY_ART = {
+  shared1: '#ffc247', shared2: '#7da24a', shared3: '#4f8fd6', shared4: 'rgba(40,30,20,.18)', shared5: '#6b4f3a', shared6: '#4f7d4a', shared7: '#5d8e55', shared8: '#6a9c5f',
+  shared9: 'rgba(255,255,255,.18)',
+  house1: '#fffaf2', house2: '#e9dccb', house3: '#5a4d48', house4: '#3f3532', house5: '#3d6694', house6: '#263f63', house7: '#ffe3a8', house8: '#f3b45c',
+  house9: '#ffcf87', house10: 'rgba(60,40,28,.16)', house11: 'rgba(255,255,255,.7)', house12: 'rgba(31,26,23,.08)', house13: 'rgba(255,255,255,.55)', house14: 'rgba(160,140,120,.28)',
+  house15: '#f7eddd', house16: '#e3d4bf', house17: '#cdbca6', house18: '#b9a890', house19: '#fffdf8', house20: '#7a5a43', house21: '#e8c27a', house22: '#f4ead9',
+  house23: 'rgba(255,255,255,.07)', house24: 'rgba(20,16,14,.35)', house25: '#8fb0d8', house26: 'rgba(143,176,216,.45)', house27: '#2b2421', house28: '#3a312d',
+  house29: '#302824', house30: '#6b5d57', house31: '#8a7d76', house32: '#a2938a', house33: '#7d706a', house34: '#9c8e86', house35: '#b5a69c', house36: '#8c7f78',
+  house37: '#6fa564',
+  solar1: '#4a79ad', solar2: '#2d4c75', solar3: '#22395a', solar4: '#ffe7a8', solar5: '#fff', solar6: 'rgba(40,30,20,.16)', solar7: '#6f6863', solar8: '#9aa3ad',
+  solar9: '#7e8790', solar10: '#d9dee3', solar11: '#9cc0e6', solar12: '#5d5752', solar13: '#4a4440', solar14: '#b9dc8a',
+  grid1: '#857d74', grid2: '#6a635b', grid3: '#3d3833', grid4: '#5a544e', grid5: '#4c4742', grid6: '#403b37', grid7: '#958c82', grid8: '#5c554e', grid9: '#a39a90',
+  grid10: '#7d756d', grid11: 'rgba(0,0,0,.22)', grid12: 'rgba(0,0,0,.18)', grid13: '#c9c2b8', grid14: '#f1ece4', grid15: '#22302a', grid16: '#ff8a4a', grid17: '#f2c230',
+  grid18: '#2a2420', grid19: 'rgba(0,0,0,.28)',
+  batt1: '#f4efe7', batt2: '#ddd4c8', batt3: '#5a534d', batt4: '#4a443f', batt5: '#3e3935', batt6: '#f7f2ea', batt7: '#c9beb1', batt8: 'rgba(0,0,0,.12)',
+  batt9: '#ece5db', batt10: '#d6ccbf', batt11: '#bfb3a5', batt12: '#2a2421',
 };

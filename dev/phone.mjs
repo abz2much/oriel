@@ -119,7 +119,7 @@ for (const [W, H] of PHONES) {
     check(`${k} at ${W}x${H}: no sideways scrolling, nothing past the card edge, text at 12 px or more`, !o.sideways && o.past.length === 0 && o.small.length === 0, JSON.stringify({ sideways: o.sideways, past: o.past.slice(0, 4), small: o.small.slice(0, 4) }));
     check(`${k} at ${W}x${H}: tap targets at least 44 px high`, o.tap.length === 0, JSON.stringify(o.tap.slice(0, 5)));
   }
-  // Home's house: the whole drawing, labels inside the card, none overlapping, power labels kept, text at 12 px or more; header row ends before the buttons
+  // Home's house: the view box is the drawing's own bounds plus a margin, labels inside the card, none overlapping, text at 12 px or more; header row ends before the buttons
   await a.page.evaluate(() => document.querySelector('oriel-shell')._setPage('home')); await a.page.waitForTimeout(500);
   const hs = await sr(a.page, (r) => {
     const svg = r.getElementById('stage'), sr0 = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, out = { vb: [vb.x, vb.y, vb.width, vb.height].map(Math.round).join(' '), shown: [], hidden: 0, outside: [], overlap: 0, tags: 0, minText: 99 };
@@ -129,9 +129,9 @@ for (const [W, H] of PHONES) {
       b.g.querySelectorAll('text').forEach((t) => { const m = t.getScreenCTM(); out.minText = Math.min(out.minText, parseFloat(getComputedStyle(t).fontSize) * (m ? m.a : 1)); }); });
     const on = boxes.filter((b) => b.on); for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const p = on[i].r, q = on[j].r; if (p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top) out.overlap++; }
     const hc = r.getElementById('hchips').getBoundingClientRect(), hr = r.getElementById('hdr-r').getBoundingClientRect(); out.gap = Math.round(hr.left - hc.right);
-    out.cardW = Math.round(sr0.width); out.cardH = Math.round(sr0.height); return out;
+    out.cardW = Math.round(sr0.width); out.cardH = Math.round(sr0.height); const b = r.host._houseBox; out.fit = !!b && Math.abs(vb.x - (b.x - 12)) < 0.2 && Math.abs(vb.width - (b.w + 24)) < 0.2 && Math.abs(vb.height - (b.h + 24)) < 0.2; return out;
   });
-  check(`house at ${W}x${H}: the whole drawing in the card, every label inside it, none overlapping, text at 12 px or more, power labels shown`, hs.vb === '-225 -125 640 585' && hs.outside.length === 0 && hs.overlap === 0 && hs.minText >= 11.9 && hs.tags >= 1, JSON.stringify(hs));
+  check(`house at ${W}x${H}: the whole drawing in the card (view box = drawing plus margin), every label inside it, none overlapping, text at 12 px or more`, hs.fit && hs.outside.length === 0 && hs.overlap === 0 && hs.minText >= 11.9 && hs.tags === 0, JSON.stringify(hs));
   check(`header at ${W}x${H}: the chip row ends before the alarm, door and window buttons (a gap, never behind them)`, hs.gap >= 8, String(hs.gap));
   const ch = await sr(a.page, (r) => { const h = r.getElementById('hchips'), rr = h.getBoundingClientRect(); const info = (c) => { const q = c.getBoundingClientRect(); return { id: c.id || (c.classList.contains('wx') ? 'wx' : 'chip'), cut: q.right > rr.right + 0.5 || q.left < rr.left - 0.5, seen: Math.min(q.right, rr.right) - Math.max(q.left, rr.left) > 0, op: getComputedStyle(c).opacity }; }; const all = [...h.children].filter((c) => c.getBoundingClientRect().width).map(info); return { scrolls: h.scrollWidth > h.clientWidth + 2, cutShown: all.filter((x) => x.cut && x.seen && x.op !== '0'), clk: all.find((x) => x.id === 'clk') || null, wx: all.find((x) => x.id === 'wx') || null }; });
   check(`header at ${W}x${H}: a chip either fits whole in the row or is hidden, never cut off; the weather and clock chips are whole`, ch.scrolls && ch.cutShown.length === 0 && ch.clk && !ch.clk.cut && ch.wx && !ch.wx.cut, JSON.stringify(ch));
@@ -208,7 +208,7 @@ for (const [W, H] of PHONES) {
       /* [name, the value, what it should match when dimmed (its unit or label), its text] */
       const rows = [['solar', r.getElementById('enVSol'), r.querySelector('#enVSol em')], ['grid', r.getElementById('enVGrid'), r.querySelector('#enVGrid em')], ['house (not zero)', r.getElementById('enVHouse'), r.querySelector('#enVHouse em')],
         ...[...r.querySelectorAll('#enTg .tl')].map((t) => ['tile ' + t.querySelector('small').textContent.trim(), t.querySelector('b'), t.querySelector('small')]),
-        ['heat pump', r.getElementById('enHpW'), r.querySelector('#enHpBox .w em')], ['house use total', r.getElementById('enCTot'), r.querySelector('#enChart .k small')]];
+        ['house use total', r.getElementById('enCTot'), r.querySelector('#enChart .k small')]];
       return rows.map(([n, v, u]) => ({ n, text: v.textContent.replace(/\s+/g, ' ').trim(), soft: c(v) === c(u) }));
     });
     await a.page.close(); return o;
@@ -216,7 +216,7 @@ for (const [W, H] of PHONES) {
   const isZero = (s) => /\d/.test(s) && !/[1-9]/.test(s);
   const ph = await look(390, 844), tb = await look(1280, 800);
   const zs = ph.filter((x) => isZero(x.text)).map((x) => x.n);
-  check('Energy phone: the test sets zeros for solar, grid, a tile, the net cost, the heat pump and the house use total', zs.length >= 6, zs.join(', '));
+  check('Energy phone: the test sets zeros for solar, grid, a tile, the net cost and the house use total', zs.length >= 5, zs.join(', '));
   check('Energy phone: every amount that shows as zero is in the soft colour, every other amount is not', ph.every((x) => x.soft === isZero(x.text)), JSON.stringify(ph.filter((x) => x.soft !== isZero(x.text))));
   check('Energy tablet: zero amounts are unchanged (not dimmed)', tb.every((x) => !x.soft), JSON.stringify(tb.filter((x) => x.soft)));
 }

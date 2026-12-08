@@ -60,7 +60,7 @@ const EN_LAYOUT = (ZOOM) => {
   const r = document.querySelector('oriel-shell').shadowRoot, out = [], TOL = 0.5, k = r.getElementById('enWrap').getBoundingClientRect().width / 1280;
   const shown = (e) => e && !e.classList.contains('hide') && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
   const R = (e) => e.getBoundingClientRect(), px = (v) => Math.round(v / k * 10) / 10;
-  const cards = [...r.getElementById('enWrap').children].filter(shown);
+  const cards = [...r.getElementById('enWrap').children].filter(shown).filter((e) => !e.classList.contains('deco')); /* the lines, their labels and the house drawing sit over the cards on purpose */
   for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
     const a = R(cards[i]), b = R(cards[j]), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     if (w > TOL && h > TOL) out.push(`#${cards[i].id} and #${cards[j].id} overlap ${px(w)} x ${px(h)}`);

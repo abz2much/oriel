@@ -133,6 +133,9 @@ export class OrielShellEditor extends HTMLElement {
     const c = clone(config);
     // our own change echoed back by Home Assistant: keep the live object the open forms and lists point at
     if (this._last && JSON.stringify(clean(c)) === JSON.stringify(this._last)) { this._paintWarnings(); return; }
+    /* older configs wrote solar_panels as true or false; the dropdown shows them as the values they mean (true is the back roof) */
+    const hs = c.home && c.home.house;
+    if (hs && typeof hs.solar_panels === 'boolean') hs.solar_panels = hs.solar_panels ? 'back' : 'none';
     this._config = c;
     this._render();
   }

@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { mkStates } from './mock.mjs';
+import { ED } from '../src/strings.js';
 
 const cfgFile = process.argv[2] || 'dev/configs/full.json';
 const input = Object.assign({ type: 'custom:oriel-shell' }, JSON.parse(fs.readFileSync(cfgFile, 'utf8')));
@@ -93,6 +94,30 @@ await clickText('.acts button', 'Start from example'); await p.waitForTimeout(10
 out = await R(() => window.__out[window.__out.length - 1]);
 check('house: start from example', !!(out.home && out.home.house && out.home.house.floors.length === 2));
 await p.screenshot({ path: (process.env.OUT || 'dev/out') + '/editor-house.png', fullPage: true });
+check('house: the example gives every room a type', out.home.house.floors.every((f) => f.rooms.every((r) => typeof r.type === 'string' && r.type)), JSON.stringify(out.home.house.floors.map((f) => f.rooms.map((r) => r.type))));
+const HS = (names) => R((names) => { const sr = window.__ed.shadowRoot, o = {};
+  names.forEach((n) => { const e = sr.querySelector(`ha-form [data-name="${n}"]`); o[n] = !e ? null : { tag: e.tagName, opts: e.tagName === 'SELECT' ? [...e.options].map((x) => x.value).filter(Boolean) : null, label: e.parentNode.firstChild.textContent }; }); return o; }, names);
+const want = { 'house.view': ['front', 'back'], 'house.walls.left': ['wall', 'party'], 'house.walls.right': ['wall', 'party'], 'house.solar_panels': ['auto', 'back', 'front', 'none'], 'house.plot.driveway': ['none', 'left', 'right'], 'house.kit.side': ['back', 'front', 'left', 'right'] };
+const nums = ['house.plot.back_garden', 'house.plot.front_garden', 'house.kit.at'];
+const hf = await HS(Object.keys(want).concat(nums));
+check('house: dropdowns for view, side walls, panels, driveway and kit side, with the right choices', Object.entries(want).every(([n, o]) => hf[n] && hf[n].tag === 'SELECT' && JSON.stringify(hf[n].opts) === JSON.stringify(o)), JSON.stringify(hf));
+for (const [v, want] of [[true, 'back'], [false, 'none']]) {
+  const cfg = await R(() => JSON.parse(JSON.stringify(window.__out[window.__out.length - 1])));
+  cfg.home.house.solar_panels = v;
+  await R((c) => { window.__ed.setConfig(c); }, cfg); await p.waitForTimeout(150);
+  const shown = await R(() => { const e = window.__ed.shadowRoot.querySelector('ha-form select[data-name="house.solar_panels"]'); return e ? e.value : null; });
+  check(`house: an older solar_panels: ${v} shows as "${want}" in the dropdown`, shown === want, shown);
+}
+check('house: no Scale field (the drawing always fits the card)', !(await R(() => !!window.__ed.shadowRoot.querySelector('ha-form [data-name="house.scale"]'))));
+check('house: number boxes for the gardens and the kit position', nums.every((n) => hf[n] && hf[n].tag === 'INPUT'), JSON.stringify(nums.map((n) => hf[n])));
+check('house: every new field has its own label (no fallback words)', Object.keys(hf).every((n) => hf[n] && hf[n].label === ED['home.' + n]), JSON.stringify(Object.keys(hf).map((n) => [n, hf[n] && hf[n].label])));
+await R(() => window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.0"] .lbl').click()); await p.waitForTimeout(100);
+await R(() => window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.0.rooms.0"] .lbl').click()); await p.waitForTimeout(100);
+const rt = await R(() => { const e = window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.0.rooms.0"] ha-form select[data-name="type"]'); return e ? { opts: [...e.options].map((x) => x.value).filter(Boolean), names: [...e.options].map((x) => x.textContent).filter(Boolean), label: e.parentNode.firstChild.textContent } : null; });
+check('house: each room has a Room type dropdown with the 13 types, shown in words', !!rt && rt.opts.length === 13 && rt.opts.includes('kitchen') && rt.names.includes('Living room') && rt.label === ED['home.house.floors.rooms.type'], JSON.stringify(rt));
+const added = await clickText('.add', ED['add.home.house.openings'] || '@@'); await p.waitForTimeout(150);
+const op = await R(() => { const f = window.__ed.shadowRoot.querySelector('.item[data-where="home.house.openings.0"] ha-form'); return f ? [...f.querySelectorAll('[data-name]')].map((e) => [e.dataset.name, e.parentNode.firstChild.textContent]) : null; });
+check('house: an Openings list with floor, side, from, to and type, all labelled', added && !!op && JSON.stringify(op.map((x) => x[0])) === JSON.stringify(['floor', 'side', 'from', 'to', 'type']) && op.every(([n, l]) => l === ED['home.house.openings.' + n]), JSON.stringify(op));
 
 // 5b. Climate and Family: summaries, auto-detect (accept only), wrong-type and missing warnings, the second-list note
 await R(() => { window.__out = []; window.__ed.setConfig({ type: 'custom:oriel-shell' }); }); await p.waitForTimeout(100);

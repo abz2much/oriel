@@ -4,6 +4,8 @@
    falls back to the path in plain words. `d` on an entity field is the auto-detect rule:
    dc = device_class(es), unit = units, w = words in the entity ID or name. */
 import { P } from '../util.js';
+import { ED } from '../strings.js';
+import { TYPES } from '../house-geom.js';
 
 const ICONS = Object.keys(P).sort();
 
@@ -15,6 +17,9 @@ const csv = (name) => ({ name, selector: { text: {} }, csv: true });
 const num = (name, min, max, step) => ({ name, selector: { number: { mode: 'box', min, max, step: step || 1 } } });
 const bool = (name) => ({ name, selector: { boolean: {} } });
 const sel = (name, options) => ({ name, selector: { select: { mode: 'dropdown', options } } });
+/* a dropdown whose choices show in words: ED['opt.<key>.<value>'] */
+const opts = (name, values, key) => sel(name, values.map((v) => ({ value: v, label: ED[`opt.${key || name}.${v}`] || v })));
+const SIDE4 = ['back', 'front', 'left', 'right'];
 const icon = (name, list) => sel(name, list || ICONS);
 
 const POWER = { dc: 'power', unit: ['W', 'kW'] };
@@ -89,16 +94,23 @@ export const SECTIONS = [
       {
         key: 'house',
         actions: ['example', 'clear'],
-        fields: [bool('house.mirror'), bool('house.roof'), num('house.scale', 1, 200, 1)],
+        fields: [
+          opts('house.view', ['front', 'back']), bool('house.mirror'), opts('house.walls.left', ['wall', 'party'], 'house.walls'), opts('house.walls.right', ['wall', 'party'], 'house.walls'),
+          bool('house.roof'), opts('house.solar_panels', ['auto', 'back', 'front', 'none']), num('house.plot.back_garden', 0, 50, 0.5), num('house.plot.front_garden', 0, 50, 0.5),
+          opts('house.plot.driveway', ['none', 'left', 'right']), opts('house.kit.side', SIDE4, 'side'), num('house.kit.at', 0, 100, 0.1),
+        ],
         lists: [{
           key: 'house.floors', max: 2, label: (i) => i.name,
           item: {
             fields: [txt('name')],
             lists: [{
               key: 'rooms', label: (i) => i.name,
-              item: { fields: [txt('name'), num('rect.0', 0, 100, 0.5), num('rect.1', 0, 100, 0.5), num('rect.2', 0.5, 100, 0.5), num('rect.3', 0.5, 100, 0.5), ent('temperature', 'sensor', TEMP), ent('presence', 'binary_sensor', { dc: ['occupancy', 'presence', 'motion'] }), bool('pill'), num('pill_offset.0', -400, 400, 1), num('pill_offset.1', -400, 400, 1), txt('colour')] },
+              item: { fields: [txt('name'), opts('type', TYPES, 'room'), num('rect.0', 0, 100, 0.5), num('rect.1', 0, 100, 0.5), num('rect.2', 0.5, 100, 0.5), num('rect.3', 0.5, 100, 0.5), ent('temperature', 'sensor', TEMP), ent('presence', 'binary_sensor', { dc: ['occupancy', 'presence', 'motion'] }), bool('pill'), num('pill_offset.0', -400, 400, 1), num('pill_offset.1', -400, 400, 1), txt('colour')] },
             }],
           },
+        }, {
+          key: 'house.openings', label: (i) => [ED['opt.side.' + i.side], ED['opt.opening.' + i.type]].filter(Boolean).join(' · '),
+          item: { fields: [num('floor', 0, 1, 1), opts('side', SIDE4, 'side'), num('from', 0, 100, 0.1), num('to', 0, 100, 0.1), opts('type', ['door', 'window'], 'opening')] },
         }],
       },
     ],
@@ -169,7 +181,7 @@ export const SECTIONS = [
         fields: [
           ent('today.solar_yield', 'sensor', Object.assign({ w: ['solar', 'pv', 'yield'] }, ENERGY)), ent('today.house_use', 'sensor', Object.assign({ w: ['house', 'consumption'] }, ENERGY)),
           ent('today.grid_import', 'sensor', Object.assign({ w: ['import'] }, ENERGY)), ent('today.grid_export', 'sensor', Object.assign({ w: ['export'] }, ENERGY)),
-          ent('today.battery_charged', 'sensor', Object.assign({ w: ['battery', 'charge'] }, ENERGY)), ent('today.net_cost', 'sensor', { dc: 'monetary', w: ['cost'] }), num('today.standing_charge', 0, 100, 0.01),
+          ent('today.battery_charged', 'sensor', Object.assign({ w: ['battery', 'charge'] }, ENERGY)), ent('today.battery_discharged', 'sensor', Object.assign({ w: ['battery', 'discharge'] }, ENERGY)), ent('today.net_cost', 'sensor', { dc: 'monetary', w: ['cost'] }), num('today.standing_charge', 0, 100, 0.01),
           ent('price', ['sensor', 'input_number'], { w: ['price', 'tariff', 'rate'] }),
         ],
       },
@@ -295,7 +307,7 @@ export const SECTIONS = [
 /* Generic two-storey layout for "Start from example". No entities. */
 export const EXAMPLE_HOUSE = {
   floors: [
-    { name: 'Ground floor', rooms: [{ name: 'Living room', rect: [0, 0, 5, 6] }, { name: 'Kitchen', rect: [5, 0, 5, 3.5] }, { name: 'Hall', rect: [5, 3.5, 5, 2.5] }] },
-    { name: 'First floor', rooms: [{ name: 'Bedroom 1', rect: [0, 0, 5, 6] }, { name: 'Bedroom 2', rect: [5, 0, 5, 3.2] }, { name: 'Bathroom', rect: [5, 3.2, 5, 2.8] }] },
+    { name: 'Ground floor', rooms: [{ name: 'Living room', type: 'living', rect: [0, 0, 5, 6] }, { name: 'Kitchen', type: 'kitchen', rect: [5, 0, 5, 3.5] }, { name: 'Hall', type: 'hall', rect: [5, 3.5, 5, 2.5] }] },
+    { name: 'First floor', rooms: [{ name: 'Bedroom 1', type: 'bedroom', rect: [0, 0, 5, 6] }, { name: 'Bedroom 2', type: 'bedroom', rect: [5, 0, 5, 3.2] }, { name: 'Bathroom', type: 'bathroom', rect: [5, 3.2, 5, 2.8] }] },
   ],
 };
