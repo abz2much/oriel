@@ -8,6 +8,7 @@ import { hasEntities } from '../config.js';
 import { isEnt, bad, cap, esc, pad, clamp, el, icon } from '../util.js';
 import { CARDS_CSS, layoutCols } from './cards.js';
 import { LINE } from '../theme/fixed.js';
+import { hourlyAverages, tempRows } from './climate-data.js';
 
 const FORECAST_MS = 30 * 60000, HISTORY_MS = 5 * 60000, RETRY_MS = 5 * 60000;
 const WEIGHTS = [400, 380, 320]; /* column widths in the approved mockup */
@@ -70,34 +71,6 @@ const mark = (g, shape, x, y, col) => {
   else el('path', Object.assign({ d: `M${x} ${y - 6}L${x + 6} ${y + 5}L${x - 6} ${y + 5}z` }, a), g);
 };
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
-
-/* Time-weighted hourly averages of a step series. pts: [{ t, v }] sorted, v null when the reading is unusable.
-   A value holds until the next row, so a steady temperature (no new rows) still fills its hours. */
-export function hourlyAverages(pts, start, bins, now) {
-  const out = [];
-  for (let i = 0; i < bins; i++) {
-    const a = start + i * 3600, b = Math.min(start + (i + 1) * 3600, now);
-    let sum = 0, dur = 0;
-    for (let j = 0; j < pts.length; j++) {
-      if (pts[j].v == null) continue;
-      const s = Math.max(pts[j].t, a), e = Math.min(j + 1 < pts.length ? pts[j + 1].t : now, b);
-      if (e > s) { sum += pts[j].v * (e - s); dur += e - s; }
-    }
-    out.push(dur > 0 && dur >= Math.min(600, (b - a) * 0.5) ? sum / dur : null);
-  }
-  return out;
-}
-/* history rows -> [{ t, v }]. Accepts the compact (s, a, lu) and long (state, attributes, last_updated) shapes. */
-export function tempRows(rows) {
-  const out = [];
-  (rows || []).forEach((e) => {
-    const st = e.s !== undefined ? e.s : e.state, a = e.a || e.attributes || {};
-    const t = e.lu !== undefined ? e.lu : Date.parse(e.last_updated || e.last_changed) / 1000;
-    if (!Number.isFinite(t)) return;
-    out.push({ t, v: bad(st) ? null : num(a.current_temperature) });
-  });
-  return out.sort((x, y) => x.t - y.t);
-}
 
 const ClimateExt = {
   _clInit() {

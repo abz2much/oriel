@@ -790,6 +790,10 @@ Object.assign(S, {
   rooms: 'Rooms',
   coldest_x: 'Coldest: {n}, {t}°',
   warmest_x: 'Warmest: {n}, {t}°',
+  next_temp_today: 'Next: {t}° at {h}',
+  next_temp_day: 'Next: {t}° {d} {h}',
+  next_time_today: 'Next change {h}',
+  next_time_day: 'Next change {d} {h}',
   // family
   calendar: 'Calendar',
   tomorrow_cap: 'Tomorrow',

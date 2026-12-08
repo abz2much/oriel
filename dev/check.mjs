@@ -3,6 +3,7 @@
    2. dist/oriel.js parses
    3. the card renders every page in every dev config with no page errors and no service calls
    4. the editor checks pass
+   4b. the Climate page's pure logic (dev/climate-data.mjs)
    5. the Climate and Family page checks pass
    6. the phone layout checks pass (every page at three phone sizes), the phone pop-up checks pass, and the tablet layout still matches the 0.6.4 bundle
    7. no two tap areas overlap on any phone page (dev/phone-taps.mjs)
@@ -47,6 +48,8 @@ ok('card renders in ' + configs.length + ' configs: ' + configs.join(', '));
 
 try { execFileSync(process.execPath, ['dev/editor.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('editor checks'); }
 ok('editor checks pass');
+try { execFileSync(process.execPath, ['dev/climate-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate logic checks (dev/climate-data.mjs)'); }
+ok('Climate logic checks pass');
 
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
