@@ -36,7 +36,8 @@ const CSS = `
 #vcLast{font-size:12.5px;line-height:1.5;margin-top:14px;white-space:pre-line;cursor:pointer}
 #vcNext{font-size:12.5px;line-height:1.5;margin-top:4px;cursor:pointer;min-height:19px}
 #pgVacuum #vcNext.am{color:var(--vc-am)}
-#vcCareH{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;margin-top:26px}
+#vcLeft2{left:100px;top:340px;width:240px}
+#vcCareH{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase}
 #vcCare{margin-top:8px}
 .vcRing{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
 .vcRing svg{width:44px;height:44px;flex:none;transform:rotate(-90deg)}
@@ -127,6 +128,8 @@ const HTML = (extra) => `<div id="vcWrap">
     <div id="vcName" class="soft"></div><div id="vcState">–</div><div id="vcLine"></div>
     <span id="vcBat">–</span>
     <div id="vcLast" class="soft"></div><div id="vcNext" class="soft"></div>
+  </div>
+  <div id="vcLeft2" class="abs">
     <div id="vcCareH" class="soft">${esc(S.care)}</div><div id="vcCare"></div>
     <div id="vcBaseLine">${esc(S.base_station)}<small id="vcBaseT" class="soft">–</small><button type="button" id="vcBaseB">${esc(S.mark_cleaned)}</button></div>
   </div>
@@ -356,6 +359,7 @@ const VacuumExt = {
     const badParts = S0.sta.map((o) => ({ o, s: stationState(o.x, this.sv(o.x.entity)) })).filter((p) => p.s.bad).map((p) => (p.o.x.name || this.name(p.o.x.entity)) + ' ' + (p.s.text === S.missing ? S.missing_lc : p.s.text.toLowerCase()));
     const bl = $('vcBaseLine'); bl.classList.toggle('bad', over);
     const dtx = days === null ? '' : days < 1 ? S.cleaned_today : t(Math.round(days) === 1 ? 'cleaned_1' : 'cleaned_n', { n: Math.round(days) });
+    if (!this._phone && $('vcLeft').offsetHeight) $('vcLeft2').style.top = Math.max(300, 84 + $('vcLeft').offsetHeight + 24) + 'px'; /* care follows the state block, however many lines it has */
     $('vcBaseT').innerHTML = esc(dtx) + badParts.map((p, i) => `${dtx || i ? ' · ' : ''}<em>${esc(p)}</em>`).join('');
   },
 
@@ -380,7 +384,7 @@ const VacuumExt = {
       const mp = S0.sta.find((o) => o.part === 'mop_pad');
       if (robot === 'dock') add('mop', mp ? mp.x.entity : c.drying_left);
       $('vcLn').innerHTML = ln; $('vcLbls').innerHTML = lb;
-      const out = $('vcArt').querySelector('.vcOut'); out.style.left = a.robotAt[0] + 'px'; out.style.top = a.robotAt[1] + 'px';
+      const out = $('vcArt').querySelector('.vcOut'); out.style.left = (a.robotAt[0] / a.box.w * 100) + '%'; out.style.top = (a.robotAt[1] / a.box.h * 100) + '%';
     }
     $('vcArt').classList.toggle('grey', ph.key === 'unavail');
     const out = $('vcArt').querySelector('.vcOut');

@@ -18,7 +18,7 @@ const RUN = { 'sensor.robot_state': ['sweeping_and_mopping', {}], 'vacuum.robot'
 
 /* opens the Vacuum page; opts: { cfg, states (overrides), reduced } */
 async function open(opts = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: opts.w || 1280, height: opts.h || 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   if (opts.reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install({ time: TIME });
@@ -180,6 +180,26 @@ const calls = (page) => page.evaluate(() => window.__calls.map((c) => ({ d: c.d,
   check('next: "Next today 10:00" (weekdays at 10:00, Tuesday 08:12)', /Next today 10:00/.test(v.next), v.next);
   await setStates(page, { 'automation.vacuum_weekdays': ['off', { friendly_name: 'Vacuum on weekdays' }] }); v = await read(page);
   check('next: automation off → "Schedule off"', /Schedule off/.test(v.next), v.next);
+  await page.close();
+}
+
+// 15. phone: one column — state, drawing, rooms two per row, the bar above the tab bar, care and base station, other vacuums
+{
+  const { page, errors } = await open({ w: 390, h: 844 });
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, g = (id) => r.getElementById(id), top = (e) => Math.round(e.getBoundingClientRect().top);
+    const rooms = [...r.querySelectorAll('#vcRooms .vcR')].map(top);
+    const vis = (e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length && !e.closest('.hide');
+    const small = [...g('vcWrap').querySelectorAll('button,[role=button]')].filter(vis).filter((b) => !b.closest('#vcConf,#vcMenu')).map((b) => [b.id || b.className || b.textContent.trim().slice(0, 12), Math.round(b.getBoundingClientRect().height)]).filter((x) => x[1] < 44);
+    const bar = g('vcBar').getBoundingClientRect(), tabs = g('tabs').getBoundingClientRect();
+    return { order: ['vcLeft', 'vcArt', 'vcRooms', 'vcLeft2', 'vcOther'].map((id) => top(g(id))), rooms, small, barBottom: Math.round(bar.bottom), barTop: Math.round(bar.top), tabsTop: Math.round(tabs.top), wide: g('pages').scrollWidth - g('pages').clientWidth, labels: [...r.querySelectorAll('.vcLbl')].filter(vis).length };
+  });
+  check('phone: state, drawing, rooms, care and base, other vacuums, top to bottom', o.order.every((y, i) => i === 0 || y > o.order[i - 1]), o.order);
+  check('phone: rooms two per row', o.rooms.length === 5 && o.rooms[0] === o.rooms[1] && o.rooms[2] > o.rooms[1] && o.rooms[2] === o.rooms[3], o.rooms);
+  check('phone: the bar shows above the tab bar', o.barBottom <= o.tabsTop && o.barTop > 0 && o.barTop < 844, [o.barTop, o.barBottom, o.tabsTop]);
+  check('phone: every button at least 44 px high', !o.small.length, o.small);
+  check('phone: no sideways scrolling, no tiny labels on the scaled drawing', o.wide <= 0 && o.labels === 0, [o.wide, o.labels]);
+  check('phone: no page errors', !errors.length, errors);
   await page.close();
 }
 
