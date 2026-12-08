@@ -81,7 +81,7 @@ try { execFileSync(process.execPath, ['dev/no-scene.mjs'], { encoding: 'utf8' })
 ok('a config that still says page_style: scene (or anything else) loads the classic pages, tablet and phone, with no errors');
 
 try { execFileSync(process.execPath, ['dev/ux.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('UX review checks (dev/ux.mjs)'); }
-ok('UX review: scene, Home and Living room text reads on pixels, small controls take taps across 44 x 44, hourly figures, shopping focus, scene vacuum text, battery labels');
+ok('UX review: Home and Living room text reads on pixels, small controls take taps across 44 x 44, hourly figures, shopping focus, battery labels');
 
 try { execFileSync(process.execPath, ['dev/tablet-geometry.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('the tablet layout changed (dev/tablet-geometry.mjs)'); }
 ok('tablet layout matches the 0.6.4 bundle (rendered in the same run)');

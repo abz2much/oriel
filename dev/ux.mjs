@@ -1,7 +1,6 @@
 /* UX review checks (0.7.6), with the mock hass. Exits 1 if any check fails.
-   1. scene style: every text on Home and Living room (light tune panel open) reads against what is really behind it,
-      measured on pixels: the text is hidden, the background under each text box is sampled, the text colour is blended over it.
-      Target 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
+   Text contrast is measured on pixels: the text is hidden, the background under each text box is sampled, the text colour
+   is blended over it. Target 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
    Usage: node dev/ux.mjs   Nothing is sent anywhere. */
 import './freeze-time.mjs';
 import fs from 'node:fs';
@@ -80,26 +79,6 @@ async function lowContrast(page, scope) {
   return { n: texts.length, low };
 }
 
-// ---- 1. scene style: Home and Living room text reads
-{
-  const cfg = structuredClone(base); cfg.general.page_style = 'scene';
-  const { page, errors } = await open(cfg);
-  await go(page, 'home');
-  const home = await lowContrast(page);
-  check(`scene Home: every text reads (${home.n} measured)`, home.low.length === 0, home.low.join('; '));
-  await go(page, 'living');
-  const opened = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot; if (!r.querySelector('.pr button')) { const t = r.querySelector('.tune'); if (t) t.click(); } return !!r.querySelector('.pr button'); });
-  await page.waitForTimeout(300);
-  const liv = await lowContrast(page);
-  check('scene Living room: the light tune panel is open', opened);
-  check(`scene Living room: every text reads, tune panel included (${liv.n} measured)`, liv.low.length === 0, liv.low.join('; '));
-  await go(page, 'nova');
-  const nv = await lowContrast(page);
-  check(`scene Nova: every text reads (${nv.n} measured)`, nv.low.length === 0, nv.low.join('; '));
-  check('scene pages: no page errors', errors.length === 0, errors.join('; '));
-  await page.close();
-}
-
 // ---- 3. touch: the small controls take a tap anywhere in a 44 x 44 square around their centre (their invisible tap area counts)
 /* each control is tried at its centre and 21 px out in eight directions: the element there must be the control or inside it */
 const REACH = (sel) => {
@@ -174,22 +153,6 @@ for (const touch of [true, false]) {
   await page.close();
 }
 
-// ---- 7. scene Vacuum: the second vacuum's name and state are not cut off; the schedule does not show its time twice
-{
-  const cfg = structuredClone(base); cfg.general.page_style = 'scene'; cfg.vacuum.vacuums[1].name = 'Second floor hallway vacuum'; /* a long real-world name: it may wrap to two lines, never be cut */
-  const { page } = await open(cfg);
-  await go(page, 'vacuum'); await page.waitForTimeout(400);
-  const r = await page.evaluate(() => {
-    const root = document.querySelector('oriel-shell').shadowRoot;
-    const cut = [...root.querySelectorAll('#pgVacuum .scC h3, #pgVacuum .scC .s2, #pgVacuum .scC small, #wrap .scC h3, #wrap .scC .s2')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim());
-    const sch = [...root.querySelectorAll('.scC[data-open="vcSch"] li')].map((li) => [...li.children].map((c) => c.textContent.trim()));
-    return { cut: [...new Set(cut)], sch };
-  });
-  check('scene Vacuum: no card name or state cut off', r.cut.length === 0, r.cut.join(' | '));
-  check('scene Vacuum: schedule lines show their time once', r.sch.length > 0 && r.sch.every(([a, b]) => !b || !a.includes(b)), JSON.stringify(r.sch));
-  await page.close();
-}
-
 // ---- 11. battery levels say they are batteries (Security device health, System low batteries)
 {
   const { page } = await open(base);
@@ -224,27 +187,6 @@ for (const touch of [true, false]) {
     await page.close();
   }
   check(`Living room: hero and Apps read in all ${Object.keys(THEMES).length} themes`, low.length === 0, low.join('; '));
-}
-
-// ---- B2. scene style: no live label on a drawing sits under the header's chips and buttons
-{
-  const cfg = structuredClone(base); cfg.general.page_style = 'scene';
-  const { page } = await open(cfg);
-  const hits = [];
-  for (const k of ['energy', 'climate', 'family', 'security', 'vacuum', 'system']) {
-    await go(page, k);
-    hits.push(...await page.evaluate((k) => {
-      const r = document.querySelector('oriel-shell').shadowRoot, out = [];
-      const hdr = [...r.querySelectorAll('#hchips > *, #hdr-r > *, #nvPill')].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect());
-      r.querySelectorAll('.page:not(.off) .scLab rect').forEach((rc) => {
-        const b = rc.getBoundingClientRect(), lab = rc.parentNode.textContent.trim();
-        hdr.forEach((h) => { if (b.left < h.right && b.right > h.left && b.top < h.bottom && b.bottom > h.top) out.push(`${k}: "${lab}" under the header`); });
-      });
-      return out;
-    }, k));
-  }
-  check('scene labels stay clear of the header on every scene page', hits.length === 0, [...new Set(hits)].join('; '));
-  await page.close();
 }
 
 // ---- B3. Nova: the Suggestions card counts every waiting suggestion, not only the ten Nova lists
@@ -298,35 +240,6 @@ for (const touch of [true, false]) {
   const want = r.labels.map((l, i) => [l, r.next[i] < 0 || r.next[i] == null ? 1e9 : r.next[i]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   check('Household bins: tiles in collection order, soonest first', JSON.stringify(r.dom) === JSON.stringify(want), JSON.stringify(r));
   await page.close();
-}
-
-// ---- B7b. the scene style's Bins panel: soonest first too, whatever order the config lists them in
-for (const rev of [false, true]) {
-  const cfg = structuredClone(base); cfg.general.page_style = 'scene'; if (rev) cfg.family.bins.reverse();
-  const { page } = await open(cfg);
-  await go(page, 'family'); await page.waitForTimeout(500);
-  const r = await page.evaluate(() => { const e = document.querySelector('oriel-shell'), fm = e._fm, r = e.shadowRoot; return { next: fm.bs.next, labels: fm.bins.map((b) => b.label || e.name(b.entity)), dom: [...r.querySelectorAll('.scC .bins > div')].map((d) => d.firstChild.textContent) }; });
-  const want = r.labels.map((l, i) => [l, r.next[i] < 0 || r.next[i] == null ? 1e9 : r.next[i]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]).slice(0, 3);
-  check(`scene Household bins: soonest first (config order ${rev ? 'reversed' : 'as given'})`, r.dom.length > 0 && JSON.stringify(r.dom) === JSON.stringify(want), JSON.stringify(r));
-  await page.close();
-}
-
-// ---- D1. scene drawings: a label with a long state stays on the screen (it goes to the left of its spot when the right has no room)
-{
-  const robot = structuredClone(mkStates()['vacuum.robot']); robot.state = 'charging_completed';
-  for (const [w, h] of [[1280, 800], [1472, 941]]) {
-    const cfg = structuredClone(base); cfg.general.page_style = 'scene';
-    const { page, errors } = await open(cfg, { w, h, extra: { 'vacuum.robot': robot } });
-    const out = [];
-    for (const k of ['energy', 'climate', 'family', 'security', 'vacuum', 'system']) {
-      await go(page, k);
-      const r = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.page:not(.off) .scLab rect')].filter((e) => e.getBoundingClientRect().width).map((e) => { const b = e.getBoundingClientRect(); return { t: e.parentNode.textContent.trim(), l: Math.round(b.left), r: Math.round(b.right) }; }));
-      r.filter((x) => x.l < 0 || x.r > w).forEach((x) => out.push(`${k}: "${x.t}" ${x.l}..${x.r}`));
-      if (k === 'vacuum' && !r.some((x) => /Charging completed/i.test(x.t))) out.push('vacuum: long robot label not found ' + JSON.stringify(r));
-    }
-    check(`${w}x${h} scene drawings: every label inside the screen, a long vacuum state included`, out.length === 0 && errors.length === 0, out.concat(errors).join('; '));
-    await page.close();
-  }
 }
 
 // ---- C1. first run: with nothing set, Home says how to start; once anything is set the card is gone

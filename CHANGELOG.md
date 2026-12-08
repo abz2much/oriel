@@ -2,6 +2,16 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-08
+
+The scene page style is retired. Oriel now has one tablet layout, the classic one, so every fix and every new page only has to be built and checked once.
+
+### Removed
+- **Scene page style.** Scene page style removed; scene users now get classic. The `general.page_style` setting and its editor field are gone. A config that still has `page_style: scene` (or any other value) loads the classic pages with no error, so nothing needs changing, though you can delete the line.
+
+### Changed
+- `npm test` checks that an old `page_style: scene` config loads the classic pages at tablet and phone size with no errors (`dev/no-scene.mjs`), in place of the scene checks.
+
 ## [0.7.7] - 2026-12-07
 
 ### Fixed
