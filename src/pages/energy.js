@@ -62,7 +62,7 @@ const CSS = `
 #pgEnergy .lab{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #pgEnergy .dark .lab{color:rgba(var(--oriel-on-dark),.6)}
 #pgEnergy .src .v{font-size:38px;font-weight:200;line-height:1;margin-top:4px;white-space:nowrap}
-#pgEnergy .v em,#enBatC .big em{font-style:normal;font-size:15px;margin-left:3px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#pgEnergy .v em,#enVHouse em,#enBatC .big em{font-style:normal;font-size:15px;margin-left:3px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #pgEnergy .pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:500;margin-top:8px;white-space:nowrap;background:rgba(var(--oriel-ink),.08)}
 #enSolP.on{background:${ENERGY.pillSolar}} #enGridP.imp{background:${ENERGY.pillGrid}} #enGridP.exp{background:${ENERGY.pillExport}}
 #pgEnergy .src .s{font-size:12.5px;line-height:1.4;margin-top:8px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
@@ -71,9 +71,10 @@ const CSS = `
 #enCen{left:416px;top:84px;width:524px;height:88px;text-align:center;color:rgb(var(--oriel-ink))}
 #enSplit{display:flex;justify-content:center;gap:14px;font-size:12.5px;margin-top:6px;height:16px;color:rgba(var(--oriel-ink),.72)}
 #enSplit span{display:flex;align-items:center;gap:5px} #enSplit i{width:8px;height:8px;border-radius:50%;display:block} #enSplit b{font-weight:500;color:rgb(var(--oriel-ink))}
-#enVHouse{font-size:42px;font-weight:200;line-height:1;margin-top:8px;cursor:pointer;display:inline-block}
+#enVHouse{font-size:42px;font-weight:200;line-height:1;margin-top:8px;cursor:pointer;display:inline-block;position:relative}
+#enVHouse::after,#enCons .ap2::after{content:"";position:absolute;left:0;right:0;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px))}
 #enVHouse em{font-size:17px}
-#enCen .hl{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(var(--oriel-ink),.58);margin-top:4px}
+#enCen .hl{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(var(--oriel-ink),.58);margin-top:4px}
 #enSur{left:518px;top:174px;width:320px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;background:${ENERGY.surplusBg};border:1px solid ${ENERGY.surplusEdge};color:rgb(var(--oriel-ink));white-space:nowrap}
 #enSur b{font-weight:500}
 #enHouseW{left:416px;top:210px;width:524px;height:266px}
@@ -119,8 +120,9 @@ const CSS = `
 #enChart .u{color:rgb(var(--oriel-accent))}
 #enChart .lg{display:flex;gap:10px;font-size:12px;color:rgba(var(--oriel-on-dark),.6)}
 #enChart .lg span{display:flex;align-items:center;gap:5px}#enChart .lg i{width:10px;height:10px;border-radius:3px;display:block}
+#enFcS,#enCh{display:block}
 #enMach{margin-top:2px}
-#enCons .ap2{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:3px 10px;align-items:center;margin-top:9px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink))}
+#enCons .ap2{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:3px 10px;align-items:center;margin-top:9px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink))}
 #enCons .ap2 .ic{grid-row:1/3}
 #enCons .ap2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #enCons .ap2 small{font-size:12.5px;text-align:right;white-space:nowrap}
@@ -169,13 +171,13 @@ const HTML = (c) => `<div id="enWrap">
   <div id="enFc" class="abs glass">
     <div class="hd"><span>${esc(S.solar_forecast)}</span><span class="chip sm on tp" id="enFPeak">${ic('sun')}<span></span></span></div>
     <div id="enFTxt"><span id="enFLeft"></span><span id="enFTom"></span></div>
-    <svg id="enFcS" viewBox="0 0 344 86" width="344" height="86" style="margin-top:2px"></svg>
+    <svg id="enFcS" viewBox="0 0 340 86" width="340" height="86" style="margin-top:2px"></svg>
     <div class="bands"><span><i style="background:${ENERGY.bandHigh}"></i><b id="enBand2" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandMid}"></i><b id="enBand1" style="font-weight:400"></b></span><span><i style="background:${ENERGY.bandLow}"></i><b id="enBand0" style="font-weight:400"></b></span><span id="enBandMade" class="hide"><i style="background:linear-gradient(rgba(var(--oriel-glass),.55),rgba(var(--oriel-glass),.55)),${ENERGY.bandMid}"></i><b style="font-weight:400">${esc(S.made_so_far)}</b></span></div>
   </div>
   <div id="enChart" class="abs black tap">
     <div class="hd"><span>${esc(S.house_use_vs)}</span></div>
     <div class="k"><span><b id="enCTot">–</b> <small>${esc(S.kwh_used_so_far)}</small></span><span class="u" id="enCUp"></span></div>
-    <svg id="enCh" viewBox="0 0 344 88" width="344" height="88" style="margin-top:4px" aria-hidden="true"></svg>
+    <svg id="enCh" viewBox="0 0 340 88" width="340" height="88" style="margin-top:4px" aria-hidden="true"></svg>
     <div class="lg"><span><i style="background:rgb(var(--oriel-on-dark))"></i>${esc(S.today)}</span><span><i style="border:1px dashed rgba(var(--oriel-on-dark),.5)"></i>${esc(S.yesterday)}</span><span id="enLgSol"><i style="background:rgb(var(--oriel-accent))"></i>${esc(S.solar_today)}</span></div>
   </div>
   <div id="enCons" class="abs glass">
@@ -247,6 +249,11 @@ const EnergyExt = {
     $('enFc').classList.toggle('hide', !(FC.days || []).some(isEnt) && !isEnt(FC.remaining_today));
     // Big consumers: HA's Energy settings when it lists devices (loaded later), else the configured heat pump and appliances
     E.cons = null; E.consAt = 0; E.consBusy = false;
+    // the bottom drawings take the room their card has left: redraw them when the text around them changes size (larger text, or the page first showing)
+    if (typeof ResizeObserver === 'function') {
+      E.ro = new ResizeObserver(() => { if (this._phone || !this._h) return; E.fcSig = null; E.chartSig = null; const n = new Date(); try { this._enForecast(n); this._enChartDraw(n); } catch (e) { /* drawn again on the next update */ } });
+      [$('enFc'), $('enChart')].forEach((card) => [...card.children].forEach((c) => { if (c.tagName.toLowerCase() !== 'svg') E.ro.observe(c); }));
+    }
     this._enConsFallback();
     // health strip
     const h = $('enHealth'), mk = (id, show) => { const s = document.createElement('span'); s.className = 'chip tp'; if (!show) s.classList.add('hide'); h.appendChild(s); this._enTap(s, id); return s; };
@@ -433,7 +440,8 @@ const EnergyExt = {
     if (!days.length && !isEnt(FC.remaining_today)) return;
     const solY = c.today.solar_yield;
     const pw = this._phone ? Math.max(260, ($('enFc').clientWidth || 342) - 32) : 0; /* phone: drawn at the card's real width so the labels stay 12 px */
-    const vals = days.map((id) => this._enKwh(id)), sig = vals.map((v) => (v === null ? '' : v.toFixed(1))).join() + '|' + (this._enKwh(solY) || 0).toFixed(1) + '|' + now.getDate() + '|' + pw;
+    const fh = pw ? 142 : this._enFit($('enFc'), $('enFcS'), 86);
+    const vals = days.map((id) => this._enKwh(id)), sig = vals.map((v) => (v === null ? '' : v.toFixed(1))).join() + '|' + (this._enKwh(solY) || 0).toFixed(1) + '|' + now.getDate() + '|' + pw + '|' + fh;
     const left = this._enKwh(FC.remaining_today), tom = vals[1];
     $('enFLeft').textContent = t('left_today', { v: left === null ? '–' : left.toFixed(1) });
     $('enFTom').textContent = t('tomorrow_kwh', { v: tom === null || tom === undefined ? '–' : tom.toFixed(1) });
@@ -446,7 +454,7 @@ const EnergyExt = {
     $('enBandMade').classList.toggle('hide', !(this._enKwh(solY) > 0.05) || !(vals[0] > 0)); /* the pale part of Today's bar */
     const s = $('enFcS'); s.innerHTML = '';
     const bands = FC.bands && FC.bands.length === 2 ? FC.bands : [10, 20];
-    const W = pw || 344, HT = pw ? 142 : 86, gap = pw ? 8 : 10, bw = Math.min(pw ? 56 : 34, (W - 12 - (vals.length - 1) * gap) / Math.max(1, vals.length)), base = HT - 24, BH = base - 18, max = Math.max(24, ...vals.map((v) => v || 0)), gen = this._enKwh(solY);
+    const W = pw || 340, HT = fh, gap = pw ? 8 : 10, bw = Math.min(pw ? 56 : 34, (W - 12 - (vals.length - 1) * gap) / Math.max(1, vals.length)), base = HT - 24, BH = base - 18, max = Math.max(24, ...vals.map((v) => v || 0)), gen = this._enKwh(solY);
     s.setAttribute('viewBox', `0 0 ${W} ${HT}`); s.setAttribute('width', W); s.setAttribute('height', HT); /* the box keeps the drawing's proportions at any width */
     const col = (v) => (v >= bands[1] ? ENERGY.bandHigh : v >= bands[0] ? ENERGY.bandMid : ENERGY.bandLow);
     vals.forEach((v, i) => {
@@ -464,6 +472,14 @@ const EnergyExt = {
     });
   },
 
+  /* the tablet's bottom cards have a fixed height: a drawing gets the room its card has left (larger text takes more), never more than max */
+  _enFit(card, svg, max) {
+    if (!card || !card.offsetHeight) return max;
+    const px = (e, k) => parseFloat(getComputedStyle(e)[k]) || 0;
+    let used = px(card, 'paddingTop') + px(card, 'paddingBottom') + px(svg, 'marginTop');
+    [...card.children].forEach((c) => { if (c !== svg) used += c.offsetHeight + px(c, 'marginTop') + px(c, 'marginBottom'); });
+    return Math.max(44, Math.min(max, Math.floor(card.clientHeight - used)));
+  },
   async _enLoad() {
     const E = this._en, house = this._enHouse(), sol = this._enSolar(); if (!this._h || E.busy) return; E.busy = true;
     try {
@@ -479,15 +495,17 @@ const EnergyExt = {
   },
 
   _enChartDraw(now) {
-    const E = this._en, h = E.hist, $ = E.$; if (!h) return;
+    const E = this._en, h = E.hist, $ = E.$;
     const pw = this._phone ? Math.max(260, ($('enChart').clientWidth || 342) - 32) : 0; /* phone: drawn at the card's real width so the labels stay 12 px */
-    const bin = Math.floor((now.getHours() * 60 + now.getMinutes()) / 180), sig = bin + '|' + h.total.toFixed(1) + '|' + E.histAt + '|' + pw;
+    const ch = pw ? 122 : this._enFit($('enChart'), $('enCh'), 88);
+    if (!h) { if (!pw) { $('enCh').setAttribute('height', ch); $('enCh').setAttribute('viewBox', `0 0 340 ${ch}`); } return; } /* no history yet: the empty drawing still fits its card */
+    const bin = Math.floor((now.getHours() * 60 + now.getMinutes()) / 180), sig = bin + '|' + h.total.toFixed(1) + '|' + E.histAt + '|' + pw + '|' + ch;
     if (E.chartSig === sig) return; E.chartSig = sig;
     $('enCTot').textContent = h.total.toFixed(1); zero($('enCTot'));
     const up = $('enCUp');
     if (h.ySoFar > 0.05) { const pct = Math.round((h.total / h.ySoFar - 1) * 100); up.textContent = t(pct < 0 ? 'vs_yesterday_less' : 'vs_yesterday_more', { pct: Math.abs(pct) }); up.style.color = pct <= 0 ? ENERGY.trendDown : ENERGY.trendUp; } else up.textContent = '';
     const s = $('enCh'); s.innerHTML = '';
-    const W = pw || 344, gap = pw ? 8 : 10, bw = (W - 12 - 7 * gap) / 8, H = pw ? 100 : 66, HT = H + 22;
+    const W = pw || 340, gap = pw ? 8 : 10, bw = (W - 12 - 7 * gap) / 8, HT = ch, H = HT - 22;
     s.setAttribute('viewBox', `0 0 ${W} ${HT}`); s.setAttribute('width', W); s.setAttribute('height', HT);
     const max = Math.max(1, ...h.today, ...h.yesterday, ...h.solar) * 1.1, pts = [];
     h.yesterday.forEach((v, i) => { const x = i * (bw + gap) + 6, hh = v / max * H; if (hh > 1) sv('rect', { x, y: H - hh, width: bw, height: hh, rx: 5, fill: 'none', stroke: 'rgba(var(--oriel-on-dark),.28)', 'stroke-dasharray': '2 3' }, s); });

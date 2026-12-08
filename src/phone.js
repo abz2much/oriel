@@ -135,6 +135,7 @@ const PHONE_CSS = `
 #wrap.phone #enBatC .art{width:104px;height:auto}
 #wrap.phone #enToday{height:auto} #wrap.phone #enTg{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))} #wrap.phone #enTg .tl{min-height:66px;gap:6px}
 #wrap.phone #enChart,#wrap.phone #enFc,#wrap.phone #enCons{padding:14px 16px}
+#wrap.phone #enCons .ap2{min-height:44px;margin-top:4px} #wrap.phone #enCons .ap2::after{display:none}
 #wrap.phone #enCh,#wrap.phone #enFcS{width:100%;height:auto;max-width:none}
 #wrap.phone #pgEnergy .z,#wrap.phone #enTg .tl b.z{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))} #wrap.phone #enCTot.z{color:rgba(var(--oriel-on-dark),.6)} /* zero amounts: the soft colour of their unit */
 /* invisible tap areas that reached into the next control: Home's heating rows meet halfway (their rows are 42 px apart);

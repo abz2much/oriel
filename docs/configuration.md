@@ -91,10 +91,10 @@ The Coming up card lists the next three events from `family.calendars`, soonest 
 | `pv_strings` | list | `name`, `entity`, `panels` (how many panels are on this string). |
 | `panels` | object | `rows` (default 3) and `columns` (default 5) of the drawn array. |
 | `battery` | object | `soc` (list, averaged), `capacity` (sensor) or `capacity_kwh`, `reserve_pct` (default 10), `warranty_cycles`, `packs` (list of `name`, `soc`, `health`, `cycles`, `temperature`). |
-| `today` | object | `solar_yield`, `house_use`, `grid_import`, `grid_export`, `battery_charged`, `net_cost`, `standing_charge` (a number). |
+| `today` | object | `solar_yield`, `house_use`, `grid_import`, `grid_export`, `battery_charged`, `battery_discharged`, `net_cost`, `standing_charge` (a number). Battery charged and discharged today show on the battery card. |
 | `price` | entity | Price per kWh. |
 | `forecast` | object | `days` (list, today first, up to 8), `remaining_today`, `peak_today`, `peak_tomorrow`, `bands` (default `[10, 20]` kWh). |
-| `consumers` | object | `heat_pump` (`power`, `today`, `month`) and `appliances` (names from `home.room_panel.appliances`). |
+| `consumers` | object | `heat_pump` (`power`, `today`, `month`) and `appliances` (names from `home.room_panel.appliances`). Used only when Home Assistant's Energy settings list no devices: Big consumers otherwise shows the three devices there that used the most today, leaving out a device counted inside another and a home battery. |
 | `health` | object | `inverter_online_from` (list), `fault_count`, `operating_mode`, `grid_mode`, `feed_in_mode`, `frequency`, `voltage`, `inverter_temperature`, `fossil_share`. Each chip shows only when it is set. |
 
 ## climate

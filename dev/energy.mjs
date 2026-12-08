@@ -41,7 +41,7 @@ const read = (page) => page.evaluate(() => {
   const arc = (id) => { const e = g(id); if (!e) return null; const d = (e.getAttribute('stroke-dasharray') || '0').split(/[ ,]+/).map(Number); return d[0]; };
   const line = (id) => ({ on: !!g(id) && g(id).classList.contains('on') && shown(g(id).closest('svg')), rev: !!g(id) && g(id).classList.contains('rev'), shown: shown(g(id)) });
   return {
-    ring: { s: arc('enRgS'), b: arc('enRgB'), g: arc('enRgG') }, split: txt('enSplit'), house: txt('enVHouse'),
+    arcs: { s: arc('enRgS'), b: arc('enRgB'), g: arc('enRgG') }, split: txt('enSplit'), house: txt('enVHouse'),
     fs: line('enFS'), fb: line('enFB'), fg: line('enFG'), ts: shown(g('enTrS')), tb: shown(g('enTrB')), tg: shown(g('enTrG')),
     ps: shown(g('enPS')) ? txt('enPS') : '', pb: shown(g('enPB')) ? txt('enPB') : '', pg: shown(g('enPG')) ? txt('enPG') : '',
     sur: shown(g('enSur')) ? txt('enSur') : '', night: g('enSolC').classList.contains('night'),
@@ -59,7 +59,7 @@ const read = (page) => page.evaluate(() => {
   const cfg = structuredClone(base); cfg.energy.today.battery_charged = 'sensor.bat_in_today';
   const { page, errors } = await open({ cfg, prefs: true, states: { 'sensor.bat_in_today': st(4.2, { unit_of_measurement: 'kWh' }) } });
   const o = await read(page);
-  check('day: the ring is all solar', o.ring.s > 99 && o.ring.b === 0 && o.ring.g === 0, o.ring);
+  check('day: the ring is all solar', o.arcs.s > 99 && o.arcs.b === 0 && o.arcs.g === 0, o.arcs);
   check('day: split line says Solar 100%', /Solar 100%/.test(o.split || ''), o.split);
   check('day: House now 0.60 kW', /0\.60\s*kW/.test(o.house || ''), o.house);
   check('day: solar line runs to the house with 3.40 kW', o.fs.on && !o.fs.rev && o.ps === '3.40 kW', [o.fs, o.ps]);
@@ -82,7 +82,7 @@ const read = (page) => page.evaluate(() => {
   const cfg = structuredClone(base); cfg.energy.today.battery_discharged = 'sensor.bat_out_today';
   const { page, errors } = await open({ cfg, states: { 'sensor.solar_power': st(200, W()), 'sensor.house_power': st(1000, W()), 'sensor.battery_power': st(-600, W()), 'sensor.grid_power': st(200, W()), 'sensor.bat_out_today': st(3.1, { unit_of_measurement: 'kWh' }) } });
   const o = await read(page);
-  check('evening: ring shares 20 / 60 / 20', Math.abs(o.ring.s - 20) < 0.6 && Math.abs(o.ring.b - 60) < 0.6 && Math.abs(o.ring.g - 20) < 0.6, o.ring);
+  check('evening: ring shares 20 / 60 / 20', Math.abs(o.arcs.s - 20) < 0.6 && Math.abs(o.arcs.b - 60) < 0.6 && Math.abs(o.arcs.g - 20) < 0.6, o.arcs);
   check('evening: battery and grid lines both run to the house', o.fb.on && !o.fb.rev && o.fg.on && !o.fg.rev, [o.fb, o.fg]);
   check('evening: no surplus banner', o.sur === '', o.sur);
   check('battery: Discharged today shows when set', o.dis === '3.1 kWh', o.dis);
@@ -95,7 +95,7 @@ const read = (page) => page.evaluate(() => {
 {
   const { page, errors } = await open({ states: { 'sensor.solar_power': st(0, W()), 'sensor.house_power': st(300, W()), 'sensor.battery_power': st(0, W()), 'sensor.grid_power': st(300, W()), 'sensor.pv_east_power': st(0, W()), 'sensor.pv_west_power': st(0, W()) } });
   const o = await read(page);
-  check('night: ring all grid, no surplus, solar line off, solar card dimmed', o.ring.g > 99 && o.sur === '' && !o.fs.on && o.night, [o.ring, o.sur, o.fs, o.night]);
+  check('night: ring all grid, no surplus, solar line off, solar card dimmed', o.arcs.g > 99 && o.sur === '' && !o.fs.on && o.night, [o.arcs, o.sur, o.fs, o.night]);
   check('night: no errors', errors.length === 0, errors.join('; '));
   await page.close();
 }

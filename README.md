@@ -16,7 +16,7 @@ A page shows up in the side rail as soon as one of its entities is set.
 |---|---|
 | Home | Greeting, weather, clock and people; an energy card comparing today with yesterday; Today tiles and quick actions; a room panel for lights, heating, appliances and the fridge; a shopping list; the next three calendar events; camera pop-ups; and the glass house with room temperatures, presence and live power flow. |
 | Living room | Room status, doors and windows, blinds, speaker, scenes, lights (brightness, white and colour), a streamer selector, now playing, TV inputs, movie mode, apps and a remote. |
-| Energy | Live flow between solar, house, battery and grid; the battery and its packs; today's totals; a house-use chart; the solar forecast; big consumers; inverter health. Read-only. |
+| Energy | A drawn house with a ring showing where its power comes from, source cards for solar, grid and battery with moving lines between them; the battery and its packs; today's totals; a house-use chart; the solar forecast; the biggest consumers from Home Assistant's Energy settings; inverter health. Read-only. |
 | Climate | Weather with a 5-day row and a next-12-hours chart; thermostats with − and + and a heating boost; a 12-hour temperature graph; room temperatures with the coldest and warmest named. |
 | Household | A shopping list you can tick, add to and clear; a merged calendar for today, tomorrow and this week; bin collections; an optional second to-do list; Nova's reminders when Nova is on. |
 | Security | Alarm status, doors and windows, presence by floor, camera snapshots with live view on tap, recent events and device health. Read-only: it never arms, disarms or unlocks anything. |
@@ -48,7 +48,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 
 1. Download `oriel.js` from the latest release.
 2. Copy it to `/config/www/oriel/oriel.js`.
-3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.8.0` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
+3. In Settings › Dashboards › ⋮ › Resources, add `/local/oriel/oriel.js?v=0.9.0` as a JavaScript module. Raise the `?v=` number each time you update the file, then hard-refresh the tablet.
 
 ## Quick start
 

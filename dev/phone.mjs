@@ -208,7 +208,7 @@ for (const [W, H] of PHONES) {
       /* [name, the value, what it should match when dimmed (its unit or label), its text] */
       const rows = [['solar', r.getElementById('enVSol'), r.querySelector('#enVSol em')], ['grid', r.getElementById('enVGrid'), r.querySelector('#enVGrid em')], ['house (not zero)', r.getElementById('enVHouse'), r.querySelector('#enVHouse em')],
         ...[...r.querySelectorAll('#enTg .tl')].map((t) => ['tile ' + t.querySelector('small').textContent.trim(), t.querySelector('b'), t.querySelector('small')]),
-        ['heat pump', r.getElementById('enHpW'), r.querySelector('#enHpBox .w em')], ['house use total', r.getElementById('enCTot'), r.querySelector('#enChart .k small')]];
+        ['house use total', r.getElementById('enCTot'), r.querySelector('#enChart .k small')]];
       return rows.map(([n, v, u]) => ({ n, text: v.textContent.replace(/\s+/g, ' ').trim(), soft: c(v) === c(u) }));
     });
     await a.page.close(); return o;
@@ -216,7 +216,7 @@ for (const [W, H] of PHONES) {
   const isZero = (s) => /\d/.test(s) && !/[1-9]/.test(s);
   const ph = await look(390, 844), tb = await look(1280, 800);
   const zs = ph.filter((x) => isZero(x.text)).map((x) => x.n);
-  check('Energy phone: the test sets zeros for solar, grid, a tile, the net cost, the heat pump and the house use total', zs.length >= 6, zs.join(', '));
+  check('Energy phone: the test sets zeros for solar, grid, a tile, the net cost and the house use total', zs.length >= 5, zs.join(', '));
   check('Energy phone: every amount that shows as zero is in the soft colour, every other amount is not', ph.every((x) => x.soft === isZero(x.text)), JSON.stringify(ph.filter((x) => x.soft !== isZero(x.text))));
   check('Energy tablet: zero amounts are unchanged (not dimmed)', tb.every((x) => !x.soft), JSON.stringify(tb.filter((x) => x.soft)));
 }

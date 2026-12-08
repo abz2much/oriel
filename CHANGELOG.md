@@ -2,6 +2,24 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-08
+
+A new Energy page: the house in the middle, a ring around it showing where its power comes from, and detailed drawings for the solar array, the grid meter and the battery.
+
+### Added
+- **Energy: the house ring.** A drawn house on a disc, with a ring split by where the house's power comes from right now (solar, battery, grid), and a line above it with each share and the house's power.
+- **Energy: source cards with drawings.** Solar (a ground-mounted array that dims when there is no sun), Grid (a meter cabinet) and Battery (a battery unit whose window fills with the charge). Moving dotted lines run between each card and the house, in the direction the power flows, with its kW on each line.
+- **Energy: spare solar banner.** When solar goes out to the grid, a banner says how much.
+- **Big consumers from Home Assistant's Energy settings.** The card now ranks the devices listed in Settings › Dashboards › Energy by what they used today, and shows the top three with their power now. A device that sits inside another one, and a home battery, are left out. With no devices listed there, it shows the heat pump and appliances set in Oriel, as before.
+- **Battery: charged and discharged today.** The battery card shows *Charged today* (the existing `energy.today.battery_charged`) and *Discharged today* (new, optional: `energy.today.battery_discharged`).
+
+### Changed
+- The Today tiles are one row across the page; *Price now* is a tile, and the standing charge sits next to Net cost. Battery charged today moves from the tiles to the battery card.
+- The forecast, house use and Big consumers cards are shorter and sit side by side.
+- The panel colours per PV string are gone from the drawing; the strings' power is still shown on the Solar card.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds the 0.9.0 bundle): only the Energy page moved, on purpose.
+- `npm test` checks the Energy page's maths (`dev/energy-data.mjs`) and the page as drawn (`dev/energy.mjs`).
+
 ## [0.8.0] - 2026-12-08
 
 The scene page style is retired. Oriel now has one tablet layout, the classic one, so every fix and every new page only has to be built and checked once.
