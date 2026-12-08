@@ -75,7 +75,7 @@ function draw(plan, q, k) {
   if (P0.back >= 3 * u) s += tree(g0.x0 + 1.2 * u, yB + 1.8 * u, 1) + tree(xR - .3 * u, yB + .8 * u, .85);
 
   // inverter and batteries
-  let kit = null, kitSvg = '';
+  let kit = null, kitSvg = '', hits = ''; /* tap areas go last, above everything drawn */
   if (plan.kit) {
     const K = plan.kit, o = { back: [g0.x0 + K.at, g0.y0, 1, 0, 0, -1], front: [g0.x0 + K.at, g0.y1, 1, 0, 0, 1], left: [g0.x0, g0.y0 + K.at, 0, 1, -1, 0], right: [g0.x1, g0.y0 + K.at, 0, 1, 1, 0] }[K.side];
     const L = (a, t) => [o[0] + o[2] * a + o[4] * t, o[1] + o[3] * a + o[5] * t];
@@ -94,7 +94,7 @@ function draw(plan, q, k) {
       // the level strip on the face the viewer sees: the side face for back and right, the outer face for front and left
       const p = L(a0, .02 * u), r = L(a1, .62 * u), x1 = Math.max(p[0], r[0]), y1 = Math.max(p[1], r[1]), x0 = Math.min(p[0], r[0]), y0 = Math.min(p[1], r[1]);
       const onX = K.side === 'back' || K.side === 'right', z0 = -.1 * u, z1 = 1.0 * u;
-      const b0 = onX ? [x1, y0 + (y1 - y0) * .35, z0] : [x0 + (x1 - x0) * .35, y1, z0], b1 = onX ? [x1, y0 + (y1 - y0) * .55, z0] : [x0 + (x1 - x0) * .55, y1, z0];
+      const b0 = onX ? [x1, y0 + (y1 - y0) * .2, z0] : [x0 + (x1 - x0) * .2, y1, z0], b1 = onX ? [x1, y0 + (y1 - y0) * .8, z0] : [x0 + (x1 - x0) * .8, y1, z0];
       const s0 = Q(...b0), s1 = Q(...b1), top0 = Q(b0[0], b0[1], z1);
       const id = 'hsBar-' + i;
       kitSvg += poly([b0, b1, [b1[0], b1[1], z1], [b0[0], b0[1], z1]], `fill="${A.kitL}"`) + `<polygon id="${id}" points="${fmt(s0)} ${fmt(s1)} ${fmt(s1)} ${fmt(s0)}" fill="${ENERGY.battIdle}"/>`;
@@ -102,12 +102,10 @@ function draw(plan, q, k) {
     }
     kitSvg += ledSvg;
     const kp = pts.slice(start);
-    kitSvg += K.batt ? hit(kp, 'hsBatHit', 'Battery') : '';
+    hits += K.batt ? hit(kp, 'hsBatHit', 'Battery') : '';
     kitSvg += '</g>';
     kit = { cabinets: cabs, ledId: K.inverter ? 'hsLed' : null, hitId: K.batt ? 'hsBatHit' : null };
   }
-  const kitBehind = plan.kit && (plan.kit.side === 'back' || plan.kit.side === 'left');
-  if (kitBehind) s += kitSvg;
 
   // the floors
   const rooms = [];
@@ -123,7 +121,7 @@ function draw(plan, q, k) {
       for (let y = r.y + st; y < r.y + r.d - .01 * u; y += st) s += line([r.x, y, z], [r.x + r.w, y, z], `stroke="${ln}" stroke-width=".8"`);
       if (tiled) for (let x = r.x + st; x < r.x + r.w - .01 * u; x += st) s += line([x, r.y, z], [x, r.y + r.d, z], `stroke="${ln}" stroke-width=".8"`);
       const id = `hsGlow-${fi}-${ri}`;
-      s += ell(r.x + r.w / 2, r.y + r.d / 2, z + .01 * u, (r.w + r.d) * .31, (r.w + r.d) * .17, `id="${id}" fill="url(#hsLightG)" opacity="0"`);
+      s += ell(r.x + r.w / 2, r.y + r.d / 2, z + .01 * u, (r.w + r.d) * .31, (r.w + r.d) * .17, `id="${id}" fill="url(#hsLightG)" opacity="0" pointer-events="none"`);
       const c = q(r.x + r.w / 2, r.y + r.d / 2, z + 1.2 * u);
       rooms.push({ floor: fi, index: ri, cx: c[0], cy: c[1], glowId: id, room: r });
     });
@@ -152,7 +150,7 @@ function draw(plan, q, k) {
       items.push({ k: (2 * f.x + f.w + 2 * f.y + f.d) / 2 / u, svg: '<g data-part="furn">' + svg + '</g>' });
     });
     items.sort((a, b) => a.k - b.k).forEach((i) => { s += i.svg; });
-    if (fi === 0 && plan.kit && !kitBehind) s += kitSvg;
+    if (fi === 0 && plan.kit) s += kitSvg; /* after the ground floor's walls on every side, so the batteries and their level always show */
     const next = plan.floors[fi + 1];
     if (next) [[o.x0, o.y1], [o.x1, o.y1], [o.x1, o.y0]].forEach(([x, y]) => { s += line([x, y, z + (WALL_H + .1) * u], [x, y, next.z - .35 * u], `stroke="${A.guide}" stroke-width="1.2" stroke-dasharray="2 5"`); });
   });
@@ -173,7 +171,8 @@ function draw(plan, q, k) {
         out += poly([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)], `id="${id}" fill="${ENERGY.pvOff}" stroke="${A.pvLine}" stroke-width=".6"`); ids.push(id);
       }
       panels = { ids, hitId: 'hsPvHit' };
-      return out + hit(pts.slice(start), 'hsPvHit', 'Solar');
+      hits += hit(pts.slice(start), 'hsPvHit', 'Solar');
+      return out;
     };
     s += '<g data-part="roof">' + poly(backS, `fill="${A.roofFill}" ${edge}`);
     if (plan.panels === 'back') s += cells(backS);
@@ -182,5 +181,5 @@ function draw(plan, q, k) {
     s += poly([[o.x1 + e, o.y0 - e, zr], [o.x1 + e, o.y1 + e, zr], [o.x1 + e, ym, zr + rise]], `fill="${A.roofFill}" ${edge}`) + '</g>';
   }
   if (P0.front >= 1 * u || P0.back > 0) s += tree(xR - .3 * u, yF - .5 * u, .75);
-  return { svg: s, pts, rooms, kit, panels };
+  return { svg: s + hits, pts, rooms, kit, panels };
 }

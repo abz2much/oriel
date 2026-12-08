@@ -69,6 +69,16 @@ const inStage = (page, fn, arg) => page.evaluate(({ src, arg }) => { const r = d
   await inStage(page, (st) => { st.querySelector('#hsBatHit').dispatchEvent(new MouseEvent('click', { bubbles: true })); st.querySelector('#hsPvHit').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   const info = await page.evaluate(() => window.__info);
   check('taps: the batteries open battery charge, the panels open solar power', info.includes('sensor.battery_level') && info.includes('sensor.solar_power'), info);
+  // the kit on the default back wall: its level bar is not hidden by the house, and taps on the batteries and panels land
+  const vis = await inStage(page, (st, r) => {
+    const top = (x, y) => r.elementsFromPoint(x, y).filter((e) => !/Hit$/.test(e.id || '') && !e.closest('.pill'));
+    const bar = st.querySelector('#hsBar-0').getBoundingClientRect(), bx = bar.x + bar.width / 2, by = bar.y + bar.height / 2;
+    const taps = (id) => { const b = st.querySelector('#' + id).getBoundingClientRect(); let ok = 0, n = 0;
+      for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) { const e = r.elementFromPoint(b.x + b.width * i / 6, b.y + b.height * j / 6); n++; if (e && (e.id === id || e.closest('.pill'))) ok++; } return ok + '/' + n; };
+    return { barTop: (top(bx, by)[0] || {}).id || null, bat: taps('hsBatHit'), pv: taps('hsPvHit') };
+  });
+  check('kit on the back wall: the battery bar shows (nothing of the house over it)', vis.barTop === 'hsBar-0', vis);
+  check('taps: every point of the battery and panel tap areas reaches them (or a room label)', vis.bat === '25/25' && vis.pv === '25/25', vis);
   check('full config: no errors', errors.length === 0, errors.join(' | '));
   await page.close();
 }
