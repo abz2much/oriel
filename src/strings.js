@@ -713,6 +713,9 @@ export const ED = {
   'add.security.presence': 'Add floor', 'add.security.rooms': 'Add room', 'add.security.cameras': 'Add camera', 'add.security.batteries': 'Add battery',
 
   // vacuum
+  'vacuum.vacuums.drying_left': 'Mop drying time left', 'vacuum.vacuums.drying_progress': 'Mop drying progress',
+  'vacuum.vacuums.station.part': 'Part of the base station',
+  'opt.part.clean_water': 'Clean water tank', 'opt.part.dirty_water': 'Dirty water tank', 'opt.part.dust_bag': 'Dust bag', 'opt.part.detergent': 'Detergent', 'opt.part.mop_pad': 'Mop pad', 'opt.part.other': 'Other (not drawn)',
   'vacuum.night_from': 'Night starts (hour)', 'vacuum.night_to': 'Night ends (hour)', 'vacuum.vacuums': 'Vacuums (up to 4)',
   'vacuum.vacuums.entity': 'Vacuum', 'vacuum.vacuums.integration': 'Integration', 'vacuum.vacuums.battery': 'Battery sensor', 'vacuum.vacuums.state_sensor': 'Detailed state sensor (Dreame)',
   'vacuum.vacuums.map_camera': 'Map camera (Dreame)', 'vacuum.vacuums.map_title': 'Map title', 'vacuum.vacuums.error': 'Error sensor', 'vacuum.vacuums.problem': 'Problem sensor',
@@ -834,6 +837,7 @@ Object.assign(ED, {
   'g.climate.weather': 'Weather', 'g.climate.thermostats': 'Thermostats', 'g.climate.rooms': 'Rooms',
   'g.family.lists': 'Lists', 'g.family.calendars': 'Calendars', 'g.family.bins': 'Bins',
   'climate.weather': 'Weather',
+  'help.vacuum.vacuums.station.part': 'Where its label goes on the drawing. Leave empty and Oriel works it out from the entity ID; “Other” is not drawn and only shows on the Base station line when something is wrong.',
   'help.climate.weather': 'One weather entity. The 5-day row and the next-12-hours chart need it to support daily and hourly forecasts; rows it cannot do are hidden.',
   'climate.thermostats': 'Thermostats', 'climate.thermostats.entity': 'Thermostat', 'climate.thermostats.step': 'Step (°; empty: the thermostat’s own, else 0.5)',
   'climate.boost.start': 'Boost: start script', 'climate.boost.cancel': 'Boost: cancel script', 'climate.boost.timer': 'Boost: timer', 'climate.boost.switch': 'Boost: switch', 'climate.boost.label': 'Boost: label (e.g. 1 hour)',

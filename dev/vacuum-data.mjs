@@ -1,6 +1,8 @@
 /* Checks the Vacuum page's pure logic (src/pages/vacuum-data.js): time-left units, the robot's phase (on the dock or out,
    a run or not), care order and levels, station parts and states, the next scheduled run, the mode buttons, the room list
    and the state wording. Usage: node dev/vacuum-data.mjs. Exits 1 on a failure. */
+import { SECTIONS } from '../src/editor/schema.js';
+import { ED } from '../src/strings.js';
 import { stationArt, robotArt } from '../src/pages/vacuum-art.js';
 import { fmtLeft, careItems, phaseOf, heroText, stationState, stationPart, nextRun, modeChoices, roomsOf, roomOrder } from '../src/pages/vacuum-data.js';
 
@@ -130,6 +132,19 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check('art: no tower means no tank windows', !n.svg.includes('class="vaTank"') && n.svg.includes('id="vaRobot"'));
   check('art: anchors sit inside the box', Object.values(d.anchors).every(([x, y]) => x >= 0 && y >= 0 && x <= d.box.w && y <= d.box.h), d.anchors);
   check('art: small robot', /^<svg[^>]*viewBox/.test(robotArt(40)));
+}
+
+// ---- the editor: a Part dropdown on station entries, the two drying sensors
+{
+  const vl = SECTIONS.find((x) => x.key === 'vacuum').groups[0].lists.find((l) => l.key === 'vacuums').item;
+  const st = vl.lists.find((l) => l.key === 'station').item.fields, part = st.find((f) => f.name === 'part');
+  const o = part && part.selector.select && part.selector.select.options;
+  check('editor: station Part dropdown with six parts in words', o && o.length === 6 && o.map((x) => x.value).join() === 'clean_water,dirty_water,dust_bag,detergent,mop_pad,other' && o.every((x) => x.label && x.label !== x.value), o);
+  ['drying_left', 'drying_progress'].forEach((k) => {
+    const f = vl.fields.find((x) => x.name === k);
+    check(`editor: ${k} takes a sensor, is found by its name, has a label`, f && f.domains.join() === 'sensor' && f.d && f.d.w && f.d.w.includes(k) && ED['vacuum.vacuums.' + k], f);
+  });
+  check('editor: Part has a label and help', ED['vacuum.vacuums.station.part'] && ED['help.vacuum.vacuums.station.part'] !== undefined, ED['vacuum.vacuums.station.part']);
 }
 
 let bad = 0; results.forEach(([s, n, x]) => { if (s === 'FAIL') bad++; console.log(s.padEnd(5), n, s === 'FAIL' ? x : ''); });
