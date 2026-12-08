@@ -59,7 +59,7 @@ A page appears in the side rail once at least one of its entities is set. System
 | `room_panel.appliances` | list | `name`, `icon`, `colour`, `kind` (`machine` or `cooktop`), `state`, `finish` (timestamp sensor), `run_states`, `pause_states`, `door`, `temperature`, `setpoint`, `burners` (cooktop), `tap_script`. An appliance glows in its colour while it runs. |
 | `room_panel.fridge` | object | `door`, `fridge_temp`, `freezer_temp`. |
 | `camera_popups` | list | `flag` (input_boolean or binary_sensor), `camera`, `title`. When the flag turns on, a live view pops up. |
-| `house` | object | The glass house, see [The house](#the-house). |
+| `house` | object | The house drawing, see [The house](#the-house). |
 
 The Coming up card lists the next three events from `family.calendars`, soonest first, leaving out the ones that have finished. Each row has a coloured bar for its calendar, the title, the day (Today, Tomorrow or the weekday) and the time. If nothing is planned in the next 7 days it says "Nothing coming up" and gives the date of the next event within 14 days, if there is one. Tapping it opens the Household page. The card is hidden when there are no calendars, or when the room panel is so tall that not even one row fits. Rows are never cut in half; fewer rows are shown instead.
 
@@ -180,33 +180,46 @@ From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; th
 
 ## The house
 
-The house on Home is drawn from `home.house`. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front. Up to two floors are drawn. The plan is scaled to fit, so any unit works.
+The house on Home is drawn from `home.house`: a cut-away house with its two floors pulled apart, the roof lifted above with its solar panels, the gardens and driveway around it, and the inverter and batteries on an outside wall. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front, as seen from the front. Up to two floors are drawn. The plan is scaled to fit, so any unit works (metres, feet, squares on paper).
 
 ```yaml
 home:
   house:
+    view: front            # front or back: which side you look from
+    walls: { left: wall, right: wall }   # party: joined to a neighbour, no windows
+    solar_panels: auto     # auto, back, front or none
+    plot: { back_garden: 5, front_garden: 1.8, driveway: right }   # driveway: none, left or right
+    kit: { side: back }    # wall for the inverter and batteries: back, front, left or right; at: distance along it
+    openings:
+      - { floor: 0, side: front, from: 7, to: 8, type: door }
     floors:
       - name: Ground floor
         rooms:
           - name: Living room
+            type: living
             rect: [0, 0, 5, 6]
             temperature: sensor.living_room_temperature
             presence: binary_sensor.living_room_presence
           - name: Kitchen
+            type: kitchen
             rect: [5, 0, 5, 3.5]
             temperature: sensor.kitchen_temperature
             presence: binary_sensor.kitchen_presence
-          - { name: Hall, rect: [5, 3.5, 5, 2.5] }
+          - { name: Hall, type: hall, rect: [5, 3.5, 5, 2.5] }
       - name: First floor
         rooms:
-          - { name: Bedroom 1, rect: [0, 0, 5, 6] }
-          - { name: Bedroom 2, rect: [5, 0, 5, 3.2] }
-          - { name: Bathroom, rect: [5, 3.2, 5, 2.8] }
+          - { name: Bedroom 1, type: bedroom, rect: [0, 0, 5, 6] }
+          - { name: Bedroom 2, type: bedroom, rect: [5, 0, 5, 3.2] }
+          - { name: Bathroom, type: bathroom, rect: [5, 3.2, 5, 2.8] }
 ```
 
-- A room with a temperature or presence sensor gets a name pill, and its floor turns sage while someone is there. `pill: false` hides the pill and `pill_offset: [x, y]` nudges it, in screen pixels.
+- **Room type** picks the furniture and the floor: `kitchen`, `living`, `dining`, `bedroom`, `bathroom`, `toilet`, `hall`, `landing`, `stairs`, `utility`, `office`, `storage` or `other` (the default). Furniture is left out of a room too small for it. Stairs downstairs are drawn as steps; upstairs as the stairwell with a rail.
+- **Doors and windows are automatic.** An inside wall gets a door where one side is a hall, landing or stairs; where stairs meet a hall or landing the wall is left open. Outside walls get windows, except a wall marked `party`. `openings` sets your own outside doors and windows instead, `from` and `to` in plan units along that wall (from the left for front and back, from the back for left and right); a front door also gets a path to the garden edge.
+- **Labels.** A room with a temperature or presence sensor gets a name label, and a soft glow on its floor while someone is there. Rooms without sensors have no label. `pill: false` hides a label and `pill_offset: [x, y]` nudges it.
 - Two rooms can share a presence sensor (a kitchen and a dining area, say) so they light up together.
-- `colour` sets a room's floor shade, `mirror: true` flips the plan left to right and `roof: false` hides the roof.
-- Solar panels appear on the roof when a solar power entity is set (`solar_panels: false` hides them). The inverter, battery and grid pole appear when the matching energy entities are set (`energy_kit: false` hides them).
-- `furniture` is an optional list of boxes, `{ rect: [...], floor: 0, height: 10 }`, or stairs, `{ type: stairs, rect: [...], steps: 7 }`.
-- With no plan at all you get a plain two-storey glass outline. The editor's Start from example button begins from the layout above.
+- **Solar panels** sit on the roof when a solar power entity is set (`solar_panels: auto`), or on the slope you choose; they light up while the panels produce. **The inverter and batteries** appear on the `kit` wall when the matching energy entities are set, one cabinet per battery charge sensor (up to three), each filling with its charge and coloured by charging or powering the house (`energy_kit: false` hides them). Tap the panels for solar power and the batteries for their charge.
+- `view: back` turns the house round. `mirror: true` flips the plan left to right, sides and driveway included. `roof: false` hides the roof. `colour` sets a room's floor shade.
+- `furniture` still takes extra boxes, `{ rect: [...], floor: 0, height: 10 }`, or stairs, `{ type: stairs, rect: [...], steps: 7 }`.
+- Power is no longer drawn on Home: the grid pole, the cables, the moving dots and the kW tags are gone. The Energy page shows where power is flowing.
+- Older configs keep working: rooms without a type are `other`, and with no garden, kit or view set you get a house with a plain lawn edge, seen from the front.
+- With no plan at all you get a plain two-storey outline. The editor's Start from example button begins from the layout above.

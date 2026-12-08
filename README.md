@@ -1,6 +1,6 @@
 # Oriel
 
-Oriel is a wall-tablet dashboard for Home Assistant, packed into one custom card. It has a frosted-glass look, thirteen colour themes, and a 3D glass house on the home screen that shows who is in which room and where your power is flowing.
+Oriel is a wall-tablet dashboard for Home Assistant, packed into one custom card. It has a frosted-glass look, thirteen colour themes, and a cut-away drawing of your own house on the home screen that shows who is in which room, the solar panels at work and the battery's charge.
 
 Every page and every section is optional. You set it up with a visual editor, and YAML still works if you prefer it.
 
@@ -14,7 +14,7 @@ A page shows up in the side rail as soon as one of its entities is set.
 
 | Page | What it shows |
 |---|---|
-| Home | Greeting, weather, clock and people; an energy card comparing today with yesterday; Today tiles and quick actions; a room panel for lights, heating, appliances and the fridge; a shopping list; the next three calendar events; camera pop-ups; and the glass house with room temperatures, presence and live power flow. |
+| Home | Greeting, weather, clock and people; an energy card comparing today with yesterday; Today tiles and quick actions; a room panel for lights, heating, appliances and the fridge; a shopping list; the next three calendar events; camera pop-ups; and a drawing of your house (rooms with furniture, garden and driveway, solar panels and batteries) with room temperatures and presence. |
 | Living room | Room status, doors and windows, blinds, speaker, scenes, lights (brightness, white and colour), a streamer selector, now playing, TV inputs, movie mode, apps and a remote. |
 | Energy | A drawn house with a ring showing where its power comes from, source cards for solar, grid and battery with moving lines between them; the battery and its packs; today's totals; a house-use chart; the solar forecast; the biggest consumers from Home Assistant's Energy settings; inverter health. Read-only. |
 | Climate | Weather with a 5-day row and a next-12-hours chart; thermostats with − and + and a heating boost; a 12-hour temperature graph; room temperatures with the coldest and warmest named. |
@@ -56,7 +56,7 @@ If Oriel does not show up in the search, add it as a custom repository: in HACS 
 2. Add a card and choose Oriel, or use `type: custom:oriel-shell` in a manual card.
 3. Open a section in the editor and press Auto-detect. Tick the suggestions you want, fill in the rest, and save.
 
-With nothing set you get the greeting, the clock, a plain glass house, a short "Set up Oriel" card that links back here, and the System page. The card goes away as soon as anything is set. Add things one section at a time.
+With nothing set you get the greeting, the clock, a plain house outline, a short "Set up Oriel" card that links back here, and the System page. The card goes away as soon as anything is set. Add things one section at a time.
 
 The editor groups everything into sections (General, Home, Living room and so on). Auto-detect looks at your entities and suggests matches, but nothing changes until you press Apply, and it never touches a field you have already filled. If an entity does not exist or is the wrong type, the editor warns you as you type; you can still save, and the tablet shows a dash for it. Show code editor switches to YAML at any time.
 
