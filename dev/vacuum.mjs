@@ -121,6 +121,12 @@ const calls = (page) => page.evaluate(() => window.__calls.map((c) => ({ d: c.d,
   check('running: line "Sweep · 2 rooms", "Cleaning for 12 min"', v.state === 'Cleaning' && v.line === 'Sweep · 2 rooms' && /Cleaning for 12 min/.test(v.last), [v.line, v.last]);
   await tap(page, '#vcRooms button.vcR[data-id="3"]'); v = await read(page);
   check('running: tapping a room picks nothing', !v.rooms.some((x) => /\bsel\b/.test(x.cls)), v.rooms);
+  // the robot passes through a room nobody picked: Kitchen is done, so it must not show "next" again
+  await setStates(page, Object.assign({}, RUN, { 'sensor.robot_current_room': ['Bathroom', {}], 'sensor.robot_cleaning_progress': ['55', { unit_of_measurement: '%' }] })); v = await read(page);
+  check('passing through an unpicked room: Kitchen (done) is not "next", Hallway still is', !/\bnext\b/.test(v.rooms.find((x) => x.id === 1).cls) && /\bnext\b/.test(v.rooms.find((x) => x.id === 2).cls), v.rooms.map((x) => x.cls));
+  // a different clean started from the app while the old one is paused: progress starts again, the old queue goes
+  await setStates(page, Object.assign({}, RUN, { 'sensor.robot_current_room': ['Living room', {}], 'sensor.robot_cleaning_progress': ['3', { unit_of_measurement: '%' }] })); v = await read(page);
+  check('a new run (progress starts again): no "next", no "Room i of n"', !v.rooms.some((x) => /\bnext\b/.test(x.cls)) && !/Room \d of/.test(v.now), [v.now, v.rooms.map((x) => x.cls)]);
   // 7. the run ends
   await setStates(page, {}); v = await read(page);
   check('run over: no next, no cleaning room, the queue is gone', !v.rooms.some((x) => /\bnext\b|\bact\b/.test(x.cls)) && !v.now && v.robot, v.rooms);

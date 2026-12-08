@@ -301,7 +301,12 @@ const VacuumExt = {
     if (sig === S0.sig) return; S0.sig = sig;
     const ph = S0.ph = this._vcPhase();
     // the rooms Oriel sent: kept while the run lasts, gone once it is over
-    if (S0.queue) { if (ph.run) S0.queue.seen = true; else if (S0.queue.seen || Date.now() - S0.queue.t > 120000) S0.queue = null; }
+    if (S0.queue) {
+      const q = S0.queue, pr = this.num(c.progress), qi = q.names.indexOf(this._vcRoom());
+      if (!ph.run) { if (q.seen || Date.now() - q.t > 120000) S0.queue = null; }
+      else if (pr !== null && q.prog !== undefined && pr < q.prog - 20) S0.queue = null; /* progress started again: a different run */
+      else { q.seen = true; if (pr !== null) q.prog = Math.max(q.prog === undefined ? 0 : q.prog, pr); if (ph.cleaningNow && qi > q.hi) q.hi = qi; } /* the furthest room reached: rooms before it are done */
+    }
     S0.can = !ph.run && ph.key !== 'unavail';
     if (!S0.can) S0.sel = [];
     [this._vcLeftDraw, this._vcArtDraw, this._vcNowDraw, this._vcRoomsDraw, this._vcBarDraw, this._vcF1Draw].forEach((fn) => {
@@ -431,7 +436,7 @@ const VacuumExt = {
     if (!this._vcRoomsOn()) return;
     const list = this._vcRoomList(); rg.classList.toggle('hide', !list.length);
     const room = this._vcRoom(), q = S0.queue, ord = roomOrder(S0.sel, list);
-    const cur = q ? q.names.indexOf(room) : -1;
+    const cur = q ? Math.max(q.hi, q.names.indexOf(room)) : -1;
     rg.innerHTML = list.map((r) => {
       const act = ph.cleaningNow && r.name === room, qi = q ? q.ids.indexOf(r.id) : -1, nxt = !act && qi >= 0 && qi > cur && ph.run;
       const pi = S0.can ? ord.indexOf(r.id) : -1, num = pi >= 0 ? pi + 1 : ph.run && qi >= 0 ? qi + 1 : 0;
@@ -581,7 +586,7 @@ const VacuumExt = {
       calls.push(['dreame_vacuum', 'vacuum_clean_segment', { entity_id: c.entity, segments: ids }]);
       this._vcAsk({ title: t('clean_q', { label: names.reduce((a, x) => (a ? t('x_then_y', { x: a, y: x }) : x), '') }),
         text: modeTxt ? t('clean_rooms_mode', { name, mode: modeTxt }) : t(ids.length > 1 ? 'clean_rooms_text' : 'clean_room_text', { name }),
-        label: S.clean, calls, msg: t('starting_x', { x: names.join(', ') }), mode: want, after: () => { S0.queue = { ids, names, t: Date.now(), seen: false }; } });
+        label: S.clean, calls, msg: t('starting_x', { x: names.join(', ') }), mode: want, after: () => { S0.queue = { ids, names, t: Date.now(), seen: false, hi: -1 }; } });
       return;
     }
     const cs = c.clean_script || {};
