@@ -82,7 +82,8 @@ const CSS = `
 #enNote{left:416px;top:458px;width:524px;font-size:12px;text-align:center;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 /* battery */
 #enBatC{left:956px;top:84px;width:300px;height:380px;padding:16px 18px;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
-#enBatC .art{position:absolute;right:8px;top:4px;pointer-events:none}
+#enBatC .art{position:absolute;right:10px;top:8px;width:104px;height:120px;pointer-events:none}
+#enBatC .bhd{min-height:116px;display:flex;flex-direction:column;align-items:flex-start;flex:none} /* keeps the bar below the drawing */
 #enBatC .big{font-size:42px;font-weight:200;line-height:1;margin-top:4px;width:max-content}
 #enBatC .big em{color:rgba(var(--oriel-on-dark),.6)}
 #enBState{align-self:flex-start;margin-top:8px;background:rgba(var(--oriel-on-dark),.12);color:rgb(var(--oriel-on-dark));max-width:150px;overflow:hidden;text-overflow:ellipsis}
@@ -93,7 +94,7 @@ const CSS = `
 #enBatC .sbl b{font-weight:400;color:rgb(var(--oriel-on-dark))}
 #enEst{font-size:12.5px;line-height:1.3;margin-top:6px;color:rgb(var(--oriel-accent));min-height:16px;flex:none}
 #enPacks{display:flex;flex-direction:column;flex:none}
-#enBatC .pk{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;border-radius:14px;background:rgba(var(--oriel-on-dark),.07);border:1px solid rgba(var(--oriel-on-dark),.1);padding:4px 12px;margin-top:5px;cursor:pointer;min-height:36px;box-sizing:border-box}
+#enBatC .pk{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;border-radius:14px;background:rgba(var(--oriel-on-dark),.07);border:1px solid rgba(var(--oriel-on-dark),.1);padding:3px 12px;margin-top:5px;cursor:pointer;min-height:36px;box-sizing:border-box}
 #enBatC .pk b{font-weight:400;font-size:13px}
 #enBatC .pk .p{font-size:18px;font-weight:200;text-align:right}
 #enBatC .pk small{grid-column:1/-1;font-size:12px;color:rgba(var(--oriel-on-dark),.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -156,9 +157,9 @@ const HTML = (c) => `<div id="enWrap">
   <div id="enNote" class="abs deco">${esc(S.grid_derived_note)}</div>
   <div id="enBatC" class="abs dark">
     ${battArt()}
-    <div class="lab">${esc(S.battery)}</div>
+    <div class="bhd"><div class="lab">${esc(S.battery)}</div>
     <div class="big tap" id="enBBig"><span id="enBSoc">–</span><em>%</em></div>
-    <span class="pill" id="enBState"></span>
+    <span class="pill" id="enBState"></span></div>
     <div class="sbar"><i id="enBFill"></i><u id="enBRes"></u></div>
     <div class="sbl"><span id="enBResT"></span><span id="enBKwh"></span></div>
     <div id="enEst"></div>
@@ -361,8 +362,8 @@ const EnergyExt = {
     const val = (v) => (v === null ? '–' : k2(v)) + '<em>kW</em>';
     $('enVHouse').innerHTML = val(H); zero($('enVHouse'));
     // surplus
-    const sur = f.s2g > T && E.has.sol; $('enSur').classList.toggle('hide', !sur);
-    if (sur) $('enSur').lastChild.textContent = t('en_surplus', { v: k2(f.s2g) });
+    const sur = f.spare > T && E.has.sol; $('enSur').classList.toggle('hide', !sur);
+    if (sur) $('enSur').lastChild.textContent = t('en_surplus', { v: k2(f.spare) });
     // solar card
     $('enVSol').innerHTML = val(S0); zero($('enVSol'));
     const gen = S0 !== null && S0 > T;

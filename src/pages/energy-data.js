@@ -5,7 +5,7 @@ const T = 0.05; /* kW under this counts as nothing */
 const pos = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 
 /* solar, house: kW (null when unknown); battery: kW, + charging; grid: kW, + importing.
-   Returns each flow in kW and the share of the house's supply from each source (0..1, adding to 1 when the house draws). */
+   Returns each flow in kW, the spare solar going to the grid, and each source's share of the house's use (0..1; they add to 1 when every source is known). */
 export function flowSplit({ solar, house, battery, grid }) {
   const s = pos(solar), h = pos(house), b = Number.isFinite(battery) ? battery : 0, g = Number.isFinite(grid) ? grid : 0;
   const s2h = Math.min(s, h);
@@ -14,9 +14,10 @@ export function flowSplit({ solar, house, battery, grid }) {
   const b2h = b < 0 ? Math.min(-b, Math.max(h - s2h, 0)) : 0;
   const g2h = g > 0 ? Math.min(g, Math.max(h - s2h - b2h, 0)) : 0;
   const h2b = Math.max(b - s2b, 0); /* charging the battery from the grid, through the house's connection */
-  const sup = s2h + b2h + g2h;
-  const shares = sup > T / 10 ? { solar: s2h / sup, battery: b2h / sup, grid: g2h / sup } : { solar: 0, battery: 0, grid: 0 };
-  return { s2h, s2b, s2g, b2h, g2h, h2b, shares };
+  const spare = Math.min(s2g, Math.max(s - s2h - s2b, 0)); /* the part of the export that is solar (a battery can export too) */
+  const sup = s2h + b2h + g2h, all = Math.max(sup, h); /* a source with no sensor leaves part of the house unaccounted: that part has no share */
+  const shares = all > T / 10 ? { solar: s2h / all, battery: b2h / all, grid: g2h / all } : { solar: 0, battery: 0, grid: 0 };
+  return { s2h, s2b, s2g, spare, b2h, g2h, h2b, shares };
 }
 
 /* kW from a state object: W, kW or MW by its unit */

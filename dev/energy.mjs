@@ -110,6 +110,28 @@ const read = (page) => page.evaluate(() => {
   await page.close();
 }
 
+// ---- a full battery card: two packs, charged and discharged today, warranty cycles, a two-line estimate
+{
+  const cfg = structuredClone(base); const B = cfg.energy.battery;
+  B.warranty_cycles = 6000; B.packs = [{ name: 'Pack 1', soc: 'sensor.p1_soc', health: 'sensor.p1_soh', cycles: 'sensor.p1_cyc', temperature: 'sensor.p1_t' }, { name: 'Pack 2', soc: 'sensor.p2_soc', health: 'sensor.p2_soh', cycles: 'sensor.p2_cyc', temperature: 'sensor.p2_t' }];
+  cfg.energy.today.battery_charged = 'sensor.bat_in_today'; cfg.energy.today.battery_discharged = 'sensor.bat_out_today';
+  const n = (v, u) => st(v, { unit_of_measurement: u || '' });
+  const states = { 'sensor.battery_power': st(-510, W()), 'sensor.bat_in_today': n(10, 'kWh'), 'sensor.bat_out_today': n(3.2, 'kWh'),
+    'sensor.p1_soc': n(86, '%'), 'sensor.p1_soh': n(98, '%'), 'sensor.p1_cyc': n(325), 'sensor.p1_t': n(14, '°C'), 'sensor.p2_soc': n(87, '%'), 'sensor.p2_soh': n(98, '%'), 'sensor.p2_cyc': n(325), 'sensor.p2_t': n(15, '°C') };
+  const { page, errors } = await open({ cfg, states });
+  const o = await page.evaluate(() => {
+    const r = document.querySelector('oriel-shell').shadowRoot, c = r.getElementById('enBatC'), cb = c.getBoundingClientRect(), R = (e) => e.getBoundingClientRect();
+    const art = R(c.querySelector('.art')), bar = R(c.querySelector('.sbar')), kwh = R(r.getElementById('enBKwh'));
+    const rows = [...c.children].filter((e) => !e.classList.contains('art') && !e.classList.contains('hide') && e.getClientRects().length);
+    return { artOverBar: art.bottom > bar.top + 0.5 && art.left < bar.right, artOverKwh: art.bottom > kwh.top + 0.5 && art.left < kwh.right,
+      outside: rows.filter((e) => R(e).bottom > cb.bottom - 8).map((e) => e.id || e.className) };
+  });
+  check('full battery card: the drawing stays above the reserve bar and its kWh', !o.artOverBar && !o.artOverKwh, o);
+  check('full battery card: every row is inside the card', o.outside.length === 0, o.outside);
+  check('full battery card: no errors', errors.length === 0, errors.join('; '));
+  await page.close();
+}
+
 // ---- Energy settings call fails: falls back, no crash
 {
   const { page, errors } = await open({ prefs: true });

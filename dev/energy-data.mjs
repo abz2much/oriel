@@ -36,6 +36,19 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
   check('grid charging the battery: house to battery 2.0, house all grid', near(f.h2b, 2.0) && near(f.shares.grid, 1), f);
 }
 
+{
+  // battery force-exporting at night: the export is not spare solar
+  const f = flowSplit({ solar: 0, house: 0.4, battery: -3, grid: -2.6 });
+  check('battery export at night: no spare solar', f.spare === 0, f);
+  const d = flowSplit({ solar: 3.4, house: 0.6, battery: 1.5, grid: -1.3 });
+  check('day: spare solar is the solar export', near(d.spare, 1.3), d);
+}
+{
+  // no grid sensor: solar 1 of a 3 kW house; the unknown rest has no share
+  const f = flowSplit({ solar: 1, house: 3, battery: null, grid: null });
+  check('no grid sensor: solar is a third of the house, not all of it', Math.abs(f.shares.solar - 1 / 3) < 1e-6 && f.shares.grid === 0, f.shares);
+}
+
 // ---- consumers
 const st = (v, a) => ({ state: String(v), attributes: a || {} });
 const hass = {
