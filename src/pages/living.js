@@ -4,8 +4,8 @@ import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { clamp, isEnt, esc, el } from '../util.js';
-import { LIGHT, WHITES, COLOURS, SCENE } from '../theme/fixed.js';
-import { badgeInk, badgeText, nowInfo, autoPop } from './living-data.js';
+import { LIGHT, WHITES, COLOURS, SCENE, SEC } from '../theme/fixed.js';
+import { sceneActive, badgeInk, badgeText, nowInfo, autoPop } from './living-data.js';
 
 const P = {
   alloff: 'M12 3v8M7 6.5a7 7 0 1010 0', back: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
@@ -123,7 +123,8 @@ const CSS = `
 .ot{min-height:64px;border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;cursor:pointer;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 .ot .ic{width:22px;height:22px;color:rgb(var(--oriel-ink));flex:none}.ot div{min-width:0}.ot b{font-weight:500;color:rgb(var(--oriel-ink));font-size:13px;display:block;white-space:nowrap}
 .ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.ot.open{background:rgb(var(--oriel-bad-bg));border-color:rgb(var(--oriel-bad-line))}.ot.open b{color:rgb(var(--oriel-bad-ink))}
+.ot.open{box-shadow:inset 0 0 0 1.5px var(--lr-amber)}.ot.open .ic{color:var(--lr-amber)}.ot.open b{color:var(--lr-amber-ink)}
+#lrChips #lrOpenChip.open{background:var(--lr-amber);color:#2a1704;border-color:transparent}
 #lrBg{display:grid;gap:8px}
 .bt{min-height:64px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}.bt .ic{width:20px;height:20px}
 #lrPanel .lab{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-bottom:4px}
@@ -201,7 +202,7 @@ const LivingExt = {
 
   _lvBuild($) {
     const c = this._lvc = this._c.living;
-    const L = this._lv = { sel: -1, sc: null, scAt: 0, $, seq: -1, npPrev: undefined, npArmed: true, opener: null };
+    const L = this._lv = { sel: -1, $, seq: -1, npPrev: undefined, npArmed: true, opener: null };
     const lights = c.lights.filter((l) => l && isEnt(l.entity));
     const devices = c.streamers.devices.filter((d) => d && (isEnt(d.media_player) || isEnt(d.remote)));
     const tv = c.tv || {}, sp = c.speaker || {}, mm = c.movie_mode || {};
@@ -247,7 +248,6 @@ const LivingExt = {
     $('lrNpVm').addEventListener('click', () => step(-5)); $('lrNpVp').addEventListener('click', () => step(5));
     $('lrNpVol').classList.toggle('hide', !isEnt(sp.media_player));
     $('lrSeg').innerHTML = '<i></i>'.repeat(10);
-    $('lrMuteS').textContent = sp.label || '';
     $('lrMute').addEventListener('click', () => {
       const s = this.st(sp.media_player), m = !this.ov('mute', !!(s && s.attributes.is_volume_muted));
       this.override('mute', m, 2500); this.call('media_player', 'volume_mute', { entity_id: sp.media_player, is_volume_muted: m }); this._updateLiving();
@@ -407,16 +407,16 @@ const LivingExt = {
       this.override('sc:' + s.helper, this.sv(s.helper) !== 'on', 3000);
       this.call('input_boolean', 'toggle', { entity_id: s.helper });
     } else if (this._lvSceneOn(s)) {
-      L.sc = null;
+      this.override('scn:' + s.scene, false, 4000);
       L.lights.filter((l) => L.offIds.includes(l.entity)).forEach((l) => this._lvSet(l, { on: false }));
       this.call('light', 'turn_off', { entity_id: L.offIds });
-    } else { L.sc = s.scene; L.scAt = Date.now(); this.call('scene', 'turn_on', { entity_id: s.scene }); }
+    } else { this.override('scn:' + s.scene, true, 4000); this.call('scene', 'turn_on', { entity_id: s.scene }); }
     this._updateLiving();
   },
   _lvSceneOn(s) {
     if (isEnt(s.helper)) return this.ov('sc:' + s.helper, this.sv(s.helper) === 'on');
-    const L = this._lv;
-    return L.sc === s.scene && (Date.now() - L.scAt < 4000 || L.offIds.some((id) => this.sv(id) === 'on'));
+    /* a plain scene: on while its lights still look as the scene left them (works after a reload); a tap holds the answer for 4 s */
+    return this.ov('scn:' + s.scene, sceneActive(this.st(s.scene), (this._h && this._h.states) || {}, Date.now()));
   },
   // the streamer being controlled: whichever the selector helper points at, else the first
   _lvDev() {
@@ -457,13 +457,14 @@ const LivingExt = {
     // openings
     let open = 0;
     L.open.forEach(({ o, d, b }) => { const s = this.sv(o.entity), on = s === 'on'; if (on) open++; d.classList.toggle('open', on); b.textContent = s === undefined || s === 'unavailable' || s === 'unknown' ? '–' : (on ? S.is_open : S.closed); });
-    const oc = $('lrOpenChip'); oc.lastChild.textContent = open ? t('n_open', { n: open }) : S.all_closed; oc.style.background = open ? 'rgb(var(--oriel-bad-bg))' : ''; oc.style.borderColor = open ? 'rgb(var(--oriel-bad-line))' : '';
+    const oc = $('lrOpenChip'); oc.lastChild.textContent = open ? t('n_open', { n: open }) : S.all_closed; oc.classList.toggle('open', !!open);
+    const pal = this._dark ? SEC.dark : SEC.light; this._lvPg.style.setProperty('--lr-amber', pal.amber); this._lvPg.style.setProperty('--lr-amber-ink', pal.amberInk); /* open means amber, as on Security */
     // sound
     const so = this.st(sp.media_player);
     this._lvVol(); if (!so) { $('lrVv').textContent = '–'; $('lrNpVv').textContent = '–'; }
     $('lrSpk').textContent = (sp.label || (isEnt(sp.media_player) ? this.name(sp.media_player) : S.sound)) + (so && so.attributes.source ? ' · ' + so.attributes.source : '');
     const af = this.sv(sp.audio_format); $('lrFmt').textContent = af && !['unknown', 'unavailable'].includes(af) ? af : '–';
-    const mu = this.ov('mute', !!(so && so.attributes.is_volume_muted)); $('lrMute').classList.toggle('on', mu);
+    const mu = this.ov('mute', !!(so && so.attributes.is_volume_muted)); $('lrMute').classList.toggle('on', mu); $('lrMuteS').textContent = so ? (mu ? S.muted : S.on) : '–';
     const nt = this.ov('night', this.sv(sp.night_sound) === 'on'); $('lrNight').classList.toggle('on', nt); $('lrNight').querySelector('small').textContent = nt ? S.on : S.off;
     // scenes
     L.scenes.forEach(({ s, b }) => b.classList.toggle('on', !!this._lvSceneOn(s)));

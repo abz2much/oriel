@@ -207,6 +207,32 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await s.page.close();
 }
 
+// ---- 7. review fixes: scenes remember being on, open doors in amber, mute shows its state
+{
+  const T = Date.now(), at = (ms) => ({ last_changed: iso(ms), last_updated: iso(ms) });
+  const ids = ['light.living_room_ceiling', 'light.living_room_lamp'];
+  const sc = Object.assign({}, { 'scene.relax': Object.assign({ entity_id: 'scene.relax', state: iso(T - 60e3), attributes: { entity_id: ids, friendly_name: 'Relax' } }, at(T - 60e3)) },
+    { 'light.living_room_ceiling': Object.assign({ entity_id: ids[0], state: 'on', attributes: { brightness: 200 } }, at(T - 59e3)), 'light.living_room_lamp': Object.assign({ entity_id: ids[1], state: 'off', attributes: {} }, at(T - 58e3)) });
+  const { page, errors } = await open(base(), sc);
+  const on = () => sr(page, (r) => [...r.querySelectorAll('#lrSg .sc')].map((b) => b.classList.contains('on')));
+  check('scene: Relax, run a minute ago and untouched since, shows on after a reload', JSON.stringify(await on()) === '[true,false]', await on());
+  await setState(page, 'light.living_room_ceiling', 'on', { brightness: 90 });
+  check('scene: a manual change to one of its lights turns it off', JSON.stringify(await on()) === '[false,false]', await on());
+  check('scene checks: no errors', errors.length === 0, errors);
+  const mute = () => sr(page, (r) => r.getElementById('lrMuteS').textContent);
+  const m1 = await mute(); await setState(page, 'media_player.living_room_speaker', 'on', { is_volume_muted: true }); const m2 = await mute();
+  check('mute tile says On, then Muted', m1 === 'On' && m2 === 'Muted', [m1, m2]);
+  await page.close();
+  for (const theme of ['classic', 'midnight-signal']) {
+    const c = base(); c.general = Object.assign({}, c.general, { theme });
+    const o = await open(c, E('binary_sensor.patio_door', 'on', {}));
+    const v = await sr(o.page, (r) => { const e = r.host || document.querySelector('oriel-shell'); return { dark: document.querySelector('oriel-shell')._dark, chip: getComputedStyle(r.getElementById('lrOpenChip')).backgroundColor }; });
+    const want = v.dark ? 'rgb(240, 162, 74)' : 'rgb(210, 122, 18)';
+    check(`open door chip is the Security amber (${theme}, ${v.dark ? 'dark' : 'light'})`, v.chip === want, v);
+    await o.page.close();
+  }
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));
