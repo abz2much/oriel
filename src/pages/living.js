@@ -532,8 +532,9 @@ const LivingExt = {
     L.apps.forEach(({ a, b }) => b.classList.toggle('on', !!run && run.name === a.name));
     this._lvRoom(mm);
     // the player opens by itself when playback starts while this page shows (not on arriving, never over another pop-up or the clock)
-    const cur = st ? (alive(st) ? st.state : 'off') : undefined;
-    if (L.seq !== this._pageSeq) { L.seq = this._pageSeq; L.npPrev = cur; L.npArmed = cur !== 'playing' && cur !== 'paused'; }
+    const cur = st ? st.state : undefined;
+    /* a fresh visit, or a switch to another streamer, is not a playback start: take the state as it is */
+    if (L.seq !== this._pageSeq || L.npDev !== dev0) { L.seq = this._pageSeq; L.npDev = dev0; L.npPrev = cur; L.npArmed = cur !== 'playing' && cur !== 'paused'; }
     const ap2 = autoPop(L.npPrev, cur, L.npArmed); L.npPrev = cur; L.npArmed = ap2.armed;
     if (ap2.open && !(this._arBlocked && this._arBlocked())) this._lvPop('lrNp', true);
   },

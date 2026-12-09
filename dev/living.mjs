@@ -198,6 +198,14 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await setState(page, 'media_player.streamer', 'playing');
   await page.evaluate(() => document.querySelector('oriel-shell')._setPage('living')); await page.waitForTimeout(250);
   check('auto: playback that started on another page does not pop up on arrival', !(await shown(page, 'lrNp')));
+  await setState(page, 'media_player.streamer', 'playing'); await sr(page, (r) => r.getElementById('lrNp').classList.remove('show'));
+  await setState(page, 'media_player.streamer', 'unavailable'); await setState(page, 'media_player.streamer', 'playing');
+  check('auto: after closing, a drop-out (unavailable) and back does not reopen it', !(await shown(page, 'lrNp')));
+  await setState(page, 'media_player.streamer', 'idle'); await setState(page, 'media_player.shield', 'playing', { app_id: 'com.example.app1' });
+  await click(page, '#lrDv button', 1);
+  check('auto: switching to a streamer that is already playing does not open it', !(await shown(page, 'lrNp')));
+  await setState(page, 'input_select.tv_remote', 'Shield'); await setState(page, 'media_player.shield', 'paused'); await setState(page, 'media_player.shield', 'off'); await setState(page, 'media_player.shield', 'playing');
+  check('auto: then a new playback on that streamer opens it', await shown(page, 'lrNp'));
   check('auto: no errors', errors.length === 0, errors);
   await page.close();
   // a stale app on an off streamer

@@ -52,8 +52,8 @@ export function nowInfo(st, now) {
   return { title, artist: a.media_artist || a.media_series_title || '', art: a.entity_picture || '', pos: pos == null ? null : Math.round(pos), dur };
 }
 
-const REST = ['off', 'idle', 'standby', 'unavailable', 'unknown'];
-/* opens once per playback; closing keeps it shut until the player stops (not pauses) and starts again */
+const REST = ['off', 'idle', 'standby'];
+/* opens once per playback; closing keeps it shut until the player stops (not pauses, not a brief unavailable or unknown) and starts again */
 export function autoPop(prev, cur, armed) {
   if (cur === 'playing' && prev !== 'playing' && armed) return { open: true, armed: false };
   if (cur === undefined || REST.includes(cur)) return { open: false, armed: true };
