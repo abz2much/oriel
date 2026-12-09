@@ -404,6 +404,7 @@ export class OrielShell extends HTMLElement {
     const pg = this._pages && this._pages[key]; if (!pg) return;
     const prev = this._page; /* opts.auto: auto rotation moved the page (a person did not) */
     this._page = key;
+    if (prev !== key) this._pageSeq = (this._pageSeq || 0) + 1; /* lets a page tell a fresh visit from an update */
     this._phoneMark();
     Object.keys(this._pages).forEach((k) => this._pages[k].el.classList.toggle('off', k !== key));
     this.$('rail').querySelectorAll('a[data-k]').forEach((a) => { const on = a.dataset.k === key; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });

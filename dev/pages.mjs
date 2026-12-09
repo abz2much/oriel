@@ -169,21 +169,20 @@ for (const n of [1, 2, 4]) {
     'media_player.tv': { entity_id: 'media_player.tv', state: 'off', attributes: { friendly_name: 'TV', source: 'HDMI 1' } },
   };
   const read = (page) => sr(page, (r) => {
-    const tile = (n) => [...r.querySelectorAll('#lrDv .dv')].find((d) => d.textContent.includes(n));
+    const tile = (n) => [...r.querySelectorAll('#lrDv button')].find((d) => d.textContent.includes(n));
     const sh = tile('Shield'), st = tile('Streamer');
-    return { appsOn: r.querySelectorAll('#lrAg .at.on').length, run: r.getElementById('lrAp').classList.contains('run'), title: r.getElementById('lrNowT').textContent, sub: r.getElementById('lrNowSub').textContent,
+    return { appsOn: r.querySelectorAll('#lrAg .at.on').length, run: r.getElementById('lrNow').classList.contains('run'), title: r.getElementById('lrNowT').textContent, sub: r.getElementById('lrNowSub').textContent,
       hdOn: r.querySelectorAll('#lrHd button.on').length, tvAct: r.getElementById('lrTvP').classList.contains('act'),
-      sh: { on: sh.classList.contains('on'), cur: sh.classList.contains('cur'), txt: sh.querySelector('small').textContent, pressed: sh.getAttribute('aria-pressed'), tick: getComputedStyle(sh.querySelector('.ck')).display },
-      st: { on: st.classList.contains('on'), cur: st.classList.contains('cur'), txt: st.querySelector('small').textContent, pressed: st.getAttribute('aria-pressed') } };
+      sh: { run: sh.classList.contains('run'), pressed: sh.getAttribute('aria-pressed') }, st: { run: st.classList.contains('run'), pressed: st.getAttribute('aria-pressed') } };
   });
   const a = await open(cfg, off); await go(a.page, 'living');
   const o = await read(a.page);
   check('living, all off: no app tile glows and Now Playing says nothing is running (stale activity and app_id ignored)', o.appsOn === 0 && !o.run && o.title === 'Nothing running', JSON.stringify(o));
-  check('living, all off: selected Shield shows "Off" with an outline and a tick, not the green "Active"', !o.sh.on && o.sh.cur && o.sh.txt === 'Off' && o.sh.pressed === 'true' && o.sh.tick !== 'none' && !o.st.on && !o.st.cur && o.st.pressed === 'false', JSON.stringify(o.sh));
+  check('living, all off: Shield is the selected one in the switch, neither shows as running', !o.sh.run && o.sh.pressed === 'true' && !o.st.run && o.st.pressed === 'false', JSON.stringify([o.sh, o.st]));
   check('living, all off: no HDMI input is highlighted from a stale source, TV button not active, line says TV off', o.hdOn === 0 && !o.tvAct && /TV off/.test(o.sub) && /Shield · Off/.test(o.sub), JSON.stringify([o.hdOn, o.tvAct, o.sub]));
-  await sr(a.page, (r) => [...r.querySelectorAll('#lrDv .dv')].find((d) => d.textContent.includes('Streamer')).click());
+  await sr(a.page, (r) => [...r.querySelectorAll('#lrDv button')].find((d) => d.textContent.includes('Streamer')).click());
   const sel = await a.page.evaluate(() => window.__calls.filter((c) => c[0] === 'input_select'));
-  check('living: tapping a streamer tile still selects it', sel.length === 1 && sel[0][2].option === 'Streamer' && sel[0][2].entity_id === 'input_select.tv_remote', JSON.stringify(sel));
+  check('living: tapping a streamer in the switch selects it', sel.length === 1 && sel[0][2].option === 'Streamer' && sel[0][2].entity_id === 'input_select.tv_remote', JSON.stringify(sel));
   check('living, all off: no errors', a.errors.length === 0, a.errors.join(' | ')); await a.page.close();
   // many apps: every card grows to its content (nothing runs past its padding or off the screen's bottom edge unless the page scrolls)
   const many = JSON.parse(JSON.stringify(cfg));
@@ -191,34 +190,29 @@ for (const n of [1, 2, 4]) {
   const c = await open(many, off); await go(c.page, 'living');
   const tight = await sr(c.page, (r) => [...r.querySelectorAll('#lrScroll .abs')].filter((card) => {
     const cr = card.getBoundingClientRect(), pb = parseFloat(getComputedStyle(card).paddingBottom) || 0; let mx = 0;
-    card.querySelectorAll('*').forEach((d) => { if (d.closest('svg') || getComputedStyle(d).position === 'absolute') return; const q = d.getBoundingClientRect(); if (q.height && q.bottom > mx) mx = q.bottom; });
+    card.querySelectorAll('*').forEach((d) => { if (d.closest('svg') || d.closest('#lrAg') || getComputedStyle(d).position === 'absolute') return; const q = d.getBoundingClientRect(); if (q.height && q.bottom > mx) mx = q.bottom; });
     return mx > cr.bottom - pb + 1;
   }).map((card) => card.id));
   const sc = await sr(c.page, (r) => { const e = r.getElementById('lrScroll'); return [e.scrollHeight, e.clientHeight, [...r.querySelectorAll('#lrAg .at')].length]; });
-  check('living, 13 apps: no card has content past its padding, all 13 tiles are there, the page can scroll if the columns are taller', tight.length === 0 && sc[2] === 13, JSON.stringify([tight, sc])); await c.page.close();
+  check('living, 13 apps: no card has content past its padding, all 13 tiles are there, the page itself does not scroll (the apps grid does)', tight.length === 0 && sc[2] === 13 && sc[0] <= sc[1], JSON.stringify([tight, sc])); await c.page.close();
   const on = Object.assign({}, off, {
     'media_player.shield': { entity_id: 'media_player.shield', state: 'playing', attributes: { friendly_name: 'Shield', app_id: 'com.example.video', app_name: 'Video' } },
     'remote.shield': { entity_id: 'remote.shield', state: 'on', attributes: { current_activity: 'com.example.video' } },
     'media_player.tv': { entity_id: 'media_player.tv', state: 'on', attributes: { friendly_name: 'TV', source: 'HDMI 1' } } });
   const b = await open(cfg, on); await go(b.page, 'living');
   const n = await read(b.page);
-  check('living, Shield on: Video glows, tile green with "Active", HDMI 1 and TV button active', n.appsOn === 1 && n.run && n.title === 'Video' && n.sh.on && !n.sh.cur && n.sh.txt === 'Active' && n.hdOn === 1 && n.tvAct, JSON.stringify(n));
+  check('living, Shield on: Video glows, Shield shows as running, HDMI 1 and TV button active', n.appsOn === 1 && n.run && n.title === 'Video' && n.sh.run && n.hdOn === 1 && n.tvAct, JSON.stringify(n));
   await b.page.close();
-  // streamer row above Apps (outside the Lights card), with 0 / 1 / 2 / 3 devices
+  // the streamer switch in the Watch header: hidden with 0 or 1 streamers, one button each with 2 or 3, inside the card
   const dvs = (n) => Array.from({ length: n }, (_, i) => ({ name: 'Stream ' + (i + 1), option: 'S' + (i + 1), media_player: 'media_player.s' + (i + 1), remote: 'remote.s' + (i + 1), launch: 'android' }));
-  const geo = (page) => sr(page, (r) => {
-    const row = r.getElementById('lrDv'), q = (id) => r.getElementById(id).getBoundingClientRect(), tiles = [...row.querySelectorAll('.lt')];
-    const bx = tiles.map((t) => t.getBoundingClientRect());
-    return { hidden: row.classList.contains('hide'), inLights: r.querySelectorAll('#lrLights .dv').length, n: tiles.length, above: q('lrDv').bottom <= q('lrApps').top && q('lrDv').top >= q('lrNow').bottom,
-      rowW: Math.round(q('lrDv').width), widths: bx.map((t) => Math.round(t.width)), tops: bx.map((t) => Math.round(t.top)), h: bx.map((t) => Math.round(t.height)), over: bx.some((t) => t.right > q('lrDv').right + 1),
-      fits: tiles.every((t) => { const nm = t.querySelector('.nm'); return nm.scrollWidth <= nm.clientWidth + 1 && nm.getBoundingClientRect().bottom <= t.getBoundingClientRect().bottom - 5; }) };
-  });
   for (const n of [0, 1, 2, 3]) {
     const k = JSON.parse(JSON.stringify(cfg)); k.living.streamers = { selector: 'input_select.tv_remote', devices: dvs(n) };
     const st = Object.assign({}, off, { 'input_select.tv_remote': { entity_id: 'input_select.tv_remote', state: 'S1', attributes: {} } });
-    const g = await open(k, st); await go(g.page, 'living'); const o2 = await geo(g.page);
-    const ok = n === 0 ? o2.hidden && o2.n === 0 : !o2.hidden && o2.n === n && o2.inLights === 0 && o2.above && !o2.over && new Set(o2.tops).size === 1 && o2.h.every((h) => h >= 62) && o2.fits && o2.widths.every((w) => Math.abs(w - (o2.rowW - 6 * (n - 1)) / n) <= 1);
-    check(`living, ${n} streamer${n === 1 ? '' : 's'}: ${n ? 'row sits between Now Playing and Apps, not in Lights, ' + (n === 1 ? 'one wide tile' : n + ' equal tiles on one line') + ', text fits, tiles at least 62px' : 'row hidden'}`, ok && g.errors.length === 0, JSON.stringify(o2) + g.errors.join('|'));
+    const g = await open(k, st); await go(g.page, 'living');
+    const o2 = await sr(g.page, (r) => { const row = r.getElementById('lrDv'), w = r.getElementById('lrWatch').getBoundingClientRect(), bs = [...row.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      return { hidden: row.classList.contains('hide'), n: bs.length, inside: bs.every((b) => b.left >= w.left && b.right <= w.right && b.top >= w.top), oneLine: new Set(bs.map((b) => Math.round(b.top))).size <= 1 }; });
+    const ok = n < 2 ? o2.hidden : !o2.hidden && o2.n === n && o2.inside && o2.oneLine;
+    check(`living, ${n} streamer${n === 1 ? '' : 's'}: ${n < 2 ? 'no switch' : n + ' buttons on one line in the Watch header'}`, ok && g.errors.length === 0, JSON.stringify(o2) + g.errors.join('|'));
     await g.page.close();
   }
   // lights grid: odd count -> last tile spans both columns; even stays two columns; the Sync box has no render and works as a colour light
@@ -231,19 +225,18 @@ for (const n of [1, 2, 4]) {
   const lightSt = { 'light.a': { entity_id: 'light.a', state: 'on', attributes: { brightness: 128, rgb_color: [255, 0, 0], color_mode: 'rgb' } }, 'light.b': { entity_id: 'light.b', state: 'off', attributes: {} },
     'light.c': { entity_id: 'light.c', state: 'off', attributes: {} }, 'switch.d': { entity_id: 'switch.d', state: 'off', attributes: {} },
     'light.sync_box_2': { entity_id: 'light.sync_box_2', state: 'off', attributes: { friendly_name: 'Sync Box', supported_color_modes: ['color_temp', 'rgb'], effect_list: ['Aurora', 'Party'], effect: null, color_mode: null, brightness: null, rgb_color: null, color_temp_kelvin: null } } };
-  const widths = (page) => sr(page, (r) => [...r.querySelectorAll('#lrLgrid .lt')].map((t) => Math.round(t.getBoundingClientRect().width)));
-  for (const [count, sync, last] of [[5, true, true], [4, false, false], [3, false, true], [1, false, true]]) {
-    const g = await open(lg(count, sync), Object.assign({}, off, lightSt)); await go(g.page, 'living'); const w = await widths(g.page);
-    const wide = w[w.length - 1] > w[0] * 1.9 || w.length === 1, rest = w.slice(0, -1).every((x) => x === w[0]);
-    check(`living, ${count} lights: ${last ? 'last tile spans both columns' : 'all tiles stay half width'}`, last ? wide && rest : w.every((x) => x === w[0]) && w[0] < 220, JSON.stringify(w)); await g.page.close();
+  const widths = (page) => sr(page, (r) => { const row = r.getElementById('lrLrow').getBoundingClientRect(); return [...r.querySelectorAll('#lrLgrid .lt')].map((t) => { const b = t.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.top), b.right <= row.right + 1]; }); });
+  for (const count of [5, 4, 1]) {
+    const g = await open(lg(count, count === 5), Object.assign({}, off, lightSt)); await go(g.page, 'living'); const w = await widths(g.page);
+    check(`living, ${count} light${count === 1 ? '' : 's'}: one row of equal tiles inside the band`, w.length === count && w.every((x) => Math.abs(x[0] - w[0][0]) <= 1 && x[1] === w[0][1] && x[2]), JSON.stringify(w)); await g.page.close();
   }
   {
     const g = await open(lg(5, true), Object.assign({}, off, lightSt)); await go(g.page, 'living');
     const t0 = await sr(g.page, (r) => { const t = [...r.querySelectorAll('#lrLgrid .lt')][4]; return { txt: t.querySelector('small').textContent, nm: t.querySelector('.nm span').textContent, tune: !!t.querySelector('.tune'), on: t.classList.contains('on') }; });
     check('living, Sync box (off, attributes null, no render): tile says Off, has a tune button, no errors', t0.txt === 'Off' && t0.nm === 'Sync box' && t0.tune && !t0.on && g.errors.length === 0, JSON.stringify([t0, g.errors]));
     await sr(g.page, (r) => [...r.querySelectorAll('#lrLgrid .lt')][4].querySelector('.tune').click());
-    const pn = await sr(g.page, (r) => ({ title: r.getElementById('lrPn').textContent, sel: [...r.querySelectorAll('#lrLgrid .lt')][4].classList.contains('sel'), hidden: r.getElementById('lrPanel').classList.contains('hide') }));
-    check('living, Sync box: the tune button opens the same tune panel (brightness, white, colour) for it', pn.title === 'Sync box' && pn.sel && !pn.hidden, JSON.stringify(pn));
+    const pn = await sr(g.page, (r) => ({ title: r.getElementById('lrPn').textContent, sel: [...r.querySelectorAll('#lrLgrid .lt')][4].classList.contains('sel'), shown: r.getElementById('lrPanel').classList.contains('show') }));
+    check('living, Sync box: the tune button opens the same tune pop-up (brightness, white, colour) for it', pn.title === 'Sync box' && pn.sel && pn.shown, JSON.stringify(pn));
     await sr(g.page, (r) => { r.querySelectorAll('#lrPb button')[2].click(); r.querySelectorAll('#lrPc button')[0].click(); });
     const cs = await g.page.evaluate(() => window.__calls.filter((c) => c[2] && c[2].entity_id === 'light.sync_box_2'));
     check('living, Sync box: brightness 50% and a colour go to light.sync_box_2 as light.turn_on, never an effect', cs.length === 2 && cs.every((c) => c[0] === 'light' && c[1] === 'turn_on' && !('effect' in c[2])) && cs[0][2].brightness_pct === 50 && Array.isArray(cs[1][2].rgb_color), JSON.stringify(cs));
