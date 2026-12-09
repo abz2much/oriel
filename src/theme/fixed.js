@@ -52,6 +52,16 @@ export const WHITES = [['white_candle', 2200, '#ffb347'], ['white_warm', 2700, '
 export const COLOURS = [['col_red', '#e5483d'], ['col_orange', '#f08a2c'], ['col_yellow', '#f2cc2f'], ['col_green', '#6fbf4a'], ['col_teal', '#2fb5a8'], ['col_blue', '#3f7fe0'], ['col_violet', '#7a5ce0'], ['col_pink', '#e65fa6']];
 
 /* Camera tiles, the doorbell feed and their overlays. */
+/* Security page: amber means a person or something open on every theme (the owner's choice), deeper on light glass;
+   battery levels; the strip's dots ([fill, icon]) and the alarm shading. */
+export const SEC = {
+  dark: { amber: '#f0a24a', amberInk: '#f6b766', closed: '#6fd39a', here: '#a8e57f', crit: '#ff8a7a', low: '#f6b766', warn: '#e8d36a', ok: '#7fd9a3',
+    track: 'rgba(255,255,255,.12)', band: 'rgba(91,214,196,.2)', bandEdge: '#5bd6c4', door: ['#c9d1c6', '#1b241e'], shield: ['#5bd6c4', '#0d2a26'], cam: ['#f0a24a', '#2a1704'], bell: ['#e8d36a', '#2a2204'], hi: ['#ff6b5e', '#2a0704'], ring: '#1b241e' },
+  /* on light glass the words use the theme's ink; the colour stays in the bars, icons and dots */
+  light: { amber: '#d27a12', amberInk: 'rgb(var(--oriel-ink))', textInk: true, closed: '#2f6b3f', here: '#3d7a1f', crit: '#c0392b', low: '#d27a12', warn: '#c9a227', ok: '#3f8a55',
+    track: 'rgba(40,30,20,.12)', band: 'rgba(29,102,114,.16)', bandEdge: '#1d6672', door: ['#7d7368', '#fff'], shield: ['#1d6672', '#fff'], cam: ['#d27a12', '#2a1704'], bell: ['#9a7a00', '#fff'], hi: ['#b3261e', '#fff'], ring: '#fff' },
+};
+
 export const CAM = {
   tileA: '#4a423b', tileB: '#2a2420', video: '#0c0b0a', feed: '#1b1816', live: '#c0392b',
   text: '#fff', soft: 'rgba(255,255,255,.75)', chip: 'rgba(255,255,255,.18)', btn: 'rgba(255,255,255,.2)', btnLine: 'rgba(255,255,255,.35)',
@@ -136,4 +146,25 @@ export const VAC_DARK = {
     hatch: 'rgba(255,255,255,.08)', hatchEdge: 'rgba(255,255,255,.24)', led: '#e9b35c', steam: 'rgba(255,255,255,.65)', outline: 'rgba(255,255,255,.4)', text: '#f3eee8' },
   tint: { rampTop: 0.12, rampL: -0.12, rampR: -0.28, tray: 0.04, towerTop: 0.16, towerL: -0.22, towerR: -0.08,
     robotFoot: -0.7, robotSide: -0.35, robotTop: 0.08, robotEdge: 0.38, lidarSide: -0.4, lidarTop: -0.15 },
+};
+
+/* The Climate page (src/pages/climate-art.js): the thermostat dials, the small charts under them and the weather icons.
+   Heating orange and the cold blue mean the same in every theme; the idle ring uses the theme's accent. */
+export const CLIMATE = {
+  dark: {
+    track: 'rgba(255,255,255,.12)', heat: '#ffb35c', idle: 'rgb(var(--oriel-accent))', off: 'rgba(var(--oriel-ink),.35)', cold: '#6db3f2',
+    tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
+    knob: '#f6f3ee', dot: '#14110f', face: 'rgba(0,0,0,.18)', outside: 'rgba(var(--oriel-ink),.55)', band: 'rgba(255,179,92,.16)', glow: 'rgba(255,150,60,.28)',
+    ringHeat: '#ffb35c', ringIdle: 'rgb(var(--oriel-accent))', ringOff: 'rgba(var(--oriel-ink),.6)',
+    heatInk: '#ffc98a', coldInk: '#a9d3fb', heatTag: 'rgba(255,179,92,.2)', coldTag: 'rgba(109,179,242,.22)', rainBar: 'rgba(109,179,242,.8)',
+  },
+  light: {
+    track: 'rgba(0,0,0,.1)', heat: '#c8641c', idle: 'rgb(var(--oriel-accent-strong))', off: 'rgba(var(--oriel-ink),.35)', cold: '#1f5fa6',
+    tick: 'rgba(var(--oriel-ink),.5)', tickSoft: 'rgba(var(--oriel-ink),.25)', ink: 'rgba(var(--oriel-ink),.62)',
+    knob: '#ffffff', dot: '#ffffff', face: 'rgba(255,255,255,.35)', outside: 'rgba(var(--oriel-ink),.5)', band: 'rgba(200,100,28,.14)', glow: 'rgba(200,100,28,.22)',
+    ringHeat: '#8a3d0c', ringIdle: 'rgb(var(--oriel-accent-ink))', ringOff: 'rgba(var(--oriel-ink),.7)', /* the knob's ring: darker on light glass so it stands out from the track */
+    heatInk: '#5c2805', coldInk: '#0b2f58', heatTag: 'rgba(200,100,28,.16)', coldTag: 'rgba(31,95,166,.14)', rainBar: 'rgba(31,95,166,.55)',
+  },
+  wx: { sun: '#ffc247', cloud: '#dfe5dc', cloudDark: '#9aa3a0', rain: '#6db3f2', snow: '#eaf3ff', bolt: '#ffc247', moon: '#e8e2c8', fog: '#b9c0bc' },
+  wxLight: { sun: '#e8a21f', cloud: '#8f979b', cloudDark: '#5f676b', rain: '#2f7fc8', snow: '#6f8fb8', bolt: '#d48a00', moon: '#a8955a', fog: '#7d8589' }, /* on light glass: pale clouds would vanish */
 };

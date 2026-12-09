@@ -36,18 +36,16 @@ const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 
   await go(page, 'climate');
   const msgs = await page.evaluate(() => window.__msgs);
   const hist = msgs.find((m) => m.type === 'history/history_during_period' && (m.entity_ids || []).some((i) => i.startsWith('climate.')));
-  check('history request asks for attributes (no minimal_response, no no_attributes)', !!hist && !hist.minimal_response && !hist.no_attributes && hist.significant_changes_only === false && hist.entity_ids.length === 3, JSON.stringify(hist && { m: hist.minimal_response, n: hist.no_attributes }));
+  check('history request asks for attributes (no minimal_response, no no_attributes)', !!hist && !hist.minimal_response && !hist.no_attributes && hist.significant_changes_only === false && hist.entity_ids.length === 4 && hist.entity_ids.includes('weather.home'), JSON.stringify(hist && { m: hist.minimal_response, n: hist.no_attributes }));
   const fc = msgs.filter((m) => m.type === 'call_service' && m.service === 'get_forecasts');
   check('forecasts: daily and hourly, via a websocket call with a response (not callService)', fc.length === 2 && fc.every((m) => m.return_response === true && m.target.entity_id === 'weather.home') && fc.map((m) => m.service_data.type).sort().join() === 'daily,hourly');
   check('no service calls just by showing the pages', (await page.evaluate(() => window.__calls.length)) === 0);
-  const seg = await sr(page, (r) => r.querySelectorAll('#clHistBody svg path[stroke-width="2.4"]').length);
-  check('history: an unavailable stretch leaves a gap (that line is in two pieces, no zero; the other is one piece)', seg === 3, 'pieces: ' + seg);
-  const ln = await sr(page, (r) => { const ps = [...r.querySelectorAll('#clHistBody svg path[stroke-width="2.4"], #clLg path')]; return { dashed: ps.filter((p) => p.hasAttribute('stroke-dasharray')).length, cols: [...new Set([...r.querySelectorAll('#clHistBody svg path[stroke-width="2.4"]')].map((p) => p.getAttribute('stroke')))], marks: [...r.querySelectorAll('#clLg svg')].map((v) => v.querySelector('circle,rect,polygon') ? 1 : 0).join('') }; });
-  check('history: every line is solid (no dashes), the two lines are blue and orange, the circle and square end markers are in the legend', ln.dashed === 0 && ln.cols.length >= 2 && ln.cols[0] !== ln.cols[1] && /^(#1f5fa6|#174a85|#6db3f2)$/.test(ln.cols[0]) && /^11/.test(ln.marks), JSON.stringify(ln));
-  const cnt = await sr(page, (r) => ({ days: r.querySelectorAll('#clDays .d').length, hours: r.querySelectorAll('#clHours i').length, rows: r.querySelectorAll('#clThRows .tr').length, leg: r.querySelectorAll('#clLg > span').length, rooms: r.querySelectorAll('#clRl .rr').length }));
-  check('climate: 5 days, 12 hours, 3 thermostats, 3 legend entries, 3 house rooms', JSON.stringify(cnt) === '{"days":5,"hours":12,"rows":3,"leg":3,"rooms":3}', JSON.stringify(cnt));
+  const seg = await sr(page, (r) => ['climate.ground_floor', 'climate.first_floor'].map((id) => r.querySelectorAll(`.dc[data-id="${id}"] .sp2 .ln`).length).join());
+  check('history: an unavailable stretch leaves a gap (ground floor line in two pieces, no zero; first floor one piece)', seg === '2,1', 'pieces: ' + seg);
+  const cnt = await sr(page, (r) => ({ days: r.querySelectorAll('#clDays .dr').length, hours: r.querySelectorAll('#clHrsSvg text[y]').length > 4, dials: r.querySelectorAll('#clDials .dc').length, rooms: r.querySelectorAll('#clRl .rr').length }));
+  check('climate: 5 days, the hourly chart, 3 dials, 3 house rooms', JSON.stringify(cnt) === '{"days":5,"hours":true,"dials":3,"rooms":3}', JSON.stringify(cnt));
   // thermostat +: the entity's step (0.5), sent after the debounce
-  await sr(page, (r) => r.querySelectorAll('#clThRows .tr')[0].querySelectorAll('button')[1].click());
+  await sr(page, (r) => r.querySelectorAll('.dc[data-id="climate.ground_floor"] .ctl2 button')[1].click());
   await page.waitForTimeout(700);
   const sent = await page.evaluate(() => window.__calls.filter((c) => c[1] === 'set_temperature'));
   check('thermostat +: climate.set_temperature, 21 → 21.5', sent.length === 1 && sent[0][2].entity_id === 'climate.ground_floor' && sent[0][2].temperature === 21.5, JSON.stringify(sent));
@@ -134,8 +132,8 @@ for (const n of [1, 2, 4]) {
   check('a Home house plan with room sensors does not create a Climate page', !/climate/.test(k2), k2); await h.page.close();
   const part = await open(JSON.parse(fs.readFileSync('dev/configs/partial.json', 'utf8')));
   await go(part.page, 'climate');
-  const cards = await sr(part.page, (r) => ['clWx', 'clTh', 'clHist', 'clRooms'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
-  check('one card missing: Rooms hidden, the others shown', cards === '1110', cards);
+  const cards = await sr(part.page, (r) => ['clWx', 'clTh', 'clRooms'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
+  check('one card missing: Rooms hidden, the others shown', cards === '110', cards);
   const nov = await part.page.evaluate(() => window.__msgs.filter((m) => /^nova\//.test(m.type)).length);
   check('Nova off: no Nova websocket calls', nov === 0); await part.page.close();
 }
@@ -144,14 +142,14 @@ for (const n of [1, 2, 4]) {
 {
   const { page } = await open(full, { 'weather.home': { entity_id: 'weather.home', state: 'cloudy', attributes: { temperature: 9, supported_features: 2, friendly_name: 'Home' } } });
   await go(page, 'climate');
-  const v = await sr(page, (r) => ['clDays', 'clHoursBox'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
+  const v = await sr(page, (r) => ['clDays', 'clHrs'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
   const fcs = await page.evaluate(() => window.__msgs.filter((m) => m.service === 'get_forecasts').map((m) => m.service_data.type).join());
   const hl = await sr(page, (r) => r.getElementById('clWxL').textContent);
   check('hourly-only weather: no 5-day row, no high/low, only the hourly forecast is requested', v === '01' && fcs === 'hourly' && !/High|Low/.test(hl), v + ' ' + fcs + ' ' + hl);
   await page.close();
   const none = await open(full, { 'weather.home': { entity_id: 'weather.home', state: 'cloudy', attributes: { temperature: 9, friendly_name: 'Home' } } });
   await go(none.page, 'climate');
-  const v2 = await sr(none.page, (r) => ['clDays', 'clHoursBox'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
+  const v2 = await sr(none.page, (r) => ['clDays', 'clHrs'].map((i) => (r.getElementById(i).classList.contains('hide') ? 0 : 1)).join(''));
   const f2 = await none.page.evaluate(() => window.__msgs.filter((m) => m.service === 'get_forecasts').length);
   check('weather with no supported_features: both forecast rows hidden, no forecast calls', v2 === '00' && f2 === 0, v2 + ' ' + f2); await none.page.close();
 }

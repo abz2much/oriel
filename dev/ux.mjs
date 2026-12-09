@@ -115,24 +115,21 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
   await page.close();
 }
 
-// ---- 2. Climate: each hour of the forecast shows its temperature, and its chance of rain when there is one (no hover on a tablet)
+// ---- 2. Climate: the next 12 hours label every third hour, the start, lowest and end temperatures, and the rain chance of the wettest hours (no hover on a tablet)
 {
   const { page } = await open(base);
   await go(page, 'climate'); await page.waitForTimeout(400);
-  const bars = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('#clHours i')].map((b) => ({ txt: b.innerText.replace(/\s+/g, ' ').trim(), title: b.title })));
-  check(`Climate: every hourly bar shows its temperature (${bars.length} bars)`, bars.length >= 6 && bars.every((b) => /-?\d+°/.test(b.txt)), bars.map((b) => b.txt || '(none)').join(' | '));
-  const rainy = bars.filter((b) => /[1-9]\d*%/.test(b.title)), dry = bars.filter((b) => !/[1-9]\d*%/.test(b.title));
-  check(`Climate: the ${rainy.length} hours with a chance of rain show it`, rainy.length > 0 && rainy.every((b) => /\d+%/.test(b.txt)), rainy.map((b) => b.txt).join(' | '));
-  check(`Climate: the ${dry.length} dry hours show no rain figure`, dry.every((b) => !/%/.test(b.txt)), dry.map((b) => b.txt).join(' | '));
+  const o = await page.evaluate(() => { const svg = document.querySelector('oriel-shell').shadowRoot.querySelector('#clHrsSvg svg'); const tx = svg ? [...svg.querySelectorAll('text')].map((x) => x.textContent) : []; return { hrs: tx.filter((x) => /^\d\d$/.test(x)).length, deg: tx.filter((x) => /^-?\d+°$/.test(x)).length, rain: tx.filter((x) => /^\d+%$/.test(x)).length }; });
+  check(`Climate: the hourly chart labels 4 hours, 2–3 temperatures and up to 2 rain chances`, o.hrs === 4 && o.deg >= 2 && o.deg <= 3 && o.rain >= 1 && o.rain <= 2, JSON.stringify(o));
   await page.close();
   const low = [];
   for (const id of Object.keys(THEMES)) {
     const cfg = structuredClone(base); cfg.general.theme = id;
     const { page } = await open(cfg); await go(page, 'climate'); await page.waitForTimeout(300);
-    const r = await lowContrast(page, '#clHours'); if (r.low.length || !r.n) low.push(id + ': ' + (r.n ? r.low.join(', ') : 'nothing measured'));
+    for (const sc of ['#clWx', '#clRooms', '#clTh']) { const r = await lowContrast(page, sc); if (r.low.length || !r.n) low.push(id + ' ' + sc + ': ' + (r.n ? r.low.join(', ') : 'nothing measured')); }
     await page.close();
   }
-  check(`Climate: the hourly figures read in all ${Object.keys(THEMES).length} themes`, low.length === 0, low.join('; '));
+  check(`Climate: the weather band, dials and rooms read in all ${Object.keys(THEMES).length} themes`, low.length === 0, low.join('; '));
 }
 
 // ---- 4. Home shopping pop-up: on a touch screen it opens without the keyboard (no focus in the text field); with a mouse it still focuses
@@ -157,7 +154,7 @@ for (const touch of [true, false]) {
 {
   const { page } = await open(base);
   await go(page, 'security');
-  const sec = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.scHb')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter((s) => /\d%/.test(s)));
+  const sec = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.scBr')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter((s) => /\d%/.test(s)));
   check('Security device health: each battery level says "battery"', sec.length > 0 && sec.every((s) => /battery/i.test(s)), sec.join(' | '));
   await go(page, 'system');
   const sys = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('#syLow .row')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));

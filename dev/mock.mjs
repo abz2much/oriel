@@ -9,6 +9,13 @@ export const STATES = {
   'climate.ground_floor': ['heat', { friendly_name: 'Ground floor', current_temperature: 20.5, temperature: 21, hvac_action: 'heating', min_temp: 5, max_temp: 30, hvac_modes: ['heat', 'off'] }],
   'climate.first_floor': ['heat', { friendly_name: 'First floor', current_temperature: 18.5, temperature: 19, hvac_action: 'idle', min_temp: 5, max_temp: 30, hvac_modes: ['heat', 'off'] }],
   'climate.spare_room': ['unavailable', { friendly_name: 'Spare room' }],
+  'sensor.ground_floor_next_time': [new Date(Date.now() + 5 * 3600e3).toISOString(), { device_class: 'timestamp', friendly_name: 'Ground floor next change' }],
+  'sensor.ground_floor_next_temperature': ['21.5', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'Ground floor next temperature' }],
+  'sensor.first_floor_next_time': [new Date(Date.now() + 3600e3).toISOString(), { device_class: 'timestamp', friendly_name: 'First floor next change' }],
+  'sensor.first_floor_next_temperature': ['19', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'First floor next temperature' }],
+  'sensor.office_temperature': ['22.3', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'Office temperature' }],
+  'sensor.office_humidity': ['48', { device_class: 'humidity', unit_of_measurement: '%', friendly_name: 'Office humidity' }],
+  'sensor.kitchen_humidity': ['61', { device_class: 'humidity', unit_of_measurement: '%', friendly_name: 'Kitchen humidity' }],
   // family page
   'todo.shopping': ['13', { friendly_name: 'Shopping list' }],
   'todo.chores': ['3', { friendly_name: 'Chores' }],
@@ -159,16 +166,33 @@ export function mkStates(over) {
 /* Browser-side callWS mock, as source text: history for power sensors, a small shopping list. */
 export const CALLWS_SRC = `async (m) => {
   window.__ws.push(m && m.type);
+  if (m && m.type === 'history/history_during_period' && window.__histFail && (m.entity_ids || []).some((id) => /^climate\.|^weather\.|_temperature$/.test(id))) throw new Error('history not available'); /* a test opts in */
   if (m && m.type === 'history/history_during_period' && (m.entity_ids || []).some((id) => id.startsWith('climate.'))) {
-    // current_temperature is an attribute: it is only there when the request asks for attributes
+    // current_temperature and hvac_action are attributes: only there when the request asks for attributes.
+    // The first thermostat heats one hour in four; a weather entity in the same request gets its temperature.
     const out = {}, t1 = Date.parse(m.end_time) / 1000, t0 = Date.parse(m.start_time) / 1000, withAttr = !m.minimal_response && !m.no_attributes;
-    (m.entity_ids || []).forEach((id, k) => {
+    (m.entity_ids || []).filter((id) => id.startsWith('climate.')).forEach((id, k) => {
       const a = [];
       for (let t = t0; t <= t1; t += 1800) {
         const gap = k === 0 && t > t0 + 4.2 * 3600 && t < t0 + 5.6 * 3600, v = 19 + k * 1.5 + 1.6 * Math.sin((t - t0) / 3600 / 12 * Math.PI * 2);
-        a.push(gap ? { s: 'unavailable', a: {}, lu: t } : { s: 'heat', a: withAttr ? { current_temperature: Math.round(v * 2) / 2 } : undefined, lu: t });
+        const act = k === 0 && Math.floor((t - t0) / 3600) % 4 === 3 ? 'heating' : 'idle';
+        a.push(gap ? { s: 'unavailable', a: {}, lu: t } : { s: 'heat', a: withAttr ? { current_temperature: Math.round(v * 2) / 2, hvac_action: act } : undefined, lu: t });
       }
       out[id] = id === 'climate.spare_room' ? [{ s: 'unavailable', a: {}, lu: t0 }] : a;
+    });
+    (m.entity_ids || []).filter((id) => id.startsWith('weather.')).forEach((id) => {
+      const a = []; for (let t = t0; t <= t1; t += 3600) a.push({ s: 'cloudy', a: withAttr ? { temperature: Math.round((9 + 1.5 * Math.sin((t - t0) / 3600 / 12 * Math.PI)) * 10) / 10 } : undefined, lu: t });
+      out[id] = a;
+    });
+    return out;
+  }
+  if (m && m.type === 'history/history_during_period' && (m.entity_ids || []).length && m.entity_ids.every((id) => /^sensor\..*temperature$/.test(id))) {
+    // room temperatures for the Climate trend arrows: living room rising, bedroom falling, the rest steady
+    const out = {}, t1 = Date.parse(m.end_time) / 1000, t0 = Date.parse(m.start_time) / 1000, NOW = { living: 21.2, kitchen: 20.4, bedroom: 18.9 };
+    m.entity_ids.forEach((id) => {
+      const key = Object.keys(NOW).find((k) => id.includes(k)), end = key ? NOW[key] : 20, slope = /living/.test(id) ? 0.5 : /bedroom/.test(id) ? -0.5 : 0, a = [];
+      for (let t = t0; t <= t1; t += 900) a.push({ s: String(Math.round((end - slope * (t1 - t) / 3600) * 10) / 10), lu: t });
+      out[id] = a;
     });
     return out;
   }
@@ -193,7 +217,13 @@ export const CALLWS_SRC = `async (m) => {
     return { context: {}, response: { [m.target.entity_id]: { forecast: out } } };
   }
   if (m && m.type === 'todo/item/list') return { items: m.entity_id === 'todo.chores' ? [ { uid: 'c1', summary: 'Water the plants', status: 'needs_action' }, { uid: 'c2', summary: 'Take out recycling', status: 'needs_action' }, { uid: 'c3', summary: 'Change bedding', status: 'needs_action' }, { uid: 'c4', summary: 'Wipe the hob', status: 'completed' } ] : ['Milk', 'Bread', 'Eggs', 'Bananas', 'Washing-up liquid', 'Pasta', 'Tomatoes', 'Cheese', 'Rice', 'Butter', 'Apples', 'Yoghurt', 'Coffee'].map((n, i) => ({ uid: 's' + i, summary: n, status: 'needs_action' })).concat([{ uid: 'd1', summary: 'Salt', status: 'completed' }, { uid: 'd2', summary: 'Flour', status: 'completed' }]) };
-  if (m && m.type === 'logbook/get_events') return [];
+  // a fictional day of security events (seconds ago → logbook rows), so the Security strip has dots in the pictures
+  if (m && m.type === 'logbook/get_events') {
+    const now = Date.now() / 1000, ev = (h, id, state) => ({ when: now - h * 3600, entity_id: id, state });
+    return [ev(20, 'alarm_control_panel.house', 'armed_night'), ev(13, 'alarm_control_panel.house', 'disarmed'), ev(12.5, 'binary_sensor.front_door', 'on'), ev(12.48, 'binary_sensor.front_door', 'off'),
+      ev(9, 'binary_sensor.doorbell', 'on'), ev(8.9, 'binary_sensor.front_person', 'on'), ev(4, 'binary_sensor.patio_door', 'on'), ev(1.2, 'binary_sensor.front_person', 'on')]
+      .filter((e) => !m.entity_ids || m.entity_ids.indexOf(e.entity_id) >= 0);
+  }
   // Home Assistant's Energy settings: only when a test opts in (window.__energyPrefs), so other checks keep the configured consumers
   if (m && m.type === 'energy/get_prefs') return window.__energyPrefs || { energy_sources: [], device_consumption: [] };
   if (m && m.type === 'recorder/statistics_during_period') {

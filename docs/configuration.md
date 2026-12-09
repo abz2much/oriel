@@ -103,12 +103,21 @@ The page appears once any entity here is set, and each card hides when nothing i
 
 | Key | Type | What it does |
 |---|---|---|
-| `weather` | entity (weather) | Current temperature, condition, feels like (`apparent_temperature`), wind and humidity. Forecasts come from `weather.get_forecasts`: the 5-day row and high and low need daily forecasts, and the next-12-hours chart needs hourly ones. Rows the entity cannot provide are hidden. Rain chance shows only when the forecast has `precipitation_probability`. |
-| `thermostats` | list | `entity` (climate), `name`, `step`. The − and + buttons move the target by `step`. If it is empty, Oriel uses the thermostat's `target_temp_step`, or 0.5. Each thermostat also gets a line in the last-12-hours graph (up to 4 lines). |
-| `boost` | object | `start`, `cancel`, `timer`, `switch`, `label`, as in `home.room_panel.boost`. Leave it empty to use the Home room panel's boost. The button sits under the thermostats. |
-| `rooms` | list | `name`, `temperature` (sensor). If it is empty, Oriel uses the temperature sensors of the rooms on the Home house plan. Bars run from 12 to 24 °C, and a missing sensor shows a dash. |
+| `weather` | entity (weather) | The band across the top: current temperature, condition and its icon, feels like (`apparent_temperature`), wind, rain chance and humidity. Forecasts come from `weather.get_forecasts`: the 5-day list needs daily forecasts, and the next-12-hours chart needs hourly ones. Parts the entity cannot provide are hidden. The weather's own history draws the grey outside line under each dial. |
+| `thermostats` | list | One round dial each (up to 4; with more, the first 4 show and the card says so). Item keys: `entity` (climate), `name`, `step`, `next_time`, `next_temperature`. `step` is how far − and + move the target. If it is empty, Oriel uses the thermostat's `target_temp_step`, or 0.5. |
+| `thermostats[].next_time` | entity (sensor or schedule) | When the next scheduled change happens: a timestamp sensor, or a Schedule helper (its `next_event`). Optional. |
+| `thermostats[].next_temperature` | entity (sensor) | The temperature of that change. Optional. The card's bottom line then reads "Next: 21° at 03:00" (with the weekday when it is not today). It is hidden when the time is missing or past, or when the next temperature is the target already. With several thermostats, the soonest change shows, with its name. Some thermostat integrations provide these two sensors, for example as a profile's next time and next temperature. |
+| `dial_min`, `dial_max` | number (°) | The dial's range. Each can be set on its own; empty means 12 (min) or 28 (max). A reversed range, or one more than 60° wide, uses 12 to 28. A target outside the range pins the knob to the end, and the number still shows the real value. |
+| `boost` | object | `start`, `cancel`, `timer`, `switch`, `label`, as in `home.room_panel.boost`. Leave it empty to use the Home room panel's boost. The button sits at the bottom right of the heating card. |
+| `rooms` | list | `name`, `temperature` (sensor), `humidity` (sensor, optional). If it is empty, Oriel uses the rooms on the Home house plan that have a temperature sensor, with their `humidity` if set. A missing sensor shows a dash. |
 
-The last-12-hours graph asks Home Assistant for each thermostat's history with attributes (`current_temperature` is an attribute), as hourly averages. Unavailable readings leave a gap rather than a zero. The two lines are blue and orange, a pair that people with red-green colour blindness can tell apart, and they have different end markers as well: a circle for the first thermostat and a square for the second.
+**The dials.** Each dial shows the target ("Set to"), the current temperature ("Now") and the status. The status comes only from the thermostat's own `hvac_action` (Heating, Idle, Off), never from comparing the target with the room, because thermostats switch with a margin. A thermostat that is unavailable shows "Not reporting", a dash, and its controls are disabled.
+
+**Setting the target.** Drag the knob round the ring. Only the knob moves it, so on a phone a swipe over the dial still scrolls the page. The number follows in steps of `step`, and one `climate.set_temperature` is sent when you let go, kept within the thermostat's `min_temp` and `max_temp`. − and + move one step and send once you stop tapping. The dial is a slider for keyboards and screen readers too: the arrow keys move it one step.
+
+**Under each dial** is that thermostat's last 12 hours: its `current_temperature` as hourly averages, the outside temperature in grey (when `weather` is set), and shading for the hours it was heating. Oriel asks Home Assistant for this history with attributes, once every 5 minutes. Unavailable readings leave a gap rather than a zero.
+
+**Rooms.** Each row has the humidity (when set), the temperature and an arrow for the last hour: up or down for a change of 0.3° or more, level otherwise, none without history. The coldest and warmest rooms are tagged when at least two rooms have a reading, and the pill shows the average. When a window in `general.windows` is open while any thermostat is heating, an alert sits at the top of the card ("Kitchen window open, 12 min · heating is on", or "2 windows open"). Tapping it opens the first open window.
 
 ## family (the Household page)
 
@@ -128,15 +137,15 @@ The page is called Household on screen. Its config key stays `family`, so existi
 |---|---|---|
 | `alarm` | entity (alarm_control_panel) | The main panel (default: `general.alarm`). |
 | `linked_panels` | list | Small chips for other panels: `name`, `entities`, `suffix`, `compare` (turns amber if it disagrees with the alarm for over a minute). |
-| `hubs` | list | Status lines: `name`, `entity`, `ok_state`, `ok_label`. |
-| `openings` | list | Areas: `area` and `sensors` (list of `name`, `label` for use in sentences, `entity`). |
-| `presence` | list | Floors: `floor` and `rooms` (list of `name`, `entities`, `wording`: `presence` or `motion`). |
-| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`. |
-| `doorbell` | entity (binary_sensor) | Shown in recent events. |
-| `batteries` | list | `name`, `entity`. The five lowest are shown. |
+| `hubs` | list | Status chips under the batteries: `name`, `entity`, `ok_state`, `ok_label`. |
+| `openings` | list | Areas: `area` and `sensors` (list of `name`, `label` for use in sentences, `entity`). Each area is a tile with one icon per sensor. |
+| `presence` | list | Floors: `floor` and `rooms` (list of `name`, `entities`, `wording`: `presence` or `motion`). A room with the same name as an area shares its tile and shows a green dot when someone is there; other rooms get a tile of their own. |
+| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`. The camera whose person sensor (else motion sensor) changed most recently is shown large; tap a small one to show it large for two minutes. |
+| `doorbell` | entity (binary_sensor) | Shown on the event strip. |
+| `batteries` | list | `name`, `entity`. The four lowest are shown as bars, then "and N more". |
 | `low_battery_pct` | number | Default 30. |
 | `snapshot_seconds`, `live_seconds` | numbers | How often snapshots refresh (30) and how long a live view lasts (120). |
-| `events_hours`, `event_rows` | numbers | How far back events go (12) and how many rows show (4). |
+| `events_hours` | number | How far back the event strip goes (24). Shaded where the alarm was armed. |
 
 ## vacuum
 
@@ -224,6 +233,7 @@ home:
 
 - **Room type** picks the furniture and the floor: `kitchen`, `living`, `dining`, `bedroom`, `bathroom`, `toilet`, `hall`, `landing`, `stairs`, `utility`, `office`, `storage` or `other` (the default). Furniture is left out of a room too small for it. Stairs downstairs are drawn as steps; upstairs as the stairwell with a rail.
 - **Doors and windows are automatic.** An inside wall gets a door where one side is a hall, landing or stairs; where stairs meet a hall or landing the wall is left open. Outside walls get windows, except a wall marked `party`. `openings` sets your own outside doors and windows instead, `from` and `to` in plan units along that wall (x for front and back, y for left and right, the same numbers as the rooms' `rect`); a front door also gets a path to the garden edge.
+- **Humidity.** A room's `humidity` sensor is shown on the Climate page's room list, next to its temperature. It is not drawn on the house.
 - **Labels.** A room with a presence sensor gets a soft glow on its floor and a label with its name and temperature, both only while someone is there; with nobody home the house has no labels. The label sits above the room's back wall. Rooms without a presence sensor have no label (their temperature is on the Climate page). `pill: false` hides a room's label and `pill_offset: [x, y]` nudges it.
 - Two rooms can share a presence sensor (a kitchen and a dining area, say) so they light up together.
 - **Solar panels** sit on the roof when a solar power entity is set (`solar_panels: auto`), or on the slope you choose; they light up while the panels produce. **The inverter and batteries** appear on the `kit` wall, starting at `kit.at` (measured like `openings`; empty: the middle of the ground floor's wall), when the matching energy entities are set, one cabinet per battery charge sensor (up to three), each filling with its charge and coloured by charging or powering the house (`energy_kit: false` hides them). Tap the panels for solar power and the batteries for their charge.

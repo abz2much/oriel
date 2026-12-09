@@ -317,7 +317,8 @@ export class OrielShell extends HTMLElement {
   navigate(path) { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
   debounce(key, ms, fn) { clearTimeout(this._timers[key]); this._timers[key] = setTimeout(fn, ms); }
   override(key, val, ms = 2000) { this._ov[key] = { val, until: Date.now() + ms }; }
-  ov(key, real) { const o = this._ov[key]; return o && o.until > Date.now() ? o.val : real; }
+  /* an override holds until Home Assistant reports the same value (or its time runs out); then the real value shows again */
+  ov(key, real) { const o = this._ov[key]; if (o && o.until > Date.now() && real != null && Number(real) === Number(o.val)) { delete this._ov[key]; return real; } return o && o.until > Date.now() ? o.val : real; }
   lang() { const h = this._h; return (h && ((h.locale && h.locale.language) || h.language)) || 'en-GB'; }
   currency() { const c = this._c.general.currency; return c && c !== 'auto' ? c : (this._h && this._h.config && this._h.config.currency) || ''; }
   money(v, digits = 2) {
@@ -618,7 +619,7 @@ export class OrielShell extends HTMLElement {
     const step = this._step(id, cfgStep), cur = this.ov('t:' + id, s.attributes.temperature);
     if (cur == null) return;
     const v = clamp(Math.round((cur + dir * step) / step) * step, s.attributes.min_temp || 5, s.attributes.max_temp || 30);
-    this.override('t:' + id, v); this._renderHeat(); if (this._renderThermo) this._renderThermo();
+    this.override('t:' + id, v, 10000); this._renderHeat(); if (this._renderThermo) this._renderThermo();
     this.debounce('t:' + id, 500, () => this.call('climate', 'set_temperature', { entity_id: id, temperature: v }));
   }
   /* what a thermostat row shows: target, and "action · now 20.5°" */

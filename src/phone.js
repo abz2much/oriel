@@ -87,14 +87,24 @@ const PHONE_CSS = `
 #wrap.phone .pgc .col{display:contents}
 #wrap.phone .pgc .card{padding:16px 18px;overflow:visible;flex:none;border-radius:26px}
 #wrap.phone .pgc .fit{overflow:visible;flex:none}
-/* Climate */
-#wrap.phone #clWx{padding:16px 18px} #wrap.phone #clWx .hd h3{display:none} #wrap.phone #clWx .hd{justify-content:flex-end}
-#wrap.phone #clWx .cur{margin:4px 0 4px} #wrap.phone #clWx .big{font-size:52px}
-#wrap.phone #clDays{margin-top:16px;gap:6px} #wrap.phone #clDays .d{padding:8px 2px} #wrap.phone #clDays .d .h{font-size:18px}
-#wrap.phone #clWx .cap{margin:18px 0 6px} #wrap.phone #clHours{height:120px;gap:4px;padding:10px}
-#wrap.phone #clTh,#wrap.phone #clHist{padding:16px 18px}
-#wrap.phone #clTh .tv{width:78px;font-size:30px} #wrap.phone #clTh .ctl{gap:6px}
-#wrap.phone #clRooms .rr .nm{width:96px} #wrap.phone #clRooms .rr .bar{margin:0 10px}
+/* Climate: one column — weather (now, 5 days in a row, the next 12 hours), one dial per row, then rooms (the window alert first) */
+#wrap.phone #clGrid{position:static;width:auto;height:auto;display:flex;flex-direction:column;gap:12px}
+#wrap.phone #clWx{flex-direction:column;gap:14px;padding:16px 18px}
+#wrap.phone #clWx .bnow{width:auto}
+#wrap.phone #clDays{order:1;width:auto;flex-direction:row;justify-content:space-between;gap:6px}
+#wrap.phone #clDays .dr{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;min-width:0;border-top:0;border-radius:14px;background:rgba(var(--oriel-glass),.25);padding:8px 2px}
+#wrap.phone #clDays .dr b{padding:0;text-align:center}
+#wrap.phone #clHrs{order:2;height:170px;flex:none}
+#wrap.phone #clTh,#wrap.phone #clRooms{padding:16px 18px}
+#wrap.phone #clDials,#wrap.phone #clDials.n4{display:flex;flex-direction:column;gap:12px}
+#wrap.phone #clTh .dc,#wrap.phone #clDials.n4 .dc{display:flex;flex-direction:column;align-items:center;--dz:260px;padding:10px 14px 8px}
+#wrap.phone #clTh .dname{min-height:44px} #wrap.phone #clTh .dname::after{top:0;bottom:0} /* a full-height row: its tap area stays clear of the dial */
+#wrap.phone #clTh .dw,#wrap.phone #clDials.n4 .dw{display:flex;flex-direction:column;align-items:center;width:auto;height:auto;margin-top:0}
+#wrap.phone #clTh .dial,#wrap.phone #clDials.n4 .dial{position:relative;inset:auto;width:var(--dz);height:var(--dz)}
+#wrap.phone #clTh .ctl2,#wrap.phone #clDials.n4 .ctl2{position:static;transform:none;margin:2px 0 4px;gap:28px} /* − + under the dial, not inside its box */
+#wrap.phone #clDials.n4 .mid{padding-bottom:8%} #wrap.phone #clDials.n4 .mid .clbl{display:block} #wrap.phone #clDials.n4 .mid .ctgt{font-size:44px}
+#wrap.phone #clFoot{flex-wrap:wrap}
+#wrap.phone #clRl{overflow:visible;flex:none}
 /* Family */
 #wrap.phone #fmCal .ch,#wrap.phone #fmCal .cs .none{display:none}
 #wrap.phone #fmBinRows{gap:8px} #wrap.phone #fmBinRows .bn{min-width:0;flex:1 1 0;padding:10px 8px} #wrap.phone #fmBinRows .bn .dy{font-size:17px;overflow-wrap:normal;white-space:nowrap}
@@ -123,6 +133,20 @@ const PHONE_CSS = `
 /* Energy, Security, Vacuum, Nova, System: the fixed 1280 x 800 blocks become one column of full-width cards */
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#nvWrap,#syWrap){position:static;left:auto;width:auto;height:auto;pointer-events:auto;display:flex;flex-direction:column;gap:12px}
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#syWrap)>.abs,#wrap.phone #nvWrap>:is(#nvChat,#nvQuiet,#nvLock,#nvBrief,#nvRem,#nvSug){position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
+/* Security on a phone: one column — status, the featured camera, thumbnails two across, the strip, tiles, batteries */
+#wrap.phone #scHero{order:1;height:auto;padding:16px 18px} #wrap.phone #scFeat{order:2;height:auto;aspect-ratio:16/10}
+#wrap.phone #scThumbs{order:3;height:auto;grid-template-columns:1fr 1fr!important} #wrap.phone .scTh{aspect-ratio:16/10;min-height:44px}
+#wrap.phone #scStrip{order:4;height:auto;padding:14px 16px} #wrap.phone #scDoors{order:5;height:auto;padding:16px 18px} #wrap.phone #scBat{order:6;height:auto;padding:16px 18px}
+#wrap.phone #scStrip .scHd{flex-wrap:wrap;row-gap:2px} #wrap.phone #scStrip .scHd small{white-space:normal;flex-basis:100%}
+#wrap.phone #scBar{height:52px} #wrap.phone .scDot{width:48px;height:48px}
+#wrap.phone #scCapt{min-height:44px;white-space:normal;line-height:1.35}
+#wrap.phone #scHero{display:flex;flex-direction:column} #wrap.phone #scMode{min-height:44px;position:static;margin-top:12px;width:100%;order:9} #wrap.phone #scHero .scTop{padding-right:0}
+#wrap.phone #scState{min-height:44px;display:flex;align-items:center} #wrap.phone #scSub{white-space:normal} #wrap.phone #scPanels{flex-wrap:wrap}
+#wrap.phone #scTiles{grid-template-columns:1fr!important;overflow:visible;grid-auto-rows:auto}
+#wrap.phone .scTile{flex-direction:row;align-items:center;justify-content:space-between;min-height:52px}
+#wrap.phone .scTr{flex:1} #wrap.phone .scIc{width:44px;height:44px} #wrap.phone .scIc .ic{width:22px;height:22px}
+#wrap.phone .scBr{min-height:44px;grid-template-columns:minmax(0,1fr) 70px 84px} #wrap.phone #scHubs{gap:8px} #wrap.phone #scHubs .chip{height:auto;min-height:44px;white-space:normal;padding:4px 12px} #wrap.phone #scHubs .chip::after{content:none}
+#wrap.phone :is(#scOpenChip,#scTamper,#scBatPill)::after{top:calc(min(0px,calc(50% - 23px)) - 5px);bottom:calc(min(0px,calc(50% - 23px)) + 5px)}
 /* Energy: the house and its split first (the drawing scaled to the width), then the source cards, the battery, today and the cards; no lines */
 #wrap.phone #enLines,#wrap.phone #enWrap .fp{display:none}
 #wrap.phone #enCen{order:1;height:auto} #wrap.phone #enSur{order:2;width:auto;height:auto;min-height:30px;white-space:normal;text-align:center;padding:4px 12px}
@@ -142,22 +166,10 @@ const PHONE_CSS = `
 /* invisible tap areas that reached into the next control: Home's heating rows meet halfway (their rows are 42 px apart);
    the Security header chips and Nova's status chip keep their 46 px area, moved up clear of the row below */
 #wrap.phone #heat .l::after{top:-4px;bottom:-4px}
-#wrap.phone :is(#scOpenChip,#scTamper)::after{top:calc(min(0px,calc(50% - 23px)) - 5px);bottom:calc(min(0px,calc(50% - 23px)) + 5px)}
 #wrap.phone #nvQs::after{top:calc(min(0px,calc(50% - 23px)) - 3px);bottom:calc(min(0px,calc(50% - 23px)) + 3px)}
 #wrap.phone #enFc .ch{flex-wrap:wrap}
 #wrap.phone #enHealth{height:auto;flex-wrap:wrap;padding:10px 12px;border-radius:24px;gap:8px} #wrap.phone #enHealth .sp{display:none}
 /* Security */
-#wrap.phone #scHero{height:auto;padding:16px 18px;overflow:hidden} #wrap.phone #scState{font-size:50px;margin-top:12px}
-#wrap.phone #scSub{max-height:none;min-height:0;height:auto} #wrap.phone #scPanels{position:static;margin-top:12px;left:auto;right:auto;bottom:auto}
-#wrap.phone #scDoors,#wrap.phone #scMotion,#wrap.phone #scHealth{padding:16px 18px} #wrap.phone #scAreas,#wrap.phone #scMoBody{flex:none}
-#wrap.phone .scAr{grid-template-columns:96px 1fr;min-height:48px;flex:none;max-height:none;padding:4px 0}
-#wrap.phone .scAr .scS{flex-wrap:wrap;justify-content:flex-end}
-#wrap.phone .scMr{min-height:44px;flex:none;max-height:none}
-#wrap.phone #scCams{height:auto;padding:14px 16px} #wrap.phone #scCamRow{grid-template-columns:1fr!important}
-#wrap.phone .scCam{height:auto;aspect-ratio:16/9}
-#wrap.phone #scEv{height:auto;padding:14px 18px;overflow:visible} #wrap.phone .scEvr{height:auto;min-height:44px}
-#wrap.phone #scHg{grid-template-columns:1fr;grid-auto-rows:auto;flex:none} #wrap.phone .scHb{min-height:44px} #wrap.phone .scHb[style*="visibility: hidden"]{display:none} /* unused slots of the tablet's fixed grid */
-#wrap.phone #scCams .scHd{flex-wrap:wrap;row-gap:2px} #wrap.phone #scCams .scHd small{white-space:normal;flex-basis:100%}
 /* Vacuum: state, the drawing scaled to the width (no part labels: they would be too small; a part that needs attention shows on the Base station line), where the run is, rooms two per row, the bar kept above the tab bar, care and base station, other vacuums */
 #wrap.phone #vcWrap>.abs{top:auto!important;left:auto!important;width:auto!important;height:auto!important} /* the page positions its blocks with inline styles on the tablet */
 #wrap.phone #vcLeft{order:1} #wrap.phone #vcArt{order:2;height:auto;margin:-8px 0} #wrap.phone #vcNow{order:3} #wrap.phone #vcRooms{order:4} #wrap.phone #vcBar{order:5} #wrap.phone #vcLeft2{order:6} #wrap.phone #vcOther{order:7;max-height:none;overflow:visible}
