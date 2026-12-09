@@ -60,6 +60,7 @@ const NOW = Date.UTC(2026, 11, 9, 21, 0), iso = (ms) => new Date(ms).toISOString
   check('auto: playing to off re-arms', eq(autoPop('playing', 'off', false), { open: false, armed: true }));
   check('auto: a drop-out (unavailable, unknown) does not re-arm', autoPop('playing', 'unavailable', false).armed === false && autoPop('unavailable', 'unknown', false).armed === false);
   check('auto: unavailable back to playing does not open when disarmed', autoPop('unavailable', 'playing', false).open === false);
+  check('auto: a player that says on (not idle) after stopping re-arms', autoPop('playing', 'on', false).armed === true);
   check('auto: no state at all re-arms', autoPop('x', undefined, false).armed === true);
   check('auto: not armed stays shut', autoPop('idle', 'playing', false).open === false);
   check('auto: playing to playing does not open', autoPop('playing', 'playing', true).open === false);

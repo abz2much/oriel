@@ -263,6 +263,32 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await page.close();
 }
 
+// ---- 10. small fixes after the review: standby is not running, one Escape handler, the now playing card for screen readers
+{
+  const { page, errors } = await open(base(), Object.assign({}, E('media_player.streamer', 'standby', { app_id: 'com.example.app0' }), E('remote.streamer', 'off', {})));
+  check('a streamer in standby with an old app_id: no app glows', (await sr(page, (r) => r.querySelectorAll('#lrAg .at.on').length)) === 0);
+  const a = await sr(page, (r) => { const n = r.getElementById('lrNow'), b = r.getElementById('lrNowB');
+    return { role: n.getAttribute('role'), label: n.getAttribute('aria-label'), b: !!b && b.tagName === 'BUTTON', pop: b && b.getAttribute('aria-haspopup'), text: b && b.textContent.replace(/\s+/g, ' ').trim(), nested: [...r.querySelectorAll('#lrNow button button, #lrNow [role=button] button')].length }; });
+  check('now playing card: not a button itself; a real button holds the title and status and says it opens a dialog; no button inside a button', !a.role && !a.label && a.b && a.pop === 'dialog' && /Nothing running/.test(a.text) && a.nested === 0, a);
+  await click(page, '#lrNow');
+  check('now playing card: a tap still opens the player', await shown(page, 'lrNp'));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  // window keydown handlers added by the page: none, however pop-ups are opened, closed or the card rebuilt
+  await page.evaluate(() => { window.__kd = 0; const add = window.addEventListener, rem = window.removeEventListener;
+    window.addEventListener = function (t, f, o) { if (t === 'keydown') window.__kd++; return add.call(this, t, f, o); };
+    window.removeEventListener = function (t, f, o) { if (t === 'keydown') window.__kd--; return rem.call(this, t, f, o); }; });
+  await click(page, '#lrOpenChip'); await sr(page, (r) => r.getElementById('lrDoors').classList.remove('show'));
+  await click(page, '#lrBlindsChip');
+  await page.evaluate(() => { const e = document.querySelector('oriel-shell'); e.setConfig(JSON.parse(JSON.stringify(e._raw))); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('living')); await page.waitForTimeout(300);
+  await click(page, '#lrOpenChip'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  const kd = await page.evaluate(() => window.__kd);
+  check('Escape: no window handler left behind, and it still closes a pop-up after the card is rebuilt', kd <= 0 && !(await shown(page, 'lrDoors')), { kd, errors });
+  check('small fixes: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
 // ---- 9. every theme: text 4.5:1 (big text 3:1) against what is under it, with something playing, a door open, the player open
 const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const LU = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);

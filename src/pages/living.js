@@ -28,6 +28,8 @@ const P = {
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || P.bulb}"/></svg>`;
 /* a device counts as running only when its entity is on: off, unavailable and unknown all mean nothing is happening */
 const alive = (s) => !!s && !['off', 'unavailable', 'unknown'].includes(s.state);
+/* an app only runs on a device that is awake: standby keeps an old app_id */
+const awake = (s) => alive(s) && s.state !== 'standby';
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const colourTag = (a) => {
   if (!a) return '';
@@ -82,6 +84,7 @@ const CSS = `
 #lrNow.run{box-shadow:0 0 0 1.5px var(--c),0 0 22px -4px var(--c)}
 .bd{display:grid;place-items:center;font-weight:700;color:var(--k);background:var(--c);flex:none;line-height:1}
 #lrAp{width:50px;height:50px;border-radius:15px;font-size:20px;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}#lrAp .ic{width:24px;height:24px}
+#lrNowB{flex:1;min-width:0;display:flex;align-items:center;gap:inherit;align-self:stretch;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:14px}
 #lrNow .tx{flex:1;min-width:0}#lrNowT{display:block;font-size:18px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lrNowSub{display:block;font-size:12.5px;color:rgba(var(--oriel-ink),var(--lr-soft));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .eq{display:none;gap:2px;align-items:flex-end;height:14px;margin-right:6px;vertical-align:-2px}.eq i{width:3px;height:10px;border-radius:2px;background:rgb(var(--oriel-accent-strong))}
@@ -168,7 +171,7 @@ const HTML = () => `<div id="lrScroll">
     </div></div></div>
   <div class="lrc" id="lrWatchC"><div id="lrWatch" class="abs glass">
     <div class="hd"><span>${esc(S.watch)}</span><div class="lrdv" id="lrDv"></div></div>
-    <div id="lrNow" aria-label="${esc(S.open_player)}"><div class="bd" id="lrAp">${icon('play')}</div><div class="tx"><b id="lrNowT">–</b><span id="lrNowSub"><span class="eq" id="lrEq" aria-hidden="true"><i></i><i></i><i></i></span><span id="lrNowS">–</span></span></div>
+    <div id="lrNow"><button type="button" id="lrNowB" aria-haspopup="dialog"><span class="bd" id="lrAp">${icon('play')}</span><span class="tx"><b id="lrNowT">–</b><span id="lrNowSub"><span class="eq" id="lrEq" aria-hidden="true"><i></i><i></i><i></i></span><span id="lrNowS">–</span></span></span></button>
       <button type="button" class="round sm" id="lrTvP" aria-label="${esc(S.tv_power)}">${icon('alloff')}</button><button type="button" class="round" id="lrPp" aria-label="${esc(S.play_pause)}">${icon('play')}</button></div>
     <div class="g" id="lrAg"></div>
     <div class="hdmi" id="lrHdRow"><span id="lrHd" style="display:contents"></span><button type="button" class="lrmm" id="lrMm">${esc(S.movie_mode)}<small id="lrMmS">${esc(S.off)}</small></button></div>
@@ -204,6 +207,7 @@ const LivingExt = {
 
   _lvBuild($) {
     const c = this._lvc = this._c.living;
+    if (this._lv && this._lv.key) window.removeEventListener('keydown', this._lv.key); /* a rebuild while a pop-up was open */
     const L = this._lv = { sel: -1, $, seq: -1, npPrev: undefined, npArmed: true, opener: null };
     const lights = c.lights.filter((l) => l && isEnt(l.entity));
     const devices = c.streamers.devices.filter((d) => d && (isEnt(d.media_player) || isEnt(d.remote)));
@@ -314,7 +318,9 @@ const LivingExt = {
     $('lrPp').addEventListener('click', stop(pp)); $('lrNpPp').addEventListener('click', pp);
     $('lrNpPrev').addEventListener('click', media('media_previous_track')); $('lrNpNext').addEventListener('click', media('media_next_track'));
     ['lrPp', 'lrNpPp', 'lrNpPrev', 'lrNpNext'].forEach((id) => $(id).classList.toggle('hide', !hasMp));
-    this.tap($('lrNow'), () => this._lvPop('lrNp', true));
+    this.tap($('lrNowB'), () => this._lvPop('lrNp', true));
+    /* the card's edges open it too; its own buttons do their own thing */
+    $('lrNow').addEventListener('click', (e) => { if (!e.target.closest('button')) this._lvPop('lrNp', true); });
     const mmTog = () => {
       const on = this.ov('mm', this.sv(mm.flag) === 'on');
       if (on && !isEnt(mm.stop)) return;
@@ -434,7 +440,7 @@ const LivingExt = {
   _lvRunning() {
     const L = this._lv, d = this._lvDev(), s = d && this.st(d.media_player), r = d && this.st(d.remote);
     // a stale package on an off remote (or a stale app_id on an off media player) must not light an app
-    const act = alive(r) ? r.attributes.current_activity : undefined, id = alive(s) ? s.attributes.app_id : undefined;
+    const act = awake(r) ? r.attributes.current_activity : undefined, id = awake(s) ? s.attributes.app_id : undefined;
     const a = L.apps.map((x) => x.a).find((x) => !x.close_all && ((x.package && (x.package === act || x.package === id)) || (x.app_id && x.app_id === id)));
     const n = this.ov('app', a ? a.name : '');
     return L.apps.map((x) => x.a).find((x) => !x.close_all && x.name === n) || null;
@@ -601,5 +607,6 @@ registerPage({
   enabled(c) { return hasEntities(c.living); },
   init() { const pg = this._lvInitPage(); return pg; },
   update() { this._updateLiving(); },
+  stop() { const L = this._lv; if (L && L.key) { window.removeEventListener('keydown', L.key); L.key = null; } },
   methods: LivingExt,
 });
