@@ -12,7 +12,7 @@ const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the 
 const PHONE_PAD = 12; /* drawing units around the house on the phone */
 const LABEL_PX = 12.4; /* the smallest label text on the phone, in screen pixels */
 /* Pop-ups that live inside a page on the tablet; the phone moves them to the screen level so they are sheets over the whole screen. */
-const OVERLAYS = ['lrPanel', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvToast', 'syToast'];
+const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvToast', 'syToast'];
 /* Every pop-up on the phone: its element, the part that moves with a swipe down, where a swipe may start, and how to close it. */
 const SHEETS = [
   { id: 'more', panel: '.pn', close: (s) => s._phoneMore(false), own: true },
@@ -21,7 +21,10 @@ const SHEETS = [
   { id: 'vcConf', panel: '.pn', handle: '.pn', close: (s) => s._vcClose() },
   { id: 'vcMenu', panel: null, handle: null, close: (s) => s._vcMenuClose() },
   { id: 'nvConf', panel: '.pn', handle: '.pn', close: (s) => s._nvConfirmClose() },
-  { id: 'lrPanel', panel: null, handle: '.ph', close: (s) => s._lvPanel(false), outside: true },
+  { id: 'lrPanel', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrPanel', false) },
+  { id: 'lrDoors', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrDoors', false) },
+  { id: 'lrBlindsPop', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrBlindsPop', false) },
+  { id: 'lrNp', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrNp', false) },
 ];
 
 const PHONE_CSS = `
@@ -109,27 +112,28 @@ const PHONE_CSS = `
 #wrap.phone #fmCal .ch,#wrap.phone #fmCal .cs .none{display:none}
 #wrap.phone #fmBinRows{gap:8px} #wrap.phone #fmBinRows .bn{min-width:0;flex:1 1 0;padding:10px 8px} #wrap.phone #fmBinRows .bn .dy{font-size:17px;overflow-wrap:normal;white-space:nowrap}
 /* Living room */
-#lrOpenChip2{display:none}
 #wrap.phone #lrScroll{position:static;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:0;overflow:visible;justify-content:flex-start}
-#wrap.phone #lrScroll .lrc{display:contents}
+#wrap.phone #lrScroll .lrc,#wrap.phone #lrBand,#wrap.phone #lrBd,#wrap.phone #lrTop{display:contents}
 #wrap.phone #lrScroll .lrc>.abs{width:auto;height:auto;margin:0}
-#wrap.phone #lrHero{order:1;display:flex;flex-direction:row;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;padding:0;min-height:0}
-#wrap.phone #lrHero::-webkit-scrollbar{display:none}
-#wrap.phone #lrHero .img,#wrap.phone #lrHero #lrRm,#wrap.phone #lrHero #lrTitle{display:none}
-#wrap.phone #lrHero .t,#wrap.phone #lrHero .b{position:static;display:contents}
-#wrap.phone #lrHero .chip{flex:none;height:40px;padding:0 14px;font-size:14px;background:rgba(var(--oriel-glass),.35);color:rgb(var(--oriel-ink));cursor:pointer}
-#wrap.phone #lrHero .chip.on{background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent))}
-#wrap.phone #lrPres{order:1} #wrap.phone #lrT{order:2} #wrap.phone #lrH{order:3} #wrap.phone #lrL{order:4}
-#wrap.phone #lrOpenChip2{order:5;display:inline-flex;flex:none;height:40px;padding:0 14px;font-size:14px;align-items:center}
-#wrap.phone #lrOpenChip2.hide{display:none}
-#wrap.phone #lrScenes{order:2} #wrap.phone #lrLights{order:3} #wrap.phone #lrNow{order:4} #wrap.phone #lrDv{order:5} #wrap.phone #lrApps{order:6}
-#wrap.phone #lrRemote{order:7} #wrap.phone #lrOpen{order:8} #wrap.phone #lrBlinds{order:9} #wrap.phone #lrSound{order:10}
-#wrap.phone #lrSg{grid-template-columns:repeat(3,1fr)!important} #wrap.phone .sc{height:76px}
+#wrap.phone #lrArt,#wrap.phone #lrTitle{display:none}
+#wrap.phone #lrChips{order:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:2px 0}
+#wrap.phone #lrChips::-webkit-scrollbar{display:none}
+#wrap.phone #lrChips .chip{flex:none;height:40px;padding:0 14px;font-size:14px;background:rgba(var(--oriel-glass),.35)}
+#wrap.phone #lrChips .chip.hide{display:none}
+#wrap.phone #lrChips #lrOpenChip.open{background:var(--lr-amber);color:#2a1704}
+#wrap.phone #lrChips .chip.on{background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent))}
+#wrap.phone #lrSg{order:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} #wrap.phone .sc{height:56px} #wrap.phone #lrSg.hide{display:none}
+#wrap.phone #lrLrow{order:3;flex-direction:column} #wrap.phone #lrLrow.hide{display:none}
+#wrap.phone #lrLgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} #wrap.phone .lt{min-height:56px} #wrap.phone #lrAllOff{min-height:48px;justify-content:center}
+#wrap.phone #lrWatch{order:4;height:auto;padding:14px} #wrap.phone #lrControl{order:5;height:auto;padding:14px}
+#wrap.phone #lrAg{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;flex:none}
+#wrap.phone .hdmi{flex-wrap:wrap} #wrap.phone .hdmi button{flex:1 1 22%;min-width:64px}
+#wrap.phone #lrNow{gap:10px;padding:8px 10px} #wrap.phone #lrAp{width:44px;height:44px}
+#wrap.phone #lrRemote{flex-direction:column;align-items:center} #wrap.phone #lrRbtn{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))} #wrap.phone #lrSound{margin-top:0}
 #wrap.phone #lrPw{flex-wrap:wrap} #wrap.phone #lrPw button{flex:1 1 calc(50% - 3px)}
-#wrap.phone .swr{flex-wrap:wrap;justify-content:flex-start;gap:6px 8px}
-#wrap.phone #lrAg{grid-template-columns:repeat(3,1fr)}
-#wrap.phone #lrNow .hdmi{flex-wrap:wrap} #wrap.phone #lrNow .hdmi>span:first-child{display:none} #wrap.phone #lrNow .hdmi button{flex:1 1 22%;min-width:64px}
-#wrap.phone #lrRemote{grid-template-columns:1fr;justify-items:center} #wrap.phone #lrRbtn{width:100%}
+#wrap.phone #lrOg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#wrap.phone #lrNp .bx{flex-direction:column;align-items:stretch;gap:12px} #wrap.phone #lrNpArt{width:140px;height:140px;font-size:60px;align-self:center;border-radius:24px} #wrap.phone #lrNpArt .ic{width:60px;height:60px}
+#wrap.phone #lrNpT{font-size:28px} #wrap.phone #lrNp .ctl{flex-wrap:wrap;justify-content:center;margin-top:6px} #wrap.phone #lrNpVol{margin-left:0} #wrap.phone #lrNp .bot .sp{display:none}
 /* Energy, Security, Vacuum, Nova, System: the fixed 1280 x 800 blocks become one column of full-width cards */
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#nvWrap,#syWrap){position:static;left:auto;width:auto;height:auto;pointer-events:auto;display:flex;flex-direction:column;gap:12px}
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#syWrap)>.abs,#wrap.phone #nvWrap>:is(#nvChat,#nvQuiet,#nvLock,#nvBrief,#nvRem,#nvSug){position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
@@ -191,10 +195,9 @@ const PHONE_CSS = `
 #wrap.phone #nvNo{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:420px;padding:32px 24px}
 #wrap.phone #nvOff{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:120px}
 /* Pop-ups: every one is a sheet from the bottom edge (safe-area aware, above the tab bar), the page behind does not scroll */
-#lrPx{display:none}
 #wrap.phone.sheet #pages{overflow:hidden}
-#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
-#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
+#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
 #wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone .ph{touch-action:none}
 #wrap.phone #shop li{min-height:48px} #wrap.phone #shop .clr{height:48px;min-height:48px} #wrap.phone #shop input{height:48px}
 #wrap.phone #bell .cam{width:100%;border-radius:28px;max-height:100%;overflow-y:auto;padding-top:16px} #wrap.phone #bell .feed{height:auto;aspect-ratio:16/9;max-height:56vh;margin:0 16px;border-radius:20px;overflow:hidden} #wrap.phone #bell .feed.msg{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 20px;font-size:14px} /* inset like the other sheets, so a name drawn at the corner is not cut by the rounded edge */ #wrap.phone #bell .cap{padding:12px 18px;gap:10px} #wrap.phone #bell .cap button{height:44px}
@@ -205,9 +208,6 @@ const PHONE_CSS = `
 #wrap.phone #nvConf .pn{gap:6px} #wrap.phone #nvConf b{font-size:22px}
 #wrap.phone #vcMenu{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px)!important;right:calc(env(safe-area-inset-right,0px) + 12px);top:auto!important;bottom:calc(var(--kb,0px) + env(safe-area-inset-bottom,0px) + 12px);width:auto;min-width:0;z-index:50;padding:10px;border-radius:28px;max-height:70%;overflow-y:auto;box-shadow:0 0 0 200vmax rgba(var(--oriel-scrim),.5)}
 #wrap.phone #vcMenu button{height:52px;font-size:16px} #wrap.phone #vcMenu .stp button{height:52px;width:64px} #wrap.phone #vcMenu .mx{margin-top:8px;text-align:center;background:rgba(var(--oriel-ink),.1);border-radius:26px}
-#wrap.phone #screen>#lrPanel{display:none;position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(var(--kb,0px) + env(safe-area-inset-bottom,0px) + 12px);margin:0;z-index:50;max-height:calc(100% - 90px);overflow-y:auto;border-radius:28px;padding:14px 16px 16px;gap:12px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.98),rgba(var(--oriel-sheet-b),.98));box-shadow:0 0 0 200vmax rgba(var(--oriel-scrim),.5)}
-#wrap.phone #screen>#lrPanel.show{display:flex} #wrap.phone #lrPx{display:grid;margin-left:8px;flex:none} #wrap.phone #screen>#lrPanel .ph{gap:6px}
-#wrap.phone #screen>#lrPanel .pr button{height:48px}
 #wrap.phone #vcToast,#wrap.phone #nvToast,#wrap.phone #syToast{position:absolute;left:50%;top:auto;bottom:calc(var(--tb) + 10px);transform:translateX(-50%);z-index:60;max-width:calc(100% - 24px)}
 /* System */
 #wrap.phone #syHA{order:1} #wrap.phone #syAtt{order:2} #wrap.phone #syNova{order:3} #wrap.phone #syHost{order:4} #wrap.phone #syConn{order:5} #wrap.phone #syTab{order:6} #wrap.phone #syDbg{order:7}
@@ -289,7 +289,8 @@ addMethods({
     const el = this.shadowRoot.getElementById(s.id); if (!el || el.__sw || s.own) return; el.__sw = 1;
     const panel = s.panel ? el.querySelector(s.panel) : el, handle = s.handle ? (s.handle === s.panel ? panel : el.querySelector(s.handle)) : null; if (!panel || !handle) return;
     let y0 = null;
-    handle.addEventListener('pointerdown', (e) => { y0 = e.clientY; try { handle.setPointerCapture(e.pointerId); } catch (x) { /* not capturable */ } });
+    /* a press on a button in the handle (its ×) stays a tap: capturing it would send the click to the handle instead */
+    handle.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; y0 = e.clientY; try { handle.setPointerCapture(e.pointerId); } catch (x) { /* not capturable */ } });
     handle.addEventListener('pointermove', (e) => { if (y0 != null && e.clientY - y0 > 6) panel.style.transform = `translateY(${e.clientY - y0}px)`; });
     const end = (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; panel.style.transform = ''; if (dy > 70) s.close(this); };
     handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', () => { y0 = null; panel.style.transform = ''; });
@@ -298,7 +299,7 @@ addMethods({
   /* the sideways chip rows: a chip is either whole inside the row or hidden, never cut off (the row still scrolls with a swipe) */
   _phoneChips() {
     if (!this._phone) return;
-    ['hchips', 'lrHero'].forEach((id) => {
+    ['hchips', 'lrChips'].forEach((id) => {
       const row = this.shadowRoot.getElementById(id); if (!row || !row.clientWidth) return;
       if (!row.__ph) { row.__ph = 1; row.addEventListener('scroll', () => this._phoneChips(), { passive: true }); }
       const rr = row.getBoundingClientRect();

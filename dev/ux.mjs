@@ -180,7 +180,7 @@ for (const touch of [true, false]) {
   for (const id of Object.keys(THEMES)) {
     const cfg = structuredClone(base); cfg.general.theme = id;
     const { page } = await open(cfg); await go(page, 'living');
-    for (const sc of ['#lrHero', '#lrApps']) { const r = await lowContrast(page, sc); if (!r.n || r.low.length) low.push(id + ' ' + sc + ': ' + (r.n ? r.low.join(', ') : 'nothing measured')); }
+    for (const sc of ['#lrBand', '#lrWatch']) { const r = await lowContrast(page, sc); if (!r.n || r.low.length) low.push(id + ' ' + sc + ': ' + (r.n ? r.low.join(', ') : 'nothing measured')); }
     await page.close();
   }
   check(`Living room: hero and Apps read in all ${Object.keys(THEMES).length} themes`, low.length === 0, low.join('; '));

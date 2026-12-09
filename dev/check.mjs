@@ -3,7 +3,7 @@
    2. dist/oriel.js parses
    3. the card renders every page in every dev config with no page errors and no service calls
    4. the editor checks pass
-   4b. the Climate page's pure logic (dev/climate-data.mjs)
+   4b. the Climate page's pure logic (dev/climate-data.mjs), the Living room's (dev/living-data.mjs) and its page checks (dev/living.mjs)
    5. the Climate and Family page checks pass, then the Climate dials page (dev/climate.mjs)
    6. the phone layout checks pass (every page at three phone sizes), the phone pop-up checks pass, and the tablet layout still matches the 0.6.4 bundle
    7. no two tap areas overlap on any phone page (dev/phone-taps.mjs)
@@ -54,6 +54,10 @@ ok('Climate logic checks pass');
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
 try { execFileSync(process.execPath, ['dev/climate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate page checks (dev/climate.mjs)'); }
+try { execFileSync(process.execPath, ['dev/living-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room logic checks (dev/living-data.mjs)'); }
+ok('Living room logic checks pass (dev/living-data.mjs)');
+try { execFileSync(process.execPath, ['dev/living.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room page checks (dev/living.mjs)'); }
+ok('Living room page checks pass (dev/living.mjs)');
 try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security logic checks (dev/security-data.mjs)'); }
 try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
 ok('Climate page checks pass');

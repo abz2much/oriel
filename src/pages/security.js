@@ -102,6 +102,7 @@ const CSS = `
 #scSub{font-size:14px;margin-top:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scWho{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scPanels{display:flex;gap:6px;margin-top:8px;overflow:hidden;flex-wrap:nowrap}
+#scPanels .chip{flex:0 1 auto;min-width:0} #scPanels .chip.last{flex:none} #scPanels .chip .tx{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* panel names shorten with …; "Last alarm" always shows whole */
 .scStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .scSt{border-radius:14px;background:rgba(var(--oriel-ink),.06);padding:7px 10px;cursor:pointer;min-width:0}
 .scSt b{display:block;font-size:19px;font-weight:400;white-space:nowrap}
@@ -186,10 +187,10 @@ const SecurityExt = {
     this._scTap($('scState'), c.alarm); this._scTap(S0.pg.querySelector('.scShield'), c.alarm);
     $('scMode').addEventListener('click', (e) => { e.stopPropagation(); this.moreInfo(c.alarm); });
     S0.linked = (c.linked_panels || []).map((p) => ({ p, ents: this._scList(p.entities) })).filter((x) => x.ents.length).map((x) => {
-      const s = document.createElement('span'); s.className = 'chip'; $('scPanels').appendChild(s); this._scTap(s, x.ents[0].entity);
-      return Object.assign(x, { el: s, mm: 0 });
+      const s = document.createElement('span'); s.className = 'chip'; s.innerHTML = '<span class="tx"></span>'; $('scPanels').appendChild(s); this._scTap(s, x.ents[0].entity);
+      return Object.assign(x, { el: s, tx: s.firstChild, mm: 0 });
     });
-    S0.cLast = document.createElement('span'); S0.cLast.className = 'chip'; $('scPanels').appendChild(S0.cLast); this._scTap(S0.cLast, c.alarm);
+    S0.cLast = document.createElement('span'); S0.cLast.className = 'chip last'; $('scPanels').appendChild(S0.cLast); this._scTap(S0.cLast, c.alarm);
     // doors and windows, merged with presence into room tiles
     S0.open = []; S0.tiles = [];
     const tiles = roomTiles(c.openings, c.presence);
@@ -412,7 +413,8 @@ const SecurityExt = {
       const d = document.createElement('span'); d.className = 'scBand' + (a <= 0 ? ' l0' : '') + (b >= 100 ? ' r0' : '');
       d.style.left = a + '%'; d.style.width = (b - a) + '%'; bar.appendChild(d);
     });
-    const marks = S0.events ? stripMarks(S0.events, now, c.events_hours) : [];
+    const gap = bar.clientWidth ? Math.max(3, (32 / bar.clientWidth) * 100) : 3;   // 32 px: a dot is 28 px wide
+    const marks = S0.events ? stripMarks(S0.events, now, c.events_hours, gap) : [];
     if (S0.sel && (S0.sel.auto || !marks.some((m) => m.e === S0.sel.e && m.t === S0.sel.t))) S0.sel = null;
     if (!S0.sel && marks.length) { const m = marks[marks.length - 1], last = m.items[m.items.length - 1]; S0.sel = { e: last.e, t: m.t, x: last.x, at: last.t, auto: true }; }
     marks.forEach((m) => {
@@ -504,7 +506,7 @@ const SecurityExt = {
       if (vals.length === 1) txt = bad(vals[0]) ? S.not_reporting : words(vals[0]) + suf;
       else if (vals.every((v) => v === vals[0])) txt = bad(vals[0]) ? S.not_reporting : words(vals[0]) + suf;
       else txt = L.ents.map((x, i) => (x.label ? x.label + ' ' : '') + (bad(vals[i]) ? '–' : words(vals[i]))).join(', ');
-      L.el.textContent = nm + ': ' + txt;
+      L.tx.textContent = L.el.title = nm + ': ' + txt;
       if (L.p.compare !== false && vals.length === 1) {
         const mism = EXPECT[s] && !bad(vals[0]) && vals[0] !== EXPECT[s];
         if (mism) { if (!L.mm) L.mm = Date.now(); } else L.mm = 0;
@@ -590,8 +592,8 @@ const SecurityExt = {
         this.tap(r, () => this.moreInfo(b.e)); $('scBl').appendChild(r);
       });
     }
-    $('scMore').textContent = B.more ? t('sc_and_more', { n: B.more }) : '';
-    $('scMore').style.display = B.more ? '' : 'none';
+    const more = (n) => { $('scMore').textContent = n ? t('sc_and_more', { n }) : ''; $('scMore').style.display = n ? '' : 'none'; };
+    more(B.more);
     // hubs and "sensors not reporting" as chips
     const cells = [];
     (c.hubs || []).filter((h) => h && isEnt(h.entity)).slice(0, 4).forEach((h) => {
@@ -613,7 +615,7 @@ const SecurityExt = {
     tp.textContent = on.length ? t('tamper_on', { name: (hass.states[on[0]].attributes.friendly_name || on[0]).replace(/ tamper.*$/i, '') }) + (on.length > 1 ? ' +' + (on.length - 1) : '') : S.tamper_clear;
     // fit: drop battery rows (down to two) while the card overflows, e.g. with larger text
     const card = $('scBat'), rows = [...$('scBl').children]; rows.forEach((r) => { r.style.display = ''; });
-    if (!this._phone) for (let k = rows.length - 1; k >= 2 && card.scrollHeight > card.clientHeight + 1; k--) rows[k].style.display = 'none';
+    if (!this._phone) for (let k = rows.length - 1; k >= 2 && card.scrollHeight > card.clientHeight + 1; k--) { rows[k].style.display = 'none'; more(B.more + rows.length - k); }
   },
 };
 

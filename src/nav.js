@@ -8,7 +8,7 @@ import { addMethods } from './core.js';
 const FADE_SEL = '.glass,.dark,.black,.nova,.card';
 const FADE_STEP = 70, FADE_SPREAD = 500; /* ms between cards; the last card starts no later than FADE_SPREAD */
 /* every pop-up that can sit over a page, by id (the phone's More sheet included) */
-const OVERLAYS = ['more', 'shop', 'bell', 'vcConf', 'vcMenu', 'nvConf', 'lrPanel'];
+const OVERLAYS = ['more', 'shop', 'bell', 'vcConf', 'vcMenu', 'nvConf', 'lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp'];
 const MAX_TIMER = 2147483000;
 const KEY = 'oriel.auto_rotate'; /* the choice made with the System page's switch on this device: '1' or '0' */
 const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);

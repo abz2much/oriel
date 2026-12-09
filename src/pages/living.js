@@ -4,7 +4,8 @@ import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { clamp, isEnt, esc, el } from '../util.js';
-import { LIGHT, WHITES, COLOURS, SCENE } from '../theme/fixed.js';
+import { LIGHT, WHITES, COLOURS, SCENE, SEC } from '../theme/fixed.js';
+import { sceneActive, badgeInk, badgeText, nowInfo, autoPop } from './living-data.js';
 
 const P = {
   alloff: 'M12 3v8M7 6.5a7 7 0 1010 0', back: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
@@ -21,11 +22,14 @@ const P = {
   check: 'M5 12.5l4.5 4.5L19 7.5', stop: 'M7 7h10v10H7z', sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
   target: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3', tree: 'M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5',
   tv: 'M3 6h18v12H3zM8 21h8', up2: 'M12 19V5M6 11l6-6 6 6', user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4.5-6 8-6s7 2 8 6',
+  prev: 'M7 5v14M18 5l-9 7 9 7z', next: 'M17 5v14M6 5l9 7-9 7z',
   vdn: 'M4 10v4h4l5 4V6L8 10zM17 10a3 3 0 010 4', vup: 'M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6', win: 'M5 3h14v18H5zM12 3v18M5 12h14',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || P.bulb}"/></svg>`;
 /* a device counts as running only when its entity is on: off, unavailable and unknown all mean nothing is happening */
 const alive = (s) => !!s && !['off', 'unavailable', 'unknown'].includes(s.state);
+/* an app only runs on a device that is awake: standby keeps an old app_id */
+const awake = (s) => alive(s) && s.state !== 'standby';
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const colourTag = (a) => {
   if (!a) return '';
@@ -38,99 +42,157 @@ const colourTag = (a) => {
 };
 
 const CSS = `
-#pgLiving .hd{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:500;padding:0 4px}
-#pgLiving .hd small{font-size:12px;font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
-#pgLiving .g{display:grid;gap:6px;margin-top:8px}
-/* the scroller spans the rail's area and comes later in the DOM, so it lets taps through; only its columns take them */
-#lrScroll{position:absolute;left:0;right:0;top:72px;bottom:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(var(--oriel-ink),.3) transparent;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;padding:12px 24px 24px 100px;pointer-events:none}
-#lrScroll .lrc{display:flex;flex-direction:column;gap:12px;flex:none;pointer-events:auto;align-self:stretch} /* as tall as the tallest column (a wrapping line is), so a drag under a short one still scrolls */
+/* the grey second lines sit on lit tiles too, so they are a little stronger than the theme's usual soft ink */
+:host{--lr-soft:max(var(--oriel-soft,.62),.86)}
+#pgLiving .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:0 4px;min-height:32px}
+#pgLiving .hd small{font-size:12px;font-weight:400;color:rgba(var(--oriel-ink),var(--lr-soft));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the scroller spans the rail's area and comes later in the DOM, so it lets taps through; only its blocks take them */
+#lrScroll{position:absolute;left:0;right:0;top:72px;bottom:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(var(--oriel-ink),.3) transparent;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:flex-start;gap:12px;padding:12px 24px 24px 100px;pointer-events:none}
+#lrScroll .lrc{display:flex;flex-direction:column;gap:12px;flex:none;pointer-events:auto}
 #lrScroll .lrc>.abs{position:relative;flex:none}
-#lrHero{width:330px;height:230px;overflow:hidden}
-#lrHero .img{position:absolute;inset:0;background:radial-gradient(220px 160px at 50% 55%,${SCENE.panelGlow},transparent 75%),linear-gradient(160deg,${SCENE.panelA},${SCENE.panelB})}
-#lrRm{position:absolute;left:0;top:0;transform:translate(-10px,6px) scale(.8);transform-origin:50% 50%}
-#lrHero .t{position:absolute;left:18px;top:14px;right:16px;display:flex;justify-content:space-between;align-items:center;color:rgb(var(--oriel-on-dark));gap:8px}#lrHero .t b{font-size:20px;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lrHero .b{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px}#lrHero .b .chip{flex:1;justify-content:center;padding:0 6px;background:rgba(var(--oriel-glass),.78);cursor:pointer} #lrHero .t .chip{background:rgba(var(--oriel-glass),.78)} /* firm glass so the chip text reads over the dark picture in every theme */
-#lrOpen{width:330px;padding:12px 14px}
-#lrOg{grid-template-columns:repeat(4,1fr)}
-.ot{height:58px;border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);display:flex;flex-direction:column;justify-content:space-between;padding:7px 5px;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));cursor:pointer;min-width:0}
-.ot .ic{width:18px;height:18px;color:rgb(var(--oriel-ink))}.ot b{font-weight:500;color:rgb(var(--oriel-ink));font-size:12px;display:block;white-space:nowrap}
-.ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.ot.open{background:rgb(var(--oriel-bad-bg));border-color:rgb(var(--oriel-bad-line))}.ot.open b{color:rgb(var(--oriel-bad-ink))}
-#lrBlinds{width:330px;padding:12px 14px}
-#lrBg{grid-template-columns:repeat(4,1fr)}
-.bt{height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;cursor:pointer;color:rgb(var(--oriel-ink));padding:0 2px}.bt .ic{width:17px;height:17px}.bt:active{background:rgb(var(--oriel-raised))}
-#lrSound{width:330px;padding:14px;display:flex;flex-direction:column;gap:10px}
+/* room band */
+#lrBand{width:1156px;height:190px;padding:14px 16px;display:flex;gap:16px}
+#lrArt{width:240px;flex:none;border-radius:20px;overflow:hidden;position:relative}
+#lrArt .img{position:absolute;inset:0;background:radial-gradient(200px 140px at 50% 55%,${SCENE.panelGlow},transparent 75%),linear-gradient(160deg,${SCENE.panelA},${SCENE.panelB})}
+#lrRm{position:absolute;inset:0;width:100%;height:100%}
+#lrBd{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+#lrTop{display:flex;align-items:center;gap:10px;min-height:40px}
+#lrTitle{flex:1;min-width:0;font-size:26px;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lrChips{display:flex;gap:6px;flex:none;flex-wrap:nowrap}
+#lrChips .chip{height:34px;cursor:pointer;white-space:nowrap;font-family:inherit;font-size:13px;color:rgb(var(--oriel-ink))}
+#lrChips .chip.on{background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent))}
+#lrSg{display:flex;gap:8px}
+.sc{flex:1 1 0;min-width:0;height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}
+.sc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc .ic{width:20px;height:20px;flex:none}
+.sc.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px var(--c),0 0 16px 2px var(--c)}.sc.on .ic{color:var(--c);filter:saturate(1.4) brightness(.8)}
+#lrLrow{display:flex;gap:8px;align-items:stretch}
+#lrLgrid{display:flex;gap:8px;flex:1;min-width:0}
+.lt{flex:1 1 0;min-width:0;min-height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);padding:4px 6px 4px 12px;display:flex;align-items:center;gap:8px;cursor:pointer;position:relative;transition:box-shadow .2s;color:rgb(var(--oriel-ink))}
+.lt .bi{display:grid;flex:none}.lt .bi .ic{width:18px;height:18px}
+.lt .nm{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13px;line-height:1.25}
+.lt .nm span,.lt .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lt .nm small{font-size:12px;color:rgba(var(--oriel-ink),var(--lr-soft))}
+.lt.on{background:rgba(var(--oriel-glass),.66);box-shadow:0 0 0 1.5px var(--c),0 0 14px 1px var(--c)}.lt.on .bi{color:var(--c);filter:brightness(.8) saturate(1.5)}
+.tune{width:32px;height:32px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(var(--oriel-glass),.7);cursor:pointer;color:rgb(var(--oriel-ink));padding:0;flex:none}.tune .ic{width:15px;height:15px}
+#lrAllOff{flex:none;height:auto;min-height:46px;border-radius:16px;padding:0 14px;cursor:pointer;font-family:inherit;font-size:13px;color:rgb(var(--oriel-ink))}
+/* watch */
+#lrWatch{width:712px;height:490px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lrdv{display:flex;gap:4px;padding:3px;border-radius:20px;background:rgba(var(--oriel-glass),.35);flex:none}
+.lrdv button{height:32px;padding:0 14px;border-radius:16px;border:0;background:transparent;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));display:flex;align-items:center;gap:6px;font-family:inherit;white-space:nowrap}
+.lrdv button[aria-pressed=true]{background:rgb(var(--oriel-raised));box-shadow:0 2px 8px rgba(var(--oriel-shadow-deep),.18)}
+.lrdv button i{width:8px;height:8px;border-radius:50%;background:rgba(var(--oriel-ink),.3)}.lrdv button.run i{background:rgb(var(--oriel-accent-strong))}
+#lrNow{flex:none;min-height:76px;border-radius:20px;display:flex;align-items:center;gap:14px;padding:8px 14px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);cursor:pointer;color:rgb(var(--oriel-ink))}
+#lrNow.run{box-shadow:0 0 0 1.5px var(--c),0 0 22px -4px var(--c)}
+.bd{display:grid;place-items:center;font-weight:700;color:var(--k);background:var(--c);flex:none;line-height:1}
+#lrAp{width:50px;height:50px;border-radius:15px;font-size:20px;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}#lrAp .ic{width:24px;height:24px}
+#lrNowB{flex:1;min-width:0;display:flex;align-items:center;gap:inherit;align-self:stretch;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:14px}
+#lrNow .tx{flex:1;min-width:0}#lrNowT{display:block;font-size:18px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lrNowSub{display:block;font-size:12.5px;color:rgba(var(--oriel-ink),var(--lr-soft));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.eq{display:none;gap:2px;align-items:flex-end;height:14px;margin-right:6px;vertical-align:-2px}.eq i{width:3px;height:10px;border-radius:2px;background:rgb(var(--oriel-accent-strong))}
+.play .eq{display:inline-flex}.play .eq i{animation:lrEq .9s ease-in-out infinite alternate}.play .eq i:nth-child(2){animation-delay:-.3s}.play .eq i:nth-child(3){animation-delay:-.6s}
+@keyframes lrEq{0%{height:4px}100%{height:14px}}
+@media (prefers-reduced-motion:reduce){.play .eq i{animation:none}}
+#lrNow .round.act,#lrNp .round.act{background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent))}
+#lrAg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:96px;gap:8px;flex:1;min-height:0;overflow-y:auto;align-content:start;scrollbar-width:thin;padding:2px}
+.at{border-radius:18px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:10px;font-size:13px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink));position:relative;min-width:0;font-family:inherit}
+.at .bd{width:36px;height:36px;border-radius:12px;font-size:16px}.at .bd .ic{width:20px;height:20px}
+.at .n{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.at .tag{display:none;font-size:12px;color:rgba(var(--oriel-ink),var(--lr-soft))}
+.at.on{background:rgba(var(--oriel-glass),.62);box-shadow:0 0 0 1.5px var(--c),0 0 18px -2px var(--c)}.at.on .tag{display:block}
+.hdmi{display:flex;gap:6px;flex:none}
+.hdmi button{flex:1 1 0;min-width:0;min-height:52px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdmi button.on{box-shadow:0 0 0 1.5px rgb(var(--oriel-accent-strong));background:rgba(var(--oriel-glass),.7)}
+.lrmm{flex:1.5 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}.lrmm small{font-size:12px;opacity:.8}
+.hdmi button.lrmm.on{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-strong)));color:rgb(var(--oriel-ink-on-accent));box-shadow:none}
+/* control */
+#lrControl{width:432px;height:490px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+#lrRemote{display:flex;gap:14px;align-items:center;flex:none}
+#lrDpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:6px;flex:none}
+#lrDpad .round{width:64px;height:64px}#lrDpad .ok{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:14px;font-weight:500}
+#lrRbtn{flex:1;display:grid;gap:8px;min-width:0}
+#lrRbtn button{min-height:56px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}
+#lrRbtn .ic{width:18px;height:18px}
+#lrSound{border-radius:20px;background:rgba(var(--oriel-glass),.3);border:1px solid rgba(var(--oriel-glass),.5);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;margin-top:auto}
+#lrSound .hd{min-height:28px}
 .vol{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
-.vol .v{text-align:center}.vol .v b{display:block;font-size:40px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}.vol .v span{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+.vol .v{text-align:center}.vol .v b{display:block;font-size:28px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 .seg{display:flex;gap:3px;height:8px;margin-top:6px}.seg i{flex:1;border-radius:3px;background:rgba(var(--oriel-ink),.16)}.seg i.f{background:rgb(var(--oriel-accent-strong))}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pillb{height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12.5px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink))}
-.pillb .ic{width:18px;height:18px}.pillb small{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}.pillb.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px rgb(var(--oriel-accent-strong))}
-#lrScenes{width:410px;padding:14px}
-#lrSg{grid-template-columns:repeat(5,1fr);margin-top:10px}
-.sc{height:84px;border-radius:18px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:10px;font-size:12px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink));transition:box-shadow .2s;min-width:0}
-.sc .ic{width:22px;height:22px}.sc.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px var(--c),0 0 16px 2px var(--c)}.sc.on .ic{color:var(--c);filter:saturate(1.4) brightness(.8)}
-#lrLights{width:410px;padding:14px}
-#lrLgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
-#lrLgrid .lt:last-child:nth-child(odd){grid-column:1/-1}
-#lrDv{width:388px;display:flex;gap:6px;align-items:stretch}
-#lrDv .lt{flex:1 1 0;height:auto;min-height:62px;gap:4px}
-#lrDv .nm{display:flex;flex-wrap:wrap;column-gap:6px;min-width:0;white-space:normal}#lrDv .nm small{margin-left:0}
-#lrDv .nm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.lt{height:62px;border-radius:18px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;position:relative;transition:box-shadow .2s;text-align:left;color:rgb(var(--oriel-ink));min-width:0}
-.lt .r{display:flex;justify-content:space-between;align-items:center}.lt .ic{width:20px;height:20px}.lt .nm{font-size:13px;white-space:nowrap}.lt .nm small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-size:12px;margin-left:6px}
-.lt.on{background:rgba(var(--oriel-glass),.66);box-shadow:0 0 0 1.5px var(--c),0 0 16px 2px var(--c)}.lt.on .tg{background:rgb(var(--oriel-accent-strong))}.lt.on .tg::after{left:14px}.lt.on .bi{color:var(--c);filter:brightness(.8) saturate(1.5)}
-.lt .ck{display:none}.lt.on .ck{display:grid;color:rgb(var(--oriel-accent-strong))}.lt.cur .ck{display:grid}.lt .ck .ic{width:18px;height:18px;stroke-width:2.4}
-.lt.cur{background:rgba(var(--oriel-glass),.45);box-shadow:0 0 0 1.5px rgba(var(--oriel-ink),.7)}
-.lt.sel::before{content:"";position:absolute;right:10px;bottom:-5px;width:10px;height:10px;background:rgb(var(--oriel-raised));transform:rotate(45deg);border-radius:2px;z-index:2}
-.tune{width:30px;height:30px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(var(--oriel-glass),.7);cursor:pointer;margin-right:6px;color:rgb(var(--oriel-ink));padding:0}.tune .ic{width:15px;height:15px}.lt.sel .tune{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
-.rr{display:flex;align-items:center;gap:6px}
-#lrPanel{margin-top:10px;border-radius:22px;background:rgba(var(--oriel-glass),.62);border:1px solid rgba(var(--oriel-glass),.7);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
-#lrPanel .ph{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:500}#lrPanel .ph small{font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-size:12px}
-.lab{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-bottom:4px}
-.pr{display:flex;gap:6px}.pr button{flex:1;height:42px;border-radius:14px;border:1px solid rgba(var(--oriel-ink),.1);background:rgba(var(--oriel-glass),.7);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;color:rgb(var(--oriel-ink));padding:0 2px}
+.pillb{min-height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink));font-family:inherit}
+.pillb .ic{width:18px;height:18px;flex:none}.pillb small{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--lr-soft))}.pillb.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px rgb(var(--oriel-accent-strong))}
+/* pop-ups */
+.lrpop{position:absolute;left:0;top:0;width:1280px;height:800px;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:20}
+.lrpop.show{display:flex}
+.lrpop .pn{position:relative;width:520px;max-height:720px;overflow-y:auto;border-radius:28px;padding:18px 20px 20px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.97),rgba(var(--oriel-sheet-b),.97));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5);color:rgb(var(--oriel-ink));display:flex;flex-direction:column;gap:12px}
+.lrpop .ph{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:500}.lrpop .ph>span{flex:1;min-width:0}.lrpop .ph small{font-size:12px;font-weight:400;color:rgba(var(--oriel-ink),var(--lr-soft))}
+#lrOg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ot{min-height:64px;border-radius:16px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;cursor:pointer;color:rgba(var(--oriel-ink),var(--lr-soft))}
+.ot .ic{width:22px;height:22px;color:rgb(var(--oriel-ink));flex:none}.ot div{min-width:0}.ot b{font-weight:500;color:rgb(var(--oriel-ink));font-size:13px;display:block;white-space:nowrap}
+.ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ot.open{box-shadow:inset 0 0 0 1.5px var(--lr-amber)}.ot.open .ic{color:var(--lr-amber)}.ot.open b{color:var(--lr-amber-ink)}
+#lrChips #lrOpenChip.open{background:var(--lr-amber);color:#2a1704;border-color:transparent}
+#lrBg{display:grid;gap:8px}
+.bt{min-height:64px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}.bt .ic{width:20px;height:20px}
+#lrPanel .lab{font-size:12px;color:rgba(var(--oriel-ink),var(--lr-soft));margin-bottom:4px}
+.pr{display:flex;gap:6px}.pr button{flex:1;height:44px;border-radius:14px;border:1px solid rgba(var(--oriel-ink),.1);background:rgba(var(--oriel-glass),.7);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;color:rgb(var(--oriel-ink));font-family:inherit}
 .pr button.on{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}.pr button i{width:14px;height:14px;border-radius:50%;display:block;border:1px solid ${LIGHT.swatchEdge}}
-.swr{display:flex;justify-content:space-between}
-:is(#lrHero .chip,#lrAllOff,.tune,.pr button,.swr button,.hdmi button){position:relative}
-:is(#lrHero .chip,#lrAllOff,.tune,.pr button,.swr button,.hdmi button)::after{content:"";position:absolute;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px));left:min(0px,calc(50% - 23px));right:min(0px,calc(50% - 23px))}.swr button{width:40px;height:40px;border-radius:50%;border:3px solid rgba(var(--oriel-glass),.9);cursor:pointer;box-shadow:0 3px 8px rgba(var(--oriel-shadow),.3);padding:0}.swr button.on{box-shadow:0 0 0 2px rgb(var(--oriel-ink)),0 3px 8px rgba(var(--oriel-shadow),.3)}
-#lrNow{width:388px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-#lrNow .top{display:flex;align-items:center;gap:12px}
-.lrap{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;flex:none;background:rgba(var(--oriel-on-dark),.1);border:1px solid rgba(var(--oriel-on-dark),.14)}.lrap .ic{width:26px;height:26px}
-.lrap.run{background:rgba(var(--oriel-on-dark),.12);background:color-mix(in srgb,var(--c) 28%,transparent);box-shadow:0 0 0 1.5px var(--c),0 0 18px 2px var(--c)}
-#lrNow .tx{flex:1;min-width:0}#lrNow .tx b{font-size:20px;font-weight:300;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lrNow .tx span{font-size:12px;color:rgba(var(--oriel-on-dark),.6);white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
-#lrNow .round{background:rgba(var(--oriel-on-dark),.14);color:rgb(var(--oriel-on-dark));box-shadow:none;border:1px solid rgba(var(--oriel-on-dark),.2)}#lrNow .round.act{background:rgb(var(--oriel-raised));color:rgb(var(--oriel-ink))}
-.mm{display:flex;align-items:center;gap:8px;background:rgba(var(--oriel-on-dark),.08);border-radius:18px;padding:6px 6px 6px 14px;border:1px solid rgba(var(--oriel-on-dark),.1)}.mm .l{flex:1;font-size:13px}.mm .l small{display:block;font-size:12px;color:rgba(var(--oriel-on-dark),.6)}
-.mm button{height:38px;padding:0 18px;border-radius:19px;border:0;font-size:13px;cursor:pointer;background:rgba(var(--oriel-on-dark),.14);color:rgb(var(--oriel-on-dark))}.mm button.go{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500}.mm button.go.dim{opacity:.5}
-.hdmi{display:flex;gap:6px;align-items:center;font-size:12px;color:rgba(var(--oriel-on-dark),.6)}.hdmi button{flex:1;height:30px;border-radius:15px;border:1px solid rgba(var(--oriel-on-dark),.16);background:transparent;font-size:12px;cursor:pointer;color:rgb(var(--oriel-on-dark-text));padding:0;white-space:nowrap}.hdmi button span{display:block;overflow:hidden;text-overflow:ellipsis}.hdmi button.on{background:rgb(var(--oriel-raised));color:rgb(var(--oriel-ink))}
-#lrApps{width:388px;padding:12px 14px} #lrApps .hd small{color:rgba(var(--oriel-ink),.9)}
-#lrAg{grid-template-columns:repeat(4,1fr)}
-.at{height:54px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.3);display:flex;flex-direction:column;justify-content:space-between;padding:7px 8px;font-size:12px;cursor:pointer;text-align:left;color:rgb(var(--oriel-ink));transition:box-shadow .2s;min-width:0}
-.at span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}
-.at .ic{width:18px;height:18px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}.at.on{background:rgba(var(--oriel-glass),.7);box-shadow:0 0 0 1.5px var(--c),0 0 14px 2px var(--c)}.at.on .ic{color:rgb(var(--oriel-ink))}
-#lrRemote{width:388px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:16px}
-#lrDpad{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);gap:4px;align-self:center;justify-self:center}
-#lrDpad .round{width:50px;height:50px}#lrDpad .ok{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:13px;font-weight:500}
-#lrRbtn{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:center}
-#lrRbtn button{height:50px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;cursor:pointer;color:rgb(var(--oriel-ink));padding:0}#lrRbtn button:active{background:rgb(var(--oriel-raised))}
+.swr{display:flex;justify-content:space-between}.swr button{width:44px;height:44px;border-radius:50%;border:2px solid rgba(var(--oriel-ink),.15);cursor:pointer;padding:0}.swr button.on{box-shadow:0 0 0 3px rgb(var(--oriel-ink))}
+#lrNp .pn{width:940px;padding:24px 26px}
+#lrNp .bx{display:flex;gap:30px;align-items:center}
+#lrNpArt{width:260px;height:260px;border-radius:30px;font-size:110px;overflow:hidden;position:relative;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}
+#lrNpArt .ic{width:110px;height:110px}#lrNpArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lrNp .rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#lrNpDev{align-self:flex-start;font-size:13px}
+#lrNpT{font-size:44px;font-weight:300;line-height:1.15;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#lrNpA{font-size:18px;color:rgba(var(--oriel-ink),var(--lr-soft));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
+#lrNpBar{margin-top:8px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;color:rgba(var(--oriel-ink),var(--lr-soft))}
+#lrNpBar .tr{height:6px;border-radius:3px;background:rgba(var(--oriel-ink),.14);overflow:hidden}#lrNpBar .tr i{display:block;height:100%;width:0;background:rgb(var(--oriel-accent-strong))}
+#lrNp .ctl{display:flex;align-items:center;gap:16px;margin-top:14px}
+#lrNp .ctl .round{width:58px;height:58px}#lrNp .ctl .big{width:80px;height:80px;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
+#lrNpVol{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:15px}#lrNpVol b{min-width:2.2em;text-align:center;font-weight:400;font-variant-numeric:tabular-nums}
+#lrNp .bot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#lrNp .bot .sp{flex:1}
+#lrNp .bot>button{min-height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.4);padding:0 16px;display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}
+#lrNp .bot>button .ic{width:18px;height:18px}#lrNp .bot>button.on{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-strong)));color:rgb(var(--oriel-ink-on-accent));border-color:transparent}
+/* every small control gets a 44 px tap area */
+:is(#lrChips .chip,.tune,.lrdv button,.pr button,.swr button,#lrAllOff,.lrpop .x){position:relative}
+:is(#lrChips .chip,.tune,.lrdv button,.pr button,.swr button,#lrAllOff,.lrpop .x)::after{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 `;
 
-const HTML = () => `<div id="lrScroll"><div class="lrc">
-    <div id="lrHero" class="abs glass mid"><div class="img"></div><svg id="lrRm" viewBox="0 0 330 230" width="330" height="230" aria-hidden="true"></svg>
-      <div class="t"><b id="lrTitle"></b><span class="chip" id="lrPres">${icon('user')}<span>–</span></span><span class="chip hide" id="lrOpenChip2" role="status"></span></div>
-      <div class="b" id="lrChips"><span class="chip" id="lrT">${icon('sun')}<span>–</span></span><span class="chip" id="lrH">${icon('drop')}<span>–</span></span><span class="chip" id="lrL">${icon('bulb')}<span>–</span></span></div></div>
-    <div id="lrOpen" class="abs glass"><div class="hd"><span>${esc(S.doors_windows)}</span><span class="chip" id="lrOpenChip" style="height:24px;font-size:12px">–</span></div><div class="g" id="lrOg"></div></div>
-    <div id="lrBlinds" class="abs glass"><div class="hd"><span>${esc(S.blinds)}</span><small id="lrBsub"></small></div><div class="g" id="lrBg"></div></div>
-    <div id="lrSound" class="abs glass"><div class="hd"><span>${esc(S.sound)}</span><span class="chip" id="lrFmt" style="height:24px;font-size:12px">–</span></div>
-      <div class="vol"><button type="button" class="round" id="lrVm" aria-label="${esc(S.volume_down)}">${icon('minus')}</button><div class="v"><b id="lrVv">–</b><span id="lrVs"></span><div class="seg" id="lrSeg"></div></div><button type="button" class="round" id="lrVp" aria-label="${esc(S.volume_up)}">${icon('plus')}</button></div>
-      <div class="row2"><button type="button" class="pillb" id="lrMute">${icon('mute')}<div>${esc(S.mute)}<small id="lrMuteS"></small></div></button><button type="button" class="pillb" id="lrNight">${icon('moon')}<div>${esc(S.night_sound)}<small>${esc(S.off)}</small></div></button></div></div></div><div class="lrc">
-    <div id="lrScenes" class="abs glass"><div class="hd"><span>${esc(S.scenes)}</span><small>${esc(S.tap_again_off)}</small></div><div class="g" id="lrSg"></div></div>
-    <div id="lrLights" class="abs glass"><div class="hd"><span>${esc(S.lights)}</span><button type="button" class="chip" id="lrAllOff" style="cursor:pointer;height:28px">${icon('alloff')}${esc(S.all_off)}</button></div><div id="lrLgrid"></div><div id="lrPanel"></div></div></div><div class="lrc">
-    <div id="lrNow" class="abs dark"><div class="top"><div class="lrap" id="lrAp">${icon('play')}</div><div class="tx"><b id="lrNowT">–</b><span id="lrNowSub">–</span></div><button type="button" class="round sm" id="lrTvP" aria-label="${esc(S.tv_power)}">${icon('alloff')}</button><button type="button" class="round" id="lrPp" aria-label="${esc(S.play_pause)}">${icon('pause')}</button></div>
-      <div class="mm" id="lrMm"><div class="l">${esc(S.movie_mode)}<small id="lrMmS">${esc(S.off)}</small></div><button type="button" id="lrMmStart" class="go">${esc(S.start)}</button><button type="button" id="lrMmEnd">${esc(S.end)}</button></div>
-      <div class="hdmi" id="lrHdRow"><span>${esc(S.tv_input)}</span><span id="lrHd" style="display:contents"></span></div></div>
-    <div id="lrDv" class="abs"></div>
-    <div id="lrApps" class="abs glass"><div class="hd"><span>${esc(S.apps)}</span><small>${esc(S.apps_hint)}</small></div><div class="g" id="lrAg"></div></div>
-    <div id="lrRemote" class="abs glass mid"><div id="lrDpad"></div><div id="lrRbtn"></div></div></div></div>`;
+const pop = (id, head, body, cls) => `<div id="${id}" class="lrpop" role="dialog" aria-modal="true"><div class="pn${cls ? ' ' + cls : ''}"><div class="ph">${head}<button type="button" class="round sm x" aria-label="${esc(S.close)}">${icon('close')}</button></div>${body}</div></div>`;
+
+const HTML = () => `<div id="lrScroll">
+  <div class="lrc" id="lrBandC"><div id="lrBand" class="abs glass">
+    <div id="lrArt"><div class="img"></div><svg id="lrRm" viewBox="0 0 330 230" aria-hidden="true"></svg></div>
+    <div id="lrBd">
+      <div id="lrTop"><b id="lrTitle"></b><div id="lrChips">
+        <span class="chip" id="lrPres">${icon('user')}<span>–</span></span><span class="chip" id="lrT">${icon('sun')}<span>–</span></span><span class="chip" id="lrH">${icon('drop')}<span>–</span></span><span class="chip" id="lrL">${icon('bulb')}<span>–</span></span>
+        <button type="button" class="chip" id="lrOpenChip">${icon('door')}<span>–</span></button><button type="button" class="chip" id="lrBlindsChip">${icon('win')}<span>${esc(S.blinds)}</span></button></div></div>
+      <div id="lrSg"></div>
+      <div id="lrLrow"><div id="lrLgrid"></div><button type="button" class="chip" id="lrAllOff">${icon('alloff')}${esc(S.all_off)}</button></div>
+    </div></div></div>
+  <div class="lrc" id="lrWatchC"><div id="lrWatch" class="abs glass">
+    <div class="hd"><span>${esc(S.watch)}</span><div class="lrdv" id="lrDv"></div></div>
+    <div id="lrNow"><button type="button" id="lrNowB" aria-haspopup="dialog"><span class="bd" id="lrAp">${icon('play')}</span><span class="tx"><b id="lrNowT">–</b><span id="lrNowSub"><span class="eq" id="lrEq" aria-hidden="true"><i></i><i></i><i></i></span><span id="lrNowS">–</span></span></span></button>
+      <button type="button" class="round sm" id="lrTvP" aria-label="${esc(S.tv_power)}">${icon('alloff')}</button><button type="button" class="round" id="lrPp" aria-label="${esc(S.play_pause)}">${icon('play')}</button></div>
+    <div class="g" id="lrAg"></div>
+    <div class="hdmi" id="lrHdRow"><span id="lrHd" style="display:contents"></span><button type="button" class="lrmm" id="lrMm">${esc(S.movie_mode)}<small id="lrMmS">${esc(S.off)}</small></button></div>
+  </div></div>
+  <div class="lrc" id="lrControlC"><div id="lrControl" class="abs glass">
+    <div class="hd" id="lrRhd"><span>${esc(S.remote_title)}</span><small id="lrRdev"></small></div>
+    <div id="lrRemote"><div id="lrDpad"></div><div id="lrRbtn"></div></div>
+    <div id="lrSound"><div class="hd"><span id="lrSpk">${esc(S.sound)}</span><span class="chip" id="lrFmt" style="height:26px;font-size:12px">–</span></div>
+      <div class="vol"><button type="button" class="round" id="lrVm" aria-label="${esc(S.volume_down)}">${icon('minus')}</button><div class="v"><b id="lrVv">–</b><div class="seg" id="lrSeg"></div></div><button type="button" class="round" id="lrVp" aria-label="${esc(S.volume_up)}">${icon('plus')}</button></div>
+      <div class="row2"><button type="button" class="pillb" id="lrMute">${icon('mute')}<div>${esc(S.mute)}<small id="lrMuteS"></small></div></button><button type="button" class="pillb" id="lrNight">${icon('moon')}<div>${esc(S.night_sound)}<small>${esc(S.off)}</small></div></button></div></div>
+  </div></div></div>
+  ${pop('lrDoors', `<span>${esc(S.doors_windows)}</span>`, '<div id="lrOg"></div>')}
+  ${pop('lrBlindsPop', `<span>${esc(S.blinds)} <small id="lrBsub"></small></span>`, '<div id="lrBg"></div>')}
+  ${pop('lrPanel', `<span id="lrPn">–</span><small>${esc(S.tune_hint)}</small>`, `<div><div class="lab">${esc(S.brightness)}</div><div class="pr" id="lrPb"></div></div><div><div class="lab">${esc(S.white)}</div><div class="pr" id="lrPw"></div></div><div><div class="lab">${esc(S.colour)}</div><div class="swr" id="lrPc"></div></div>`)}
+  ${pop('lrNp', `<span>${esc(S.now_playing)}</span>`, `<div class="bx"><div class="bd" id="lrNpArt">${icon('play')}</div><div class="rt"><span class="chip" id="lrNpDev">–</span><div id="lrNpT">–</div><div id="lrNpA"></div>
+      <div id="lrNpBar"><span id="lrNpP">0:00</span><div class="tr"><i></i></div><span id="lrNpD">0:00</span></div>
+      <div class="ctl"><button type="button" class="round" id="lrNpPrev" aria-label="${esc(S.prev_track)}">${icon('prev')}</button><button type="button" class="round big" id="lrNpPp" aria-label="${esc(S.play_pause)}">${icon('play')}</button><button type="button" class="round" id="lrNpNext" aria-label="${esc(S.next_track)}">${icon('next')}</button>
+        <div id="lrNpVol"><button type="button" class="round sm" id="lrNpVm" aria-label="${esc(S.volume_down)}">${icon('minus')}</button><b id="lrNpVv">–</b><button type="button" class="round sm" id="lrNpVp" aria-label="${esc(S.volume_up)}">${icon('plus')}</button></div></div></div></div>
+    <div class="bot"><div class="lrdv" id="lrNpDv"></div><span class="sp"></span><button type="button" id="lrNpRem">${icon('target')}${esc(S.remote_title)}</button><button type="button" id="lrNpMm">${icon('film')}${esc(S.movie_mode)}</button><button type="button" id="lrNpTv">${icon('alloff')}${esc(S.tv_power)}</button></div>`)}`;
+
+const mmss = (s) => (s == null ? '' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'));
 
 const LivingExt = {
   _lvInitPage() {
@@ -138,23 +200,29 @@ const LivingExt = {
     pg.id = 'pgLiving'; pg.innerHTML = HTML();
     this._lvPg = pg;
     // build before attaching so getElementById works through the page
-    const $ = (id) => pg.querySelector('#' + id) || this.shadowRoot.getElementById(id); /* the phone layout moves the tune sheet out of the page */
+    const $ = (id) => pg.querySelector('#' + id) || this.shadowRoot.getElementById(id); /* the phone layout moves the pop-ups out of the page */
     this._lvBuild($);
     return pg;
   },
 
   _lvBuild($) {
     const c = this._lvc = this._c.living;
-    const L = this._lv = { sel: -1, sc: null, scAt: 0, $ };
+    if (this._lv && this._lv.key) window.removeEventListener('keydown', this._lv.key); /* a rebuild while a pop-up was open */
+    const L = this._lv = { sel: -1, $, seq: -1, npPrev: undefined, npArmed: true, opener: null };
     const lights = c.lights.filter((l) => l && isEnt(l.entity));
     const devices = c.streamers.devices.filter((d) => d && (isEnt(d.media_player) || isEnt(d.remote)));
     const tv = c.tv || {}, sp = c.speaker || {}, mm = c.movie_mode || {};
     L.lights = lights; L.devices = devices;
-    // hero
+    // band: title and status chips
     $('lrTitle').textContent = c.title || S.page_living;
     this.tap($('lrPres'), () => this.moreInfo(c.presence)); $('lrPres').classList.toggle('hide', !isEnt(c.presence));
     [['lrT', c.temperature], ['lrH', c.humidity], ['lrL', c.illuminance]].forEach(([id, e]) => { this.tap($(id), () => this.moreInfo(e)); $(id).classList.toggle('hide', !isEnt(e)); });
-    $('lrChips').classList.toggle('hide', ![c.temperature, c.humidity, c.illuminance].some(isEnt));
+    // pop-ups: × and a tap outside close them
+    ['lrDoors', 'lrBlindsPop', 'lrPanel', 'lrNp'].forEach((id) => {
+      const p = $(id); p.querySelector('.x').addEventListener('click', () => this._lvPop(id, false));
+      p.addEventListener('click', (e) => { if (e.target === p) this._lvPop(id, false); });
+    });
+    $('lrPx') || $('lrPanel').querySelector('.x').setAttribute('id', 'lrPx');
     // doors and windows
     L.open = c.openings.filter((o) => o && isEnt(o.entity)).map((o) => {
       const d = document.createElement('div'); d.className = 'ot';
@@ -162,7 +230,8 @@ const LivingExt = {
       this.tap(d, () => this.moreInfo(o.entity)); $('lrOg').appendChild(d);
       return { o, d, b: d.querySelector('b') };
     });
-    $('lrOpen').classList.toggle('hide', !L.open.length); $('lrOpenChip2').classList.toggle('hide', !L.open.length); /* the phone layout repeats the doors summary in its chip row */
+    $('lrOpenChip').addEventListener('click', () => this._lvPop('lrDoors', true));
+    $('lrOpenChip').classList.toggle('hide', !L.open.length);
     // blinds
     const bl = c.blinds || {};
     $('lrBsub').textContent = bl.subtitle || '';
@@ -171,7 +240,8 @@ const LivingExt = {
     if (isEnt(bl.my_position)) bbtn.push(['target', S.my_position, () => this.call('button', 'press', { entity_id: bl.my_position })]);
     bbtn.forEach(([ic, tx, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bt'; b.innerHTML = `${icon(ic)}<span></span>`; b.lastChild.textContent = tx; b.addEventListener('click', fn); $('lrBg').appendChild(b); });
     $('lrBg').style.gridTemplateColumns = `repeat(${bbtn.length},1fr)`;
-    $('lrBlinds').classList.toggle('hide', !isEnt(bl.cover));
+    $('lrBlindsChip').addEventListener('click', () => this._lvPop('lrBlindsPop', true));
+    $('lrBlindsChip').classList.toggle('hide', !isEnt(bl.cover));
     // sound
     const step = (d) => {
       const s = this.st(sp.media_player); if (!s) return;
@@ -181,8 +251,9 @@ const LivingExt = {
     };
     L.step = step;
     $('lrVm').addEventListener('click', () => step(-5)); $('lrVp').addEventListener('click', () => step(5));
+    $('lrNpVm').addEventListener('click', () => step(-5)); $('lrNpVp').addEventListener('click', () => step(5));
+    $('lrNpVol').classList.toggle('hide', !isEnt(sp.media_player));
     $('lrSeg').innerHTML = '<i></i>'.repeat(10);
-    $('lrMuteS').textContent = sp.label || '';
     $('lrMute').addEventListener('click', () => {
       const s = this.st(sp.media_player), m = !this.ov('mute', !!(s && s.attributes.is_volume_muted));
       this.override('mute', m, 2500); this.call('media_player', 'volume_mute', { entity_id: sp.media_player, is_volume_muted: m }); this._updateLiving();
@@ -202,73 +273,83 @@ const LivingExt = {
       b.addEventListener('click', () => this._lvScene(s)); $('lrSg').appendChild(b);
       return { s, b };
     });
-    $('lrSg').style.gridTemplateColumns = `repeat(${Math.max(5, L.scenes.length)},1fr)`;
-    $('lrScenes').classList.toggle('hide', !L.scenes.length);
+    $('lrSg').classList.toggle('hide', !L.scenes.length);
     L.offIds = (c.scene_off_lights && c.scene_off_lights.length ? c.scene_off_lights : lights.map((l) => l.entity)).filter(isEnt);
-    // lights
-    L.sel = lights.findIndex((l) => l.colour);
+    // lights: one row of compact tiles; colour lights have a tune button that opens the tune pop-up
     L.lt = lights.map((l, i) => {
       const d = document.createElement('div'); d.className = 'lt';
-      d.innerHTML = `<div class="r"><span class="bi">${icon(l.icon || 'bulb')}</span><span class="rr">${l.colour ? `<button type="button" class="tune" aria-label=""></button>` : ''}<span class="tg"></span></span></div><span class="nm"><span></span><small></small></span>`;
+      d.innerHTML = `<span class="bi">${icon(l.icon || 'bulb')}</span><span class="nm"><span></span><small></small></span>${l.colour ? '<button type="button" class="tune" aria-label=""></button>' : ''}`;
       const nm = l.name || this.name(l.entity); d.querySelector('.nm span').textContent = nm;
       this.tap(d, () => this._lvToggle(l)); d.setAttribute('aria-label', nm);
       const tb = d.querySelector('.tune');
-      if (tb) { tb.innerHTML = icon('sliders'); tb.setAttribute('aria-label', t('tune', { name: nm })); tb.addEventListener('click', (e) => { e.stopPropagation(); L.sel = i; this._updateLiving(); this._lvPanel(true); }); }
+      if (tb) { tb.innerHTML = icon('sliders'); tb.setAttribute('aria-label', t('tune', { name: nm })); tb.addEventListener('click', (e) => { e.stopPropagation(); L.sel = i; this._updateLiving(); this._lvPop('lrPanel', true); }); }
       $('lrLgrid').appendChild(d);
       return { l, d, sub: d.querySelector('small') };
-    });
-    const useSel = isEnt(c.streamers.selector) && devices.length > 0;
-    L.dv = (useSel ? devices : []).map((dv) => {
-      const d = document.createElement('div'); d.className = 'lt dv'; d.style.setProperty('--c', 'rgb(var(--oriel-accent-strong))');
-      d.innerHTML = `<div class="r"><span class="bi">${icon(dv.icon || 'tv')}</span><span class="rr"><span class="ck">${icon('check')}</span><span class="tg"></span></span></div><span class="nm"><span></span><small></small></span>`;
-      d.querySelector('.nm span').textContent = dv.name || this.name(dv.media_player);
-      this.tap(d, () => { this.override('dev', dv.option, 3000); this.call('input_select', 'select_option', { entity_id: c.streamers.selector, option: dv.option }); this._updateLiving(); });
-      $('lrDv').appendChild(d);
-      return { dv, d, sub: d.querySelector('small') };
     });
     $('lrAllOff').addEventListener('click', () => {
       lights.forEach((l) => this._lvSet(l, { on: false }));
       this.call('homeassistant', 'turn_off', { entity_id: lights.map((l) => l.entity) }); this._updateLiving();
     });
-    $('lrAllOff').classList.toggle('hide', !lights.length);
-    $('lrLights').classList.toggle('hide', !lights.length);
-    $('lrDv').classList.toggle('hide', !L.dv.length);
-    // tune panel
-    const pn = $('lrPanel');
-    pn.innerHTML = `<div class="ph"><span id="lrPn">–</span><small>${esc(S.tune_hint)}</small><button type="button" class="round sm" id="lrPx" aria-label="${esc(S.close)}">${icon('close')}</button></div><div><div class="lab">${esc(S.brightness)}</div><div class="pr" id="lrPb"></div></div><div><div class="lab">${esc(S.white)}</div><div class="pr" id="lrPw"></div></div><div><div class="lab">${esc(S.colour)}</div><div class="swr" id="lrPc"></div></div>`;
+    $('lrLrow').classList.toggle('hide', !lights.length);
+    // streamer switch, in the Watch header and in the player
+    const useSel = isEnt(c.streamers.selector) && devices.length > 1;
+    L.dv = (useSel ? devices : []).map((dv) => {
+      const mk = (box) => {
+        const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<i></i><span></span>'; b.lastChild.textContent = dv.name || this.name(dv.media_player);
+        b.addEventListener('click', () => { this.override('dev', dv.option, 3000); this.call('input_select', 'select_option', { entity_id: c.streamers.selector, option: dv.option }); this._updateLiving(); });
+        $(box).appendChild(b); return b;
+      };
+      return { dv, bs: [mk('lrDv'), mk('lrNpDv')] };
+    });
+    $('lrDv').classList.toggle('hide', !L.dv.length); $('lrNpDv').classList.toggle('hide', !L.dv.length);
+    // tune pop-up
     const mkb = (parent, html, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.innerHTML = html; b.addEventListener('click', fn); parent.appendChild(b); return b; };
     L.pb = [10, 25, 50, 75, 100].map((v) => ({ v, b: mkb($('lrPb'), v + '%', '', () => this._lvTune({ br: v }, { brightness_pct: v })) }));
     L.pw = WHITES.map((w) => ({ n: w[0], b: mkb($('lrPw'), `<i style="background:${w[2]}"></i>${esc(S[w[0]])}`, '', () => this._lvTune({ rgb: hexRgb(w[2]), tag: w[0] }, { color_temp_kelvin: w[1] })) }));
     L.pc = COLOURS.map((w) => { const b = mkb($('lrPc'), '', '', () => this._lvTune({ rgb: hexRgb(w[1]), tag: w[0] }, { rgb_color: hexRgb(w[1]) })); b.style.background = w[1]; b.setAttribute('aria-label', S[w[0]]); return { n: w[0], b }; });
-    pn.classList.toggle('hide', L.sel < 0);
-    $('lrPx').addEventListener('click', () => this._lvPanel(false));
-    // now playing, movie mode, TV inputs
-    $('lrTvP').addEventListener('click', () => this.call('media_player', alive(this.st(tv.media_player)) ? 'turn_off' : 'turn_on', { entity_id: tv.media_player }));
-    $('lrTvP').classList.toggle('hide', !isEnt(tv.media_player));
-    $('lrPp').addEventListener('click', () => { const d = this._lvDev(); if (d && isEnt(d.media_player)) this.call('media_player', 'media_play_pause', { entity_id: d.media_player }); });
-    $('lrPp').classList.toggle('hide', !devices.some((d) => isEnt(d.media_player)));
-    $('lrMmStart').addEventListener('click', () => {
-      if (this.ov('mm', this.sv(mm.flag) === 'on')) return;
-      this.override('mm', true, 4000); this.runScript(mm.start); this._updateLiving();
-    });
-    $('lrMmEnd').addEventListener('click', () => { this.override('mm', false, 4000); this.runScript(mm.stop); this._updateLiving(); });
-    $('lrMmEnd').classList.toggle('hide', !isEnt(mm.stop));
-    $('lrMm').classList.toggle('hide', !isEnt(mm.start));
+    // now playing card, TV, play/pause, Movie Mode, inputs
+    const tvPower = () => this.call('media_player', alive(this.st(tv.media_player)) ? 'turn_off' : 'turn_on', { entity_id: tv.media_player });
+    const pp = () => { const d = this._lvDev(); if (d && isEnt(d.media_player)) this.call('media_player', 'media_play_pause', { entity_id: d.media_player }); };
+    const media = (svc) => () => { const d = this._lvDev(); if (d && isEnt(d.media_player)) this.call('media_player', svc, { entity_id: d.media_player }); };
+    const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+    $('lrTvP').addEventListener('click', stop(tvPower)); $('lrNpTv').addEventListener('click', tvPower);
+    $('lrTvP').classList.toggle('hide', !isEnt(tv.media_player)); $('lrNpTv').classList.toggle('hide', !isEnt(tv.media_player));
+    const hasMp = devices.some((d) => isEnt(d.media_player));
+    $('lrPp').addEventListener('click', stop(pp)); $('lrNpPp').addEventListener('click', pp);
+    $('lrNpPrev').addEventListener('click', media('media_previous_track')); $('lrNpNext').addEventListener('click', media('media_next_track'));
+    ['lrPp', 'lrNpPp', 'lrNpPrev', 'lrNpNext'].forEach((id) => $(id).classList.toggle('hide', !hasMp));
+    this.tap($('lrNowB'), () => this._lvPop('lrNp', true));
+    /* the card's edges open it too; its own buttons do their own thing */
+    $('lrNow').addEventListener('click', (e) => { if (!e.target.closest('button')) this._lvPop('lrNp', true); });
+    const mmTog = () => {
+      const on = this.ov('mm', this.sv(mm.flag) === 'on');
+      if (on && !isEnt(mm.stop)) return;
+      this.override('mm', !on, 4000); this.runScript(on ? mm.stop : mm.start); this._updateLiving();
+    };
+    $('lrMm').addEventListener('click', mmTog); $('lrNpMm').addEventListener('click', mmTog);
+    $('lrMm').classList.toggle('hide', !isEnt(mm.start)); $('lrNpMm').classList.toggle('hide', !isEnt(mm.start));
     L.hd = (tv.inputs || []).filter((x) => x && isEnt(x.script)).map((x, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.appendChild(document.createElement('span')).textContent = x.label || t('input_n', { n: i + 1 });
       b.addEventListener('click', () => { if (x.source) this.override('hdmi', x.source, 3000); this.runScript(x.script); this._updateLiving(); }); $('lrHd').appendChild(b);
       return { x, b };
     });
-    $('lrHdRow').classList.toggle('hide', !L.hd.length);
-    $('lrNow').classList.toggle('hide', !isEnt(tv.media_player) && !devices.length && !isEnt(mm.start) && !L.hd.length);
-    // apps
+    $('lrHdRow').classList.toggle('hide', !L.hd.length && !isEnt(mm.start));
+    $('lrNow').classList.toggle('hide', !isEnt(tv.media_player) && !devices.length);
+    // apps: a badge in the app's colour with its first letter (or its own icon); the running one glows
     L.apps = c.apps.filter((a) => a && (a.close_all || isEnt(a.script) || a.package || a.app_id)).map((a) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'at' + (a.close_all ? ' stop' : ''); b.style.setProperty('--c', a.colour || 'rgb(var(--oriel-accent-strong))');
-      b.innerHTML = `${icon(a.icon || (a.close_all ? 'close' : 'play'))}<span></span>`; b.lastChild.textContent = a.name || (a.close_all ? S.close_all : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'at' + (a.close_all ? ' stop' : '');
+      const col = a.colour, ink = col ? badgeInk(col) : null;
+      b.style.setProperty('--c', col || 'rgb(var(--oriel-accent-fill))'); b.style.setProperty('--k', ink || (col ? 'rgb(var(--oriel-on-dark))' : 'rgb(var(--oriel-ink-on-accent))'));
+      const letter = !a.icon && !a.close_all ? badgeText(a.name) : '';
+      b.innerHTML = `<span class="bd"></span><span><span class="n"></span>${a.close_all ? '' : `<small class="tag">${esc(S.playing)}</small>`}</span>`; /* close-all never runs */
+      if (letter) b.firstChild.textContent = letter; else b.firstChild.innerHTML = icon(a.icon || (a.close_all ? 'close' : 'play'));
+      b.querySelector('.n').textContent = a.name || (a.close_all ? S.close_all : '');
+      b.lastChild.style.cssText = 'display:block;max-width:100%;min-width:0';
       b.addEventListener('click', () => { this.override('app', a.close_all ? '' : a.name, 8000); this._lvLaunch(a); this._updateLiving(); }); $('lrAg').appendChild(b);
       return { a, b };
     });
-    $('lrApps').classList.toggle('hide', !L.apps.length);
+    $('lrAg').classList.toggle('hide', !L.apps.length);
+    $('lrWatch').classList.toggle('hide', $('lrNow').classList.contains('hide') && !L.apps.length && $('lrHdRow').classList.contains('hide'));
     // remote
     const rc = (cmd) => () => { const d = this._lvDev(); if (d && isEnt(d.remote)) this.call('remote', 'send_command', { entity_id: d.remote, command: cmd }); };
     [null, ['up2', 'DPAD_UP', S.up], null, ['left', 'DPAD_LEFT', S.left], ['OK', 'DPAD_CENTER', 'OK'], ['right', 'DPAD_RIGHT', S.right], null, ['down2', 'DPAD_DOWN', S.down], null].forEach((d) => {
@@ -277,15 +358,39 @@ const LivingExt = {
       b.addEventListener('click', rc(d[1])); $('lrDpad').appendChild(b);
     });
     const rb = [['back', S.back, rc('BACK')], ['home', S.home_button, rc('HOME')]];
-    if (isEnt(sp.media_player)) rb.push(['vdn', S.vol_minus, () => step(-5)], ['vup', S.vol_plus, () => step(5)]);
+    if (hasMp) rb.push(['play', S.play_pause, pp]);
     rb.forEach(([ic, tx, fn]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = icon(ic) + esc(tx); b.addEventListener('click', fn); $('lrRbtn').appendChild(b); });
-    $('lrRemote').classList.toggle('hide', !devices.some((d) => isEnt(d.remote)));
+    const hasRemote = devices.some((d) => isEnt(d.remote));
+    $('lrRemote').classList.toggle('hide', !hasRemote); $('lrRhd').classList.toggle('hide', !hasRemote);
+    $('lrNpRem').classList.toggle('hide', !hasRemote);
+    $('lrNpRem').addEventListener('click', () => { this._lvPop('lrNp', false); const u = $('lrDpad').querySelector('button'); if (u) u.focus(); });
+    $('lrControl').classList.toggle('hide', !hasRemote && !isEnt(sp.media_player));
     // room illustration
-    if (c.room_render !== false) this._lvBuildRoom($('lrRm')); else $('lrRm').remove();
+    if (c.room_render !== false) this._lvBuildRoom($('lrRm')); else $('lrArt').remove();
   },
 
-  /* the phone layout shows the tune panel as a bottom sheet, opened by a light's tune button */
-  _lvPanel(on) { const p = this.shadowRoot.getElementById('lrPanel'); if (p) p.classList.toggle('show', !!on && !!this._phone); },
+  /* open or close one of the page's pop-ups (doors, blinds, tune, player); opening one closes the others */
+  _lvPop(id, on) {
+    const L = this._lv; if (!L) return;
+    const r = this.shadowRoot, ids = ['lrDoors', 'lrBlindsPop', 'lrPanel', 'lrNp'];
+    const el = r.getElementById(id) || L.$(id); if (!el) return;
+    if (on) {
+      ids.filter((x) => x !== id).forEach((x) => { const o = r.getElementById(x); if (o && o.classList.contains('show')) this._lvPop(x, false); });
+      if (!el.classList.contains('show')) L.opener = r.activeElement || null;
+      el.classList.add('show');
+      if (id === 'lrNp') this._updateLiving();
+      const x = el.querySelector('.x'); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ }
+      if (!L.key) { L.key = (e) => { if (e.key === 'Escape' && !this._phone) { const o = ids.find((x2) => { const q = r.getElementById(x2); return q && q.classList.contains('show'); }); if (o) this._lvPop(o, false); } }; window.addEventListener('keydown', L.key); }
+    } else {
+      if (!el.classList.contains('show')) return;
+      el.classList.remove('show');
+      if (L.opener && L.opener.isConnected) try { L.opener.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+      L.opener = null;
+      if (L.key && !ids.some((x) => { const q = r.getElementById(x); return q && q.classList.contains('show'); })) { window.removeEventListener('keydown', L.key); L.key = null; }
+    }
+  },
+  /* kept for the phone sheet list: the tune pop-up */
+  _lvPanel(on) { this._lvPop('lrPanel', on); },
 
   _lvInfo(l) {
     const s = this.st(l.entity), on = !!s && s.state === 'on', a = (s && s.attributes) || {};
@@ -310,16 +415,16 @@ const LivingExt = {
       this.override('sc:' + s.helper, this.sv(s.helper) !== 'on', 3000);
       this.call('input_boolean', 'toggle', { entity_id: s.helper });
     } else if (this._lvSceneOn(s)) {
-      L.sc = null;
+      this.override('scn:' + s.scene, false, 4000);
       L.lights.filter((l) => L.offIds.includes(l.entity)).forEach((l) => this._lvSet(l, { on: false }));
       this.call('light', 'turn_off', { entity_id: L.offIds });
-    } else { L.sc = s.scene; L.scAt = Date.now(); this.call('scene', 'turn_on', { entity_id: s.scene }); }
+    } else { this.override('scn:' + s.scene, true, 4000); this.call('scene', 'turn_on', { entity_id: s.scene }); }
     this._updateLiving();
   },
   _lvSceneOn(s) {
     if (isEnt(s.helper)) return this.ov('sc:' + s.helper, this.sv(s.helper) === 'on');
-    const L = this._lv;
-    return L.sc === s.scene && (Date.now() - L.scAt < 4000 || L.offIds.some((id) => this.sv(id) === 'on'));
+    /* a plain scene: on while its lights still look as the scene left them (works after a reload); a tap holds the answer for 4 s */
+    return this.ov('scn:' + s.scene, sceneActive(this.st(s.scene), (this._h && this._h.states) || {}, Date.now()));
   },
   // the streamer being controlled: whichever the selector helper points at, else the first
   _lvDev() {
@@ -335,7 +440,7 @@ const LivingExt = {
   _lvRunning() {
     const L = this._lv, d = this._lvDev(), s = d && this.st(d.media_player), r = d && this.st(d.remote);
     // a stale package on an off remote (or a stale app_id on an off media player) must not light an app
-    const act = alive(r) ? r.attributes.current_activity : undefined, id = alive(s) ? s.attributes.app_id : undefined;
+    const act = awake(r) ? r.attributes.current_activity : undefined, id = awake(s) ? s.attributes.app_id : undefined;
     const a = L.apps.map((x) => x.a).find((x) => !x.close_all && ((x.package && (x.package === act || x.package === id)) || (x.app_id && x.app_id === id)));
     const n = this.ov('app', a ? a.name : '');
     return L.apps.map((x) => x.a).find((x) => !x.close_all && x.name === n) || null;
@@ -343,7 +448,7 @@ const LivingExt = {
   _lvVol() {
     const L = this._lv, s = this.st(this._lvc.speaker.media_player); if (!s || !L) return;
     const v = this.ov('vol', Math.round((s.attributes.volume_level || 0) * 100));
-    L.$('lrVv').textContent = v;
+    L.$('lrVv').textContent = v; L.$('lrNpVv').textContent = v;
     [...L.$('lrSeg').children].forEach((i, n) => i.classList.toggle('f', n < Math.round(v / 10)));
   },
 
@@ -360,18 +465,18 @@ const LivingExt = {
     // openings
     let open = 0;
     L.open.forEach(({ o, d, b }) => { const s = this.sv(o.entity), on = s === 'on'; if (on) open++; d.classList.toggle('open', on); b.textContent = s === undefined || s === 'unavailable' || s === 'unknown' ? '–' : (on ? S.is_open : S.closed); });
-    const oc = $('lrOpenChip'); oc.textContent = open ? t('n_open', { n: open }) : S.all_closed; oc.style.background = open ? 'rgb(var(--oriel-bad-bg))' : ''; oc.style.borderColor = open ? 'rgb(var(--oriel-bad-line))' : '';
-    const o2 = $('lrOpenChip2'); o2.textContent = oc.textContent; o2.style.background = oc.style.background; o2.style.borderColor = oc.style.borderColor;
+    const oc = $('lrOpenChip'); oc.lastChild.textContent = open ? t('n_open', { n: open }) : S.all_closed; oc.classList.toggle('open', !!open);
+    const pal = this._dark ? SEC.dark : SEC.light; this._lvPg.style.setProperty('--lr-amber', pal.amber); this._lvPg.style.setProperty('--lr-amber-ink', pal.amberInk); /* open means amber, as on Security */
     // sound
     const so = this.st(sp.media_player);
-    this._lvVol(); if (!so) $('lrVv').textContent = '–';
-    $('lrVs').textContent = (sp.label || this.name(sp.media_player)) + (so && so.attributes.source ? ' · ' + so.attributes.source : '');
+    this._lvVol(); if (!so) { $('lrVv').textContent = '–'; $('lrNpVv').textContent = '–'; }
+    $('lrSpk').textContent = (sp.label || (isEnt(sp.media_player) ? this.name(sp.media_player) : S.sound)) + (so && so.attributes.source ? ' · ' + so.attributes.source : '');
     const af = this.sv(sp.audio_format); $('lrFmt').textContent = af && !['unknown', 'unavailable'].includes(af) ? af : '–';
-    const mu = this.ov('mute', !!(so && so.attributes.is_volume_muted)); $('lrMute').classList.toggle('on', mu);
+    const mu = this.ov('mute', !!(so && so.attributes.is_volume_muted)); $('lrMute').classList.toggle('on', mu); $('lrMuteS').textContent = so ? (mu ? S.muted : S.on) : '–';
     const nt = this.ov('night', this.sv(sp.night_sound) === 'on'); $('lrNight').classList.toggle('on', nt); $('lrNight').querySelector('small').textContent = nt ? S.on : S.off;
     // scenes
     L.scenes.forEach(({ s, b }) => b.classList.toggle('on', !!this._lvSceneOn(s)));
-    // lights and streamer tiles
+    // lights and the streamer switch
     const dev0 = this._lvDev();
     const info = L.lights.map((l) => this._lvInfo(l));
     L.lt.forEach(({ l, d, sub }, i) => {
@@ -380,11 +485,9 @@ const LivingExt = {
       d.style.setProperty('--c', l.colour ? css(f.rgb) : LIGHT.default);
       sub.textContent = l.colour ? (f.on ? `${f.br}%${f.tag ? ' · ' + S[f.tag] : ''}` : S.off) : (f.on ? S.on : S.off);
     });
-    L.dv.forEach(({ dv, d, sub }) => {
-      // two meanings: "selected" (the remote follows this one) and "on" (the device is running); green only for on
+    L.dv.forEach(({ dv, bs }) => {
       const cur = dv === dev0, run = alive(this.st(dv.media_player)) || alive(this.st(dv.remote));
-      d.classList.toggle('on', cur && run); d.classList.toggle('cur', cur && !run); d.setAttribute('aria-pressed', cur ? 'true' : 'false');
-      sub.textContent = cur && run ? S.active : !run ? S.off : S.tap_to_use;
+      bs.forEach((b) => { b.setAttribute('aria-pressed', cur ? 'true' : 'false'); b.classList.toggle('run', run); });
     });
     if (L.sel >= 0) {
       const sl = L.lights[L.sel], sf = info[L.sel];
@@ -395,23 +498,51 @@ const LivingExt = {
     }
     // now playing
     const run = this._lvRunning(), st = dev0 && this.st(dev0.media_player), tv = this.st(tvc.media_player);
-    const ap = $('lrAp'); ap.classList.toggle('run', !!run); if (run) ap.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-strong))');
+    const ss = alive(st) ? st.state : 'off', ni = alive(st) ? nowInfo(st, Date.now()) : nowInfo(undefined, 0);
+    const ap = $('lrAp'), card = $('lrNow');
+    const badge = (el, big) => {
+      if (run) {
+        el.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-fill))');
+        el.style.setProperty('--k', (run.colour && badgeInk(run.colour)) || (run.colour ? 'rgb(var(--oriel-on-dark))' : 'rgb(var(--oriel-ink-on-accent))'));
+        const l = !run.icon ? badgeText(run.name) : ''; if (l) el.textContent = l; else el.innerHTML = icon(run.icon || 'play');
+      } else { el.style.removeProperty('--c'); el.style.removeProperty('--k'); el.innerHTML = icon('play'); }
+      if (big && ni.art) { const img = document.createElement('img'); img.alt = ''; img.src = ni.art; img.addEventListener('error', () => img.remove()); el.appendChild(img); }
+    };
+    const sig = (run ? run.name + '|' + run.colour + '|' + run.icon : '') + '|' + ni.art;
+    if (L.apSig !== sig) { L.apSig = sig; badge(ap, false); badge($('lrNpArt'), true); }
+    card.classList.toggle('run', !!run); if (run) card.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-strong))');
+    card.classList.toggle('play', ss === 'playing');
     const ovA = !!this._ov.app && this._ov.app.until > Date.now();
-    $('lrNowT').textContent = run ? run.name : (!ovA && alive(st) && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : S.nothing_running);
-    const ss = alive(st) ? st.state : 'off', tvOn = alive(tv), src = tvOn ? tv.attributes.source : undefined, hd = this.ov('hdmi', src);
+    const appName = run ? run.name : (!ovA && alive(st) && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : '');
+    $('lrNowT').textContent = ni.title || appName || S.nothing_running;
+    const tvOn = alive(tv), src = tvOn ? tv.attributes.source : undefined, hd = this.ov('hdmi', src);
     const inp = L.hd.find(({ x }) => x.source && x.source === hd), labels = tvc.source_labels || {};
     const tvTxt = !tvOn ? S.tv_off : inp ? t('tv_on_input', { input: inp.x.label || '' }) : hd && labels[hd] ? t('tv_on_input', { input: labels[hd] }) : S.tv_on;
     const parts = [];
+    if (ni.title && appName) parts.push(appName);
     if (dev0) parts.push((dev0.name || this.name(dev0.media_player)) + ' · ' + (ss === 'playing' ? S.playing : ss === 'paused' ? S.paused : ss === 'on' ? S.on : ss === 'off' ? S.off : S.idle));
     if (isEnt(tvc.media_player)) parts.push(tvTxt);
-    $('lrNowSub').textContent = parts.join(' · ') || '–';
-    $('lrPp').innerHTML = icon(ss === 'playing' ? 'pause' : 'play');
-    $('lrTvP').classList.toggle('act', tvOn);
+    $('lrNowS').textContent = parts.join(' · ') || '–';
+    $('lrPp').innerHTML = icon(ss === 'playing' ? 'pause' : 'play'); $('lrNpPp').innerHTML = $('lrPp').innerHTML;
+    $('lrTvP').classList.toggle('act', tvOn); $('lrNpTv').classList.toggle('on', tvOn);
+    $('lrRdev').textContent = dev0 ? dev0.name || this.name(dev0.media_player || dev0.remote) : '';
+    // the player pop-up
+    $('lrNpT').textContent = ni.title || appName || S.nothing_running;
+    $('lrNpA').textContent = ni.artist;
+    $('lrNpDev').textContent = parts.slice(ni.title && appName ? 1 : 0).join(' · ') || '–';
+    $('lrNpBar').classList.toggle('hide', ni.dur == null);
+    if (ni.dur != null) { $('lrNpP').textContent = mmss(ni.pos || 0); $('lrNpD').textContent = mmss(ni.dur); $('lrNpBar').querySelector('i').style.width = Math.round(100 * (ni.pos || 0) / ni.dur) + '%'; }
     const mm = this.ov('mm', this.sv(mmc.flag) === 'on');
-    $('lrMmS').textContent = mm ? (mmc.on_text || S.on) : S.off; $('lrMmStart').classList.toggle('dim', !!mm);
+    $('lrMmS').textContent = mm ? (mmc.on_text || S.on) : S.off; $('lrMm').classList.toggle('on', !!mm); $('lrNpMm').classList.toggle('on', !!mm);
     L.hd.forEach(({ x, b }) => b.classList.toggle('on', !!x.source && hd === x.source));
     L.apps.forEach(({ a, b }) => b.classList.toggle('on', !!run && run.name === a.name));
     this._lvRoom(mm);
+    // the player opens by itself when playback starts while this page shows (not on arriving, never over another pop-up or the clock)
+    const cur = st ? st.state : undefined;
+    /* a fresh visit, or a switch to another streamer, is not a playback start: take the state as it is */
+    if (L.seq !== this._pageSeq || L.npDev !== dev0) { L.seq = this._pageSeq; L.npDev = dev0; L.npPrev = cur; L.npArmed = cur !== 'playing' && cur !== 'paused'; }
+    const ap2 = autoPop(L.npPrev, cur, L.npArmed); L.npPrev = cur; L.npArmed = ap2.armed;
+    if (ap2.open && !(this._arBlocked && this._arBlocked())) this._lvPop('lrNp', true);
   },
 
   // isometric room illustration; each light can glow in one spot of the drawing (render: uplighter | floor_lamp | ceiling | wall)
@@ -476,5 +607,6 @@ registerPage({
   enabled(c) { return hasEntities(c.living); },
   init() { const pg = this._lvInitPage(); return pg; },
   update() { this._updateLiving(); },
+  stop() { const L = this._lv; if (L && L.key) { window.removeEventListener('keydown', L.key); L.key = null; } },
   methods: LivingExt,
 });

@@ -1,6 +1,6 @@
 /* Rail and tab bar checks, with the mock hass. Usage: node dev/rail.mjs   Exits 1 on any failure.
    The rail (tablet, 1280x800) and the tab bar (phone, 390x844) must be the topmost element at the centre of every item, on
-   every page and in the states that move things about (page scrolled, light panel open, an app or streamer chosen, after a
+   every page and in the states that move things about (page scrolled, an app or streamer chosen, after a
    page switch), and a real tap on an item must switch the page. The full-screen pop-ups must still cover the rail. */
 import './freeze-time.mjs';
 import fs from 'node:fs';
@@ -45,7 +45,6 @@ const centres = (page, sel) => page.evaluate((sel) => [...document.querySelector
 const STATES = [
   ['as opened', ''],
   ['scrolled to the end', "r.querySelectorAll('.page:not(.off) *, #pages').forEach((n) => { if (n.scrollHeight > n.clientHeight + 1 && getComputedStyle(n).overflowY !== 'visible') n.scrollTop = n.scrollHeight; });"],
-  ['light panel open', "const t = r.querySelector('#pgLiving .tune'); if (t) t.click();", 'living'],
   ['an app chosen', "const b = r.querySelector('#lrAg .at:not(.stop)'); if (b) b.click();", 'living'],
   ['a streamer chosen', "const d = [...r.querySelectorAll('#pgLiving .lt.dv')].pop(); if (d) d.click();", 'living'],
 ];
@@ -79,27 +78,23 @@ for (const [name, js] of [
   ['camera pop-up', "r.getElementById('bell').classList.add('show');"],
   ['Nova confirm', "e._setPage('nova'); r.getElementById('nvConf').classList.add('show');"],
   ['vacuum confirm', "e._setPage('vacuum'); r.getElementById('vcConf').classList.add('show');"],
+  ['Living tune pop-up', "e._setPage('living'); const t = r.querySelector('#pgLiving .tune'); if (t) t.click();"],
+  ['Living player', "e._setPage('living'); e._lvPop('lrNp', true);"],
   ['idle clock', 'e._idleShow();'],
 ]) {
   await run(tab, "e._setPage('home');" + js); await tab.waitForTimeout(80);
   const c = await covered(tab, '#rail a'), n = await run(tab, "return r.querySelectorAll('#rail a').length;");
   check(`rail 1280x800: the ${name} still covers the rail`, c.length === n, `${n - c.length} of ${n} rail items show through`);
-  await run(tab, "e._closeShop(); r.querySelectorAll('#bell,#nvConf,#vcConf').forEach((x) => x && x.classList.remove('show')); if (e._idle && e._idle.shown) e._idleHide();");
+  await run(tab, "e._closeShop(); r.querySelectorAll('#bell,#nvConf,#vcConf,#lrPanel,#lrNp,#lrDoors,#lrBlindsPop').forEach((x) => x && x.classList.remove('show')); if (e._idle && e._idle.shown) e._idleHide();");
 }
-// Living's scroller lets taps through to the rail, but a drag on a card, or under the shortest column, still scrolls it
+// Living fits the 1280 × 800 canvas (the apps grid scrolls inside its card instead), and its scroller still lets taps through to the rail
 {
   await run(tab, "e._setPage('living');"); await tab.waitForTimeout(120);
-  const g = await run(tab, "const s = r.getElementById('lrScroll'), c = [...s.querySelectorAll(':scope>.lrc')].map((x) => x.getBoundingClientRect()), z = c.reduce((a, q) => (q.height < a.height ? q : a), c[0]); return { max: s.scrollHeight - s.clientHeight, card: [c[0].left + 60, 400], low: [z.left + 60, 760] };");
-  const out = []; /* the mouse wheel: CI's headless Chromium ignores synthetic touch drags; both scroll the same way */
-  for (const [name, [x, y]] of [['on a card', g.card], ['under the shortest column', g.low]]) {
-    await run(tab, "r.getElementById('lrScroll').scrollTop = 0;");
-    await tab.mouse.move(x, y); await tab.mouse.wheel(0, 300); await tab.waitForTimeout(300);
-    out.push(name + ' ' + (await run(tab, "return r.getElementById('lrScroll').scrollTop;")));
-  }
-  check('Living: scrolling on a card and under the shortest column still scrolls the page', g.max > 0 && out.every((o) => +o.split(' ').pop() > 0), `scroll range ${g.max}; ${out.join(', ')}`);
+  const g = await run(tab, "const s = r.getElementById('lrScroll'); return s.scrollHeight - s.clientHeight;");
+  check('Living: the page fits at 1280x800, nothing to scroll', g <= 0, `scroll range ${g}`);
 }
 await tab.close();
-await (await sweep(390, 844, '#tabs a', 'tab bar 390x844', STATES.filter((s) => s[0] !== 'light panel open'))).close(); /* the phone's light panel is a sheet that covers the bar on purpose */
+await (await sweep(390, 844, '#tabs a', 'tab bar 390x844', STATES)).close(); /* the phone's light panel is a sheet that covers the bar on purpose */
 
 
 // rail labels with the tablet's larger text (Android text scaling, about 1.2x): a word is never split across two lines ("Househol / d")
