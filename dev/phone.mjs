@@ -108,7 +108,7 @@ for (const [W, H] of PHONES) {
       const inScroller = (e) => !!e.closest('#hchips');
       pg.querySelectorAll('*').forEach((e) => {
         if (e.closest('svg') && e.tagName !== 'svg') return; const q = e.getBoundingClientRect(); if (!q.width || !q.height) return; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
-        if ((q.right > W + 1 || q.left < -1) && !(e.tagName === 'I' && e.parentNode.classList.contains('bar'))) out.past.push((e.id || e.className || e.tagName) + ' ' + Math.round(q.left) + '..' + Math.round(q.right));
+        if ((q.right > W + 1 || q.left < -1) && !(e.tagName === 'I' && e.parentNode.classList.contains('bar')) && !e.closest('#lrChips')) /* Living's chip row scrolls sideways on purpose */ out.past.push((e.id || e.className || e.tagName) + ' ' + Math.round(q.left) + '..' + Math.round(q.right));
         const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
         if (own && parseFloat(cs.fontSize) < 12) out.small.push(e.tagName + '.' + (e.className || '') + ' ' + cs.fontSize + ' "' + e.textContent.trim().slice(0, 18) + '"');
         if (e.matches('button, [role=button], a')) { const af = getComputedStyle(e, '::after'), ah = af.content !== 'none' ? parseFloat(af.height) || 0 : 0, h = Math.max(q.height, ah); /* an invisible tap area counts */ if (h < 43.5 && !/round/.test(e.className) && !e.closest('#room, #qa')) out.tap.push((e.id || e.className || e.tagName) + ' ' + Math.round(h)); }

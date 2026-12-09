@@ -148,8 +148,8 @@ const CSS = `
 #lrNp .bot>button{min-height:46px;border-radius:16px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.4);padding:0 16px;display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:rgb(var(--oriel-ink));font-family:inherit}
 #lrNp .bot>button .ic{width:18px;height:18px}#lrNp .bot>button.on{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-strong)));color:rgb(var(--oriel-ink-on-accent));border-color:transparent}
 /* every small control gets a 44 px tap area */
-:is(#lrChips .chip,.tune,.lrdv button,.pr button,#lrAllOff,.lrpop .x){position:relative}
-:is(#lrChips .chip,.tune,.lrdv button,.pr button,#lrAllOff,.lrpop .x)::after{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+:is(#lrChips .chip,.tune,.lrdv button,.pr button,.swr button,#lrAllOff,.lrpop .x){position:relative}
+:is(#lrChips .chip,.tune,.lrdv button,.pr button,.swr button,#lrAllOff,.lrpop .x)::after{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 `;
 
 const pop = (id, head, body, cls) => `<div id="${id}" class="lrpop" role="dialog" aria-modal="true"><div class="pn${cls ? ' ' + cls : ''}"><div class="ph">${head}<button type="button" class="round sm x" aria-label="${esc(S.close)}">${icon('close')}</button></div>${body}</div></div>`;

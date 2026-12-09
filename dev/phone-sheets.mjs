@@ -44,7 +44,10 @@ const SHEETS = {
   vcConf: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.querySelector('#vcGoB').click()); }, panel: '#vcConf .pn', btn: '#vcCX', swipe: '#vcConf .pn', confirm: { cancel: '#vcCX', go: '#vcCG' } },
   vcMenu: { open: async (p) => { await go(p, 'vacuum'); await sr(p, (r) => r.getElementById('vcMore').click()); }, panel: '#vcMenu', btn: '#vcMenu .mx', kb: true },
   nvConf: { open: async (p) => { await go(p, 'nova'); await sr(p, (r) => r.getElementById('nvLk').click()); }, panel: '#nvConf .pn', btn: '#nvCx', swipe: '#nvConf .pn', confirm: { cancel: '#nvCx', go: '#nvCok' } },
-  lrPanel: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.querySelector('#lrLgrid .tune').click()); }, panel: '#lrPanel', btn: '#lrPx', swipe: '#lrPanel .ph', kb: true },
+  lrPanel: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.querySelector('#lrLgrid .tune').click()); }, panel: '#lrPanel .pn', btn: '#lrPx', swipe: '#lrPanel .ph', kb: true },
+  lrDoors: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.getElementById('lrOpenChip').click()); }, panel: '#lrDoors .pn', btn: '#lrDoors .x', swipe: '#lrDoors .ph' },
+  lrBlindsPop: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.getElementById('lrBlindsChip').click()); }, panel: '#lrBlindsPop .pn', btn: '#lrBlindsPop .x', swipe: '#lrBlindsPop .ph' },
+  lrNp: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.getElementById('lrNow').click()); }, panel: '#lrNp .pn', btn: '#lrNp .x', swipe: '#lrNp .ph' },
 };
 const isOpen = (page, id) => sr(page, (r, id) => { const e = r.getElementById(id); return !!e && e.classList.contains('show') && getComputedStyle(e).display !== 'none'; }, id);
 
@@ -77,7 +80,7 @@ for (const [name, S] of Object.entries(SHEETS)) {
   check(`${name} at ${W}x${H}: nothing clipped, every control inside the sheet and at least 44 x 44`, g.outside.length === 0 && g.small.length === 0 && g.clipped.length === 0, JSON.stringify(g));
   if (name === 'bell') { const ins = await sr(page, (r) => { const c = r.querySelector('#bell .cam').getBoundingClientRect(), f = r.querySelector('#bell .feed').getBoundingClientRect(); return { left: Math.round(f.left - c.left), top: Math.round(f.top - c.top), right: Math.round(c.right - f.right) }; });
     check('bell: the camera picture is inset from the sheet edge like the other sheets (nothing at its corner is cut by the rounded edge)', ins.left >= 14 && ins.top >= 14 && ins.right >= 14, JSON.stringify(ins)); }
-  const pad = await sr(page, (r, sel) => { const p = r.querySelector(sel); return parseFloat(getComputedStyle(p.closest('#shop, #bell, #vcConf, #nvConf, #more, #lrPanel, #vcMenu') || p).paddingBottom) || 0; }, S.panel);
+  const pad = await sr(page, (r, sel) => { const p = r.querySelector(sel); return parseFloat(getComputedStyle(p.closest('#shop, #bell, #vcConf, #nvConf, #more, #lrPanel, #lrDoors, #lrBlindsPop, #lrNp, #vcMenu') || p).paddingBottom) || 0; }, S.panel);
   check(`${name}: has room under it for the safe area (bottom padding or offset)`, pad >= 0, String(pad));
   // back button: closes the sheet and stays on the page
   const url0 = await page.evaluate(() => location.href), pg0 = await page.evaluate(() => document.querySelector('oriel-shell')._page);
@@ -135,7 +138,7 @@ for (const [name, S] of Object.entries(SHEETS)) {
     e.hass = { states: st, services: { nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: {}, callService: () => Promise.resolve(), callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') }; }, { cfg: base, st: mkStates(), ws: CALLWS_SRC, api: CALLAPI_SRC });
   await page.waitForTimeout(700);
   const o = await sr(page, (r) => ({ vc: r.getElementById('vcConf').parentNode.id, nv: r.getElementById('nvConf').parentNode.id, lr: r.getElementById('lrPanel').parentNode.id, sheet: r.getElementById('wrap').classList.contains('sheet'), tabs: getComputedStyle(r.getElementById('tabs')).display, more: getComputedStyle(r.getElementById('more')).display }));
-  check('tablet: pop-ups stay inside their pages, no sheet class, no tab bar', o.vc === 'vcWrap' && o.nv === 'nvWrap' && o.lr === 'lrLights' && !o.sheet && o.tabs === 'none' && o.more === 'none', JSON.stringify(o));
+  check('tablet: pop-ups stay inside their pages, no sheet class, no tab bar', o.vc === 'vcWrap' && o.nv === 'nvWrap' && o.lr === 'pgLiving' && !o.sheet && o.tabs === 'none' && o.more === 'none', JSON.stringify(o));
   await page.close();
 }
 

@@ -233,6 +233,27 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   }
 }
 
+// ---- 8. phone: one column in order; every pop-up is a bottom sheet
+{
+  const { page, errors } = await open(base(), {}, { w: 390, h: 844 });
+  const ORDER = ['lrChips', 'lrSg', 'lrLrow', 'lrNow', 'lrAg', 'lrHdRow', 'lrDpad', 'lrSound'];
+  const o = await sr(page, (r, ORDER) => ({ tops: ORDER.map((id) => Math.round(r.getElementById(id).getBoundingClientRect().top)),
+    wide: [...r.querySelectorAll('#lrScroll *')].filter((e) => { if (e.closest('#lrChips') || e.closest('svg') || !e.getClientRects().length) return false; const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth + 1; }).map((e) => e.id || e.className).slice(0, 4),
+    art: getComputedStyle(r.getElementById('lrArt')).display }), ORDER);
+  check('phone: chips, scenes, lights, now playing, apps, TV row, remote, speaker in that order', o.tops.every((v, i) => i === 0 || v > o.tops[i - 1]), o.tops);
+  check('phone: nothing wider than the screen, drawing hidden', o.wide.length === 0 && o.art === 'none', o);
+  for (const [id, how] of [['lrDoors', '#lrOpenChip'], ['lrBlindsPop', '#lrBlindsChip'], ['lrPanel', '#lrLgrid .tune'], ['lrNp', '#lrNow']]) {
+    await sr(page, (r, how) => { r.getElementById('pages').scrollTop = 0; r.querySelector(how).scrollIntoView({ block: 'center' }); }, how);
+    await click(page, how);
+    const g = await sr(page, (r, id) => { const e = r.getElementById(id), pn = e && e.querySelector('.pn'); if (!pn) return null; const b = pn.getBoundingClientRect(); return { show: e.classList.contains('show'), parent: e.parentNode.id, l: Math.round(b.left), r: Math.round(innerWidth - b.right), bottom: Math.round(innerHeight - b.bottom), top: Math.round(b.top) }; }, id);
+    check(`phone: ${id} opens as a sheet at the bottom of the screen`, !!g && g.show && g.parent === 'screen' && g.l >= 8 && g.r >= 8 && g.bottom >= 8 && g.bottom <= 60 && g.top >= 0, g);
+    await click(page, '#' + id + ' .x');
+    check(`phone: ${id} closes with ×`, !(await shown(page, id)));
+  }
+  check('phone: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));
