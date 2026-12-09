@@ -7,9 +7,11 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : nu
 const A0 = 135, SWEEP = 270;
 
 /* the dial's range: 12 to 28 °C unless both settings are numbers with min below max */
+/* each side on its own: empty means its default; text, reversed or a range too wide to draw (over 60°) gives 12–28 */
 export function dialRange(cfgMin, cfgMax) {
-  const lo = cfgMin === '' ? null : num(cfgMin), hi = cfgMax === '' ? null : num(cfgMax);
-  return lo != null && hi != null && lo < hi ? { min: lo, max: hi } : { min: 12, max: 28 };
+  const side = (v, d) => (v === '' || v == null ? d : num(v));
+  const lo = side(cfgMin, 12), hi = side(cfgMax, 28);
+  return lo != null && hi != null && lo < hi && hi - lo <= 60 ? { min: lo, max: hi } : { min: 12, max: 28 };
 }
 /* degrees clockwise from the +x axis: 135 at min (bottom left) round to 405 at max (bottom right) */
 export function valueToAngle(v, min, max) {

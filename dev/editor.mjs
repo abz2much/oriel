@@ -169,6 +169,13 @@ check('family auto-detect applies on Apply (bins get a colour and stay out of ca
   check('climate auto-detect: next-change sensors matched by device', hall.next_time === 'sensor.device_1_next_time' && hall.next_temperature === 'sensor.device_1_next_temperature', hall);
   const land = (((sug2.find((x) => x.path === 'rooms') || {}).items) || []).find((i) => i.temperature === 'sensor.zone_b_temperature') || {};
   check('climate auto-detect: humidity paired by area when the device differs', land.humidity === 'sensor.zone_b_air_humidity', land);
+  const fsel = (g, list, name) => g.lists[0].item.fields.find((f) => f.name === name).selector.entity;
+  const hs = fsel(climateSec.groups.find((g) => g.key === 'rooms'), 0, 'humidity'), nt = fsel(th, 0, 'next_time');
+  const hh = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.floors').item.lists[0].item.fields.find((f) => f.name === 'humidity').selector.entity;
+  check('editor pickers: humidity lists humidity sensors; next change time lists timestamp sensors and schedules', JSON.stringify(hs.filter) === JSON.stringify({ domain: 'sensor', device_class: 'humidity' }) && JSON.stringify(hh.filter) === JSON.stringify(hs.filter) && JSON.stringify(nt.filter) === JSON.stringify([{ domain: 'sensor', device_class: 'timestamp' }, { domain: 'schedule' }]), [hs, hh, nt]);
+  const hcfg = { type: 'custom:oriel-shell', home: { house: { floors: [{ name: 'G', rooms: [{ name: 'Office', temperature: 'sensor.office_temperature' }, { name: 'Hall' }] }] } } };
+  const hsug = detect('home', hcfg, { states: st }).find((x) => x.path === 'house.floors.0.rooms.0.humidity');
+  check('home auto-detect: a house plan room with a temperature sensor gets its humidity sensor suggested', !!hsug && hsug.value === 'sensor.office_humidity' && hsug.strong === false, hsug && { p: hsug.path, v: hsug.value });
   check('climate auto-detect: room suggestions stay unticked', (sug.find((x) => x.path === 'rooms') || {}).strong === false);
 }
 await clickText('.tg', 'Climate'); await p.waitForTimeout(100);

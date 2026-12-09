@@ -176,13 +176,14 @@ const ClimateExt = {
       cl.drag = null;
       const s = this.st(x.entity);
       if (send && s && !bad(s.state) && num(s.attributes.temperature) != null && d.v != null && d.v !== d.start) {
-        this.override('t:' + x.entity, d.v);
+        this.override('t:' + x.entity, d.v, 10000);
         this.call('climate', 'set_temperature', { entity_id: x.entity, temperature: d.v });
       }
       this._renderThermo();
     };
     kh.addEventListener('pointerup', (e) => end(e, true));
     kh.addEventListener('pointercancel', (e) => end(e, false));
+    kh.addEventListener('lostpointercapture', (e) => end(e, false)); /* capture taken away (page hidden, a dialog): end with no call */
   },
   _renderThermo() {
     const cl = this._cl; if (!cl || !cl.dials) return;

@@ -101,6 +101,16 @@ export function detect(sectionKey, config, hass) {
     });
     (g.lists || []).forEach((l) => { if (l.detect) { const s = listDetect(l, obj, hass, inUse); if (s) out.push(s); } });
   });
+  /* house plan rooms with a temperature sensor and no humidity: its humidity sensor, by device, area or name (a guess: unticked) */
+  if (sectionKey === 'home' && obj.house && Array.isArray(obj.house.floors)) {
+    const hums = Object.keys(hass.states || {}).filter((id) => id.startsWith('sensor.') && (hass.states[id].attributes || {}).device_class === 'humidity' && !inUse.has(id)).sort();
+    const hf = (sec.groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.floors') || { item: { lists: [{ item: { fields: [] } }] } }).item.lists[0].item.fields.find((f) => f.name === 'humidity');
+    obj.house.floors.forEach((fl, i) => ((fl && fl.rooms) || []).forEach((r, k) => {
+      if (!r || !isEntId(r.temperature) || r.humidity) return;
+      const h = pairHumidity(hass, r.temperature, hums);
+      if (h) out.push({ kind: 'field', path: `house.floors.${i}.rooms.${k}.humidity`, field: hf, value: h, why: 'humidity', strong: false, alts: [] });
+    }));
+  }
   return out;
 }
 function whyOf(d, sc) {

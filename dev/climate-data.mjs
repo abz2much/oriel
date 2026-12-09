@@ -19,6 +19,10 @@ check('dialRange("x", 20) falls back to 12–28', eq(dialRange('x', 20), { min: 
 check('dialRange(30, 10) falls back to 12–28', eq(dialRange(30, 10), { min: 12, max: 28 }), dialRange(30, 10));
 check('dialRange(20, 20) falls back to 12–28', eq(dialRange(20, 20), { min: 12, max: 28 }), dialRange(20, 20));
 check('dialRange("", "") falls back to 12–28', eq(dialRange('', ''), { min: 12, max: 28 }), dialRange('', ''));
+check('dialRange(15, "") is 15–28 (one side set)', eq(dialRange(15, ''), { min: 15, max: 28 }), dialRange(15, ''));
+check('dialRange(undefined, 24) is 12–24', eq(dialRange(undefined, 24), { min: 12, max: 24 }), dialRange(undefined, 24));
+check('dialRange(30, "") falls back (min above the default max)', eq(dialRange(30, ''), { min: 12, max: 28 }), dialRange(30, ''));
+check('dialRange(0, 1e7) falls back (a range too wide to draw)', eq(dialRange(0, 1e7), { min: 12, max: 28 }), dialRange(0, 1e7));
 
 // ---- angles: 135° at the bottom left (min) round to 405° at the bottom right (max)
 check('valueToAngle(12) is 135', valueToAngle(12, 12, 28) === 135, valueToAngle(12, 12, 28));
@@ -178,6 +182,9 @@ check('latest reading unusable → null', trendOf([{ t: s0 - 4000, v: 21 }, { t:
   const sp = sparkSvg({ vals: [20, 20.2, null, 20.4, 20.5], outside: [10, 10, 11, 11, 11], heat: [false, true, false, false, true], lo: 9, hi: 22, w: 300, h: 64, pal });
   check('small chart: a gap splits the line into two paths', (sp.match(/class="ln"/g) || []).length === 2, (sp.match(/class="ln"/g) || []).length);
   check('small chart: two heating bands and an outside line', (sp.match(/class="hb"/g) || []).length === 2 && (sp.match(/class="out"/g) || []).length === 1);
+  { const sp2 = sparkSvg({ vals: [20, 20.5, 21], outside: [4, 4.5, 5], heat: [], lo: 3, hi: 22, w: 300, h: 40, pal });
+    const ys = [...sp2.match(/class="ln" d="([^"]+)"/)[1].matchAll(/[\d.]+ ([\d.]+)/g)].map((m) => +m[1]);
+    check('small chart: each line has its own scale, so a 1° change indoors is not flattened by a cold outside', Math.max(...ys) - Math.min(...ys) >= 10, ys); }
   check('small chart: no outside data, no outside line', !/class="out"/.test(sparkSvg({ vals: [20, 21], outside: null, heat: [], lo: 9, hi: 22, w: 300, h: 64, pal })));
 }
 

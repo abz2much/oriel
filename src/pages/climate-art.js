@@ -61,7 +61,9 @@ export function wxIcon(condition, w) {
 /* the small chart under a dial: heating bands, the outside temperature (if any) and the thermostat's own line, gaps where values are null */
 export function sparkSvg({ vals, outside, heat, lo, hi, w, h, pal }) {
   const n = Math.max((vals || []).length, (outside || []).length, (heat || []).length, 2), X = (i) => f1((i * w) / (n - 1));
-  const Y = (v) => f1(h - 4 - ((v - lo) / Math.max(1, hi - lo)) * (h - 8)), bw = w / (n - 1), out = [];
+  /* each line on its own scale (at least 3° tall), so a cold outside does not flatten the room's line; the chart has no axis */
+  const scale = (arr) => { const v = (arr || []).filter((x) => x != null); if (!v.length) return [lo, hi]; let a = Math.min(...v), b = Math.max(...v); if (b - a < 3) { const m = (a + b) / 2; a = m - 1.5; b = m + 1.5; } return [a, b]; };
+  let sc = scale(vals); const Y = (v) => f1(h - 4 - ((v - sc[0]) / Math.max(0.1, sc[1] - sc[0])) * (h - 8)), bw = w / (n - 1), out = [];
   out.push(`<svg viewBox="0 0 ${w} ${h}" class="spk" preserveAspectRatio="none" aria-hidden="true">`);
   (heat || []).forEach((on, i) => { if (on) out.push(`<rect class="hb" x="${f1(Math.max(0, X(i) - bw / 2))}" y="0" width="${f1(bw)}" height="${h}" fill="${pal.band}"/>`); });
   const line = (arr, cls, col, sw) => {
@@ -70,8 +72,10 @@ export function sparkSvg({ vals, outside, heat, lo, hi, w, h, pal }) {
     (arr || []).forEach((v, i) => { if (v == null) flush(); else seg.push(`${X(i)} ${Y(v)}`); }); flush();
   };
   if (outside && outside.some((v) => v != null)) {
+    const own = sc; sc = scale(outside);
     const before = out.length; line(outside, 'out', pal.outside, 1.6);
     if (out.length > before + 1) { /* several outside segments: keep one class="out" group */ const segs = out.splice(before); out.push(`<g class="out">${segs.join('').replace(/class="out"/g, 'class="os"')}</g>`); }
+    sc = own;
   }
   line(vals, 'ln', (heat || []).some(Boolean) && heat[heat.length - 1] ? pal.heat : pal.idle, 2.4);
   out.push('</svg>');

@@ -166,6 +166,38 @@ for (const [n, label] of [[2, 'side by side'], [1, 'centred'], [5, 'Showing 4 of
   await page.close();
 }
 
+// ---- small fixes: lost pointer capture ends a drag; the dial holds a new value until HA agrees (up to 10 s); 44 px knob on 4 dials
+{
+  const { page } = await open(full);
+  const k = await knobPoint(page, GF), to = await dialPoint(page, GF, angleOf(24));
+  await page.mouse.move(k.x, k.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 });
+  await sr(page, (r) => { const h = r.querySelector('.dc[data-id="climate.ground_floor"] .khit'); h.releasePointerCapture(1); });
+  await page.waitForTimeout(100); await page.mouse.move(10, 10); await page.mouse.up(); await page.waitForTimeout(200);
+  await setState(page, GF, 'heat', { temperature: 22 }); await page.waitForTimeout(200);
+  check('lost pointer capture: the drag ends with no call and the dial follows HA again', (await temps(page)).length === 0 && (await shown(page, GF)) === '22.0°', [await temps(page), await shown(page, GF)]);
+  await page.close();
+}
+{
+  const { page } = await open(full);
+  const k = await knobPoint(page, GF), to = await dialPoint(page, GF, angleOf(24));
+  await page.mouse.move(k.x, k.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up();
+  const v = (await temps(page))[0][2].temperature;
+  await page.waitForTimeout(2500); await setState(page, GF, 'heat', { temperature: 21 }); await page.waitForTimeout(200);
+  const held = await shown(page, GF);
+  await setState(page, GF, 'heat', { temperature: v }); await page.waitForTimeout(200);
+  await setState(page, GF, 'heat', { temperature: 19.5 }); await page.waitForTimeout(200);
+  const after = await shown(page, GF);
+  check('slow HA: the new value holds past 2 s; once HA agrees, later changes show at once', held === v.toFixed(1) + '°' && after === '19.5°', { held, after, v });
+  await page.close();
+}
+{
+  const ids = ['climate.ground_floor', 'climate.first_floor', 'climate.home', 'climate.upstairs'];
+  const { page } = await open(cfgWith((c) => { c.climate.thermostats = ids.map((entity) => ({ entity })); }));
+  const sz = await sr(page, (r) => [...r.querySelectorAll('#clDials .khit')].filter((e) => e.offsetWidth).map((e) => Math.round(e.getBoundingClientRect().width)));
+  check('4 dials: each knob takes touches across 44 px', sz.length === 4 && sz.every((x) => x >= 44), sz);
+  await page.close();
+}
+
 // ---- 8. keyboard: role slider with the right values; ArrowUp sends one call of +step
 {
   const { page } = await open(full);

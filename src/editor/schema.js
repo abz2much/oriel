@@ -25,6 +25,8 @@ const icon = (name, list) => sel(name, list || ICONS);
 const POWER = { dc: 'power', unit: ['W', 'kW'] };
 const ENERGY = { dc: 'energy', unit: ['kWh', 'Wh'] };
 const TEMP = { dc: 'temperature', unit: ['°C', '°F'] };
+/* a room's humidity sensor: the picker lists humidity sensors only */
+const HUM = ent('humidity', 'sensor', undefined, { selector: { entity: { filter: { domain: 'sensor', device_class: 'humidity' } } } });
 
 export const SECTIONS = [
   {
@@ -105,7 +107,7 @@ export const SECTIONS = [
             fields: [txt('name')],
             lists: [{
               key: 'rooms', label: (i) => i.name,
-              item: { fields: [txt('name'), opts('type', TYPES, 'room'), num('rect.0', 0, 100, 0.5), num('rect.1', 0, 100, 0.5), num('rect.2', 0.5, 100, 0.5), num('rect.3', 0.5, 100, 0.5), ent('temperature', 'sensor', TEMP), ent('humidity', 'sensor'), ent('presence', 'binary_sensor', { dc: ['occupancy', 'presence', 'motion'] }), bool('pill'), num('pill_offset.0', -400, 400, 1), num('pill_offset.1', -400, 400, 1), txt('colour')] },
+              item: { fields: [txt('name'), opts('type', TYPES, 'room'), num('rect.0', 0, 100, 0.5), num('rect.1', 0, 100, 0.5), num('rect.2', 0.5, 100, 0.5), num('rect.3', 0.5, 100, 0.5), ent('temperature', 'sensor', TEMP), HUM, ent('presence', 'binary_sensor', { dc: ['occupancy', 'presence', 'motion'] }), bool('pill'), num('pill_offset.0', -400, 400, 1), num('pill_offset.1', -400, 400, 1), txt('colour')] },
             }],
           },
         }, {
@@ -211,9 +213,9 @@ export const SECTIONS = [
           ent('boost.timer', 'timer', { w: ['boost'] }), ent('boost.switch', ['switch', 'input_boolean'], { w: ['boost'] }), txt('boost.label'),
           num('dial_min', 0, 100, 1), num('dial_max', 0, 100, 1),
         ],
-        lists: [{ key: 'thermostats', label: (i) => i.name || i.entity, detect: 'thermostats', item: { fields: [txt('name'), ent('entity', 'climate'), num('step', 0.1, 5, 0.1), ent('next_time', ['sensor', 'schedule']), ent('next_temperature', 'sensor')] } }],
+        lists: [{ key: 'thermostats', label: (i) => i.name || i.entity, detect: 'thermostats', item: { fields: [txt('name'), ent('entity', 'climate'), num('step', 0.1, 5, 0.1), ent('next_time', ['sensor', 'schedule'], undefined, { selector: { entity: { filter: [{ domain: 'sensor', device_class: 'timestamp' }, { domain: 'schedule' }] } } }), ent('next_temperature', 'sensor')] } }],
       },
-      { key: 'rooms', lists: [{ key: 'rooms', label: (i) => i.name || i.temperature, detect: 'rooms', item: { fields: [txt('name'), ent('temperature', 'sensor', TEMP), ent('humidity', 'sensor')] } }] },
+      { key: 'rooms', lists: [{ key: 'rooms', label: (i) => i.name || i.temperature, detect: 'rooms', item: { fields: [txt('name'), ent('temperature', 'sensor', TEMP), HUM] } }] },
     ],
   },
   {
