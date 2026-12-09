@@ -22,6 +22,7 @@ const CSS = `
 #clWx .cnow{display:flex;align-items:center;gap:14px;margin:10px 0 6px}
 #clWx .cnow .wx{width:52px;height:52px;flex:none}
 #clWxT{font-size:56px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#clWx .dr .soft{color:rgba(var(--oriel-ink),max(.8,var(--oriel-soft,.62)))} /* the daily lows: clear of 4.5:1 on every renderer */
 #clWx .ln2{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clHrs{flex:1;min-width:0;border-radius:18px;background:rgba(var(--oriel-glass),.25);padding:8px 12px;display:flex;flex-direction:column}
 #clHrs .cap,#clTh .cap2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:rgba(var(--oriel-ink),.78)} /* stronger than soft: these sit on an inner tile */
