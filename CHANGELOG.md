@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-09
 
 A new Climate page built around round thermostat dials, and a camera-first Security page.
 
