@@ -52,6 +52,16 @@ export const WHITES = [['white_candle', 2200, '#ffb347'], ['white_warm', 2700, '
 export const COLOURS = [['col_red', '#e5483d'], ['col_orange', '#f08a2c'], ['col_yellow', '#f2cc2f'], ['col_green', '#6fbf4a'], ['col_teal', '#2fb5a8'], ['col_blue', '#3f7fe0'], ['col_violet', '#7a5ce0'], ['col_pink', '#e65fa6']];
 
 /* Camera tiles, the doorbell feed and their overlays. */
+/* Security page: amber means a person or something open on every theme (the owner's choice), deeper on light glass;
+   battery levels; the strip's dots ([fill, icon]) and the alarm shading. */
+export const SEC = {
+  dark: { amber: '#f0a24a', amberInk: '#f6b766', closed: '#6fd39a', here: '#a8e57f', crit: '#ff8a7a', low: '#f6b766', warn: '#e8d36a', ok: '#7fd9a3',
+    track: 'rgba(255,255,255,.12)', band: 'rgba(91,214,196,.2)', bandEdge: '#5bd6c4', door: ['#c9d1c6', '#1b241e'], shield: ['#5bd6c4', '#0d2a26'], cam: ['#f0a24a', '#2a1704'], bell: ['#e8d36a', '#2a2204'], hi: ['#ff6b5e', '#2a0704'], ring: '#1b241e' },
+  /* on light glass the words use the theme's ink; the colour stays in the bars, icons and dots */
+  light: { amber: '#d27a12', amberInk: 'rgb(var(--oriel-ink))', textInk: true, closed: '#2f6b3f', here: '#3d7a1f', crit: '#c0392b', low: '#d27a12', warn: '#c9a227', ok: '#3f8a55',
+    track: 'rgba(40,30,20,.12)', band: 'rgba(29,102,114,.16)', bandEdge: '#1d6672', door: ['#7d7368', '#fff'], shield: ['#1d6672', '#fff'], cam: ['#d27a12', '#2a1704'], bell: ['#9a7a00', '#fff'], hi: ['#b3261e', '#fff'], ring: '#fff' },
+};
+
 export const CAM = {
   tileA: '#4a423b', tileB: '#2a2420', video: '#0c0b0a', feed: '#1b1816', live: '#c0392b',
   text: '#fff', soft: 'rgba(255,255,255,.75)', chip: 'rgba(255,255,255,.18)', btn: 'rgba(255,255,255,.2)', btnLine: 'rgba(255,255,255,.35)',

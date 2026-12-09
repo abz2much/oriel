@@ -1,139 +1,163 @@
-/* Security page: house status, doors and windows, presence, cameras, the last hours of events and device health.
-   Read-only: it never calls a service. Live camera video only starts on a tap and stops on Stop, when you leave
-   the page, when the tab is hidden, and after live_seconds. Everything comes from config.security. */
+/* Security page, camera first: the latest camera large with the others underneath and a 24-hour strip of events;
+   on the right the house status (a pulsing shield and Change mode), doors and windows as room tiles, and batteries.
+   Read-only: it never calls a service. Change mode opens the alarm's own dialog, which asks for the code. Live camera
+   video only starts on a tap and stops on Stop, when you leave the page, when the tab is hidden, and after live_seconds.
+   Everything comes from config.security. */
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
-import { isEnt, pad, hm, bad, sameDay, esc } from '../util.js';
-import { STATE, CAM } from '../theme/fixed.js';
+import { isEnt, hm, bad, sameDay, esc } from '../util.js';
+import { STATE, CAM, SEC } from '../theme/fixed.js';
+import { featuredCamera, roomTiles, stripMarks, armBands, batteryRows } from './security-data.js';
 
 const STATES = {
-  disarmed: { l: 'alarm_disarmed', c: STATE.green[0], t: STATE.green[1], an: 'scBreathe 4s' },
-  armed_home: { l: 'alarm_armed_home', c: STATE.teal[0], t: STATE.teal[1], an: 'scPulse 3s' },
-  armed_night: { l: 'alarm_armed_night', c: STATE.teal[0], t: STATE.teal[1], an: 'scPulse 3s' },
-  armed_away: { l: 'alarm_armed_away', c: STATE.away[0], t: STATE.away[1], an: 'scPulse 3s' },
-  armed_vacation: { l: 'alarm_armed_vacation', c: STATE.away[0], t: STATE.away[1], an: 'scPulse 3s' },
-  armed_custom_bypass: { l: 'alarm_armed_custom', c: STATE.teal[0], t: STATE.teal[1], an: 'scPulse 3s' },
-  arming: { l: 'alarm_arming', c: STATE.amber[0], t: STATE.amber[1], an: 'scPulse 1s' },
-  pending: { l: 'alarm_pending', c: STATE.amber[0], t: STATE.amber[1], an: 'scPulse 1s' },
-  triggered: { l: 'alarm_triggered', c: STATE.red[0], t: STATE.red[1], an: 'scStrobe .5s' },
+  disarmed: { l: 'alarm_disarmed', c: STATE.green[0], t: STATE.green[1], an: 'scRing 4s' },
+  armed_home: { l: 'alarm_armed_home', c: STATE.teal[0], t: STATE.teal[1], an: 'scRing 2.6s' },
+  armed_night: { l: 'alarm_armed_night', c: STATE.teal[0], t: STATE.teal[1], an: 'scRing 2.6s' },
+  armed_away: { l: 'alarm_armed_away', c: STATE.away[0], t: STATE.away[1], an: 'scRing 2.6s' },
+  armed_vacation: { l: 'alarm_armed_vacation', c: STATE.away[0], t: STATE.away[1], an: 'scRing 2.6s' },
+  armed_custom_bypass: { l: 'alarm_armed_custom', c: STATE.teal[0], t: STATE.teal[1], an: 'scRing 2.6s' },
+  arming: { l: 'alarm_arming', c: STATE.amber[0], t: STATE.amber[1], an: 'scRing 1s' },
+  pending: { l: 'alarm_pending', c: STATE.amber[0], t: STATE.amber[1], an: 'scRing 1s' },
+  triggered: { l: 'alarm_triggered', c: STATE.red[0], t: STATE.red[1], an: 'scRing .6s' },
   unknown: { l: 'alarm_unknown', c: STATE.grey[0], t: STATE.grey[1], an: 'none' },
 };
 const P = {
-  shield: 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z', door: 'M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17M4 21h16M14 12h.01', win: 'M5 3h14v18H5zM12 3v18M5 12h14',
-  cam: 'M3 7h13v10H3zM16 10l5-3v10l-5-3z', play: 'M8 5l11 7-11 7z', stop: 'M7 7h10v10H7z', bell: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4',
-  user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4.5-6 8-6s7 2 8 6', alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  shield: 'M12 2.5l8 3.2v6.1c0 4.9-3.4 8.4-8 10.2-4.6-1.8-8-5.3-8-10.2V5.7z', door: 'M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17M4 21h16M14 12h.01',
+  doorOpen: 'M6 21V4l8-1.5v20L6 21zM14 3h4v18h-4M4 21h16M11 12h.01', win: 'M5 3h14v18H5zM12 3v18M5 12h14', winOpen: 'M5 3h14v18H5zM5 3l7 3v15l-7-3zM12 12h7',
+  cam: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4.5-6 8-6s7 2 8 6', play: 'M8 5l11 7-11 7z', stop: 'M7 7h10v10H7z', bell: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4',
+  check: 'M8.5 12l2.5 2.5 4.5-5',
 };
-const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
+const ic = (n, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 const words = (v) => String(v).replace(/_/g, ' ');
+const isWin = (it) => (it.window !== undefined ? !!it.window : /window|win\b/i.test((it.label || '') + ' ' + (it.name || '') + ' ' + it.entity));
 
 const CSS = `
 #pgSecurity .abs{position:absolute}
 #scWrap{position:absolute;left:var(--dx,0px);top:0;width:1280px;height:800px;pointer-events:none}
 #scWrap>*{pointer-events:auto}
-#pgSecurity .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#pgSecurity .scHd{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:500;gap:8px}
+#pgSecurity .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#pgSecurity .scHd{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:500;gap:8px;min-height:26px}
 #pgSecurity .scHd small{font-size:12px;font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pgSecurity .dark .scHd small{color:rgba(var(--oriel-on-dark),.6)}
 #pgSecurity .chip{height:26px;font-size:12px;padding:0 10px;white-space:nowrap;position:relative;cursor:pointer}
 #pgSecurity .chip::after{content:"";position:absolute;left:-3px;right:-3px;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px))}
 #pgSecurity .chip.bad{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad));border-color:rgb(var(--oriel-bad-line-2))}
 #pgSecurity .chip.ok{background:rgba(var(--oriel-ok-fill),.55);color:rgb(var(--oriel-ink))}
 #pgSecurity .chip.warn{background:rgb(var(--oriel-warn-bg));color:rgb(var(--oriel-warn));border-color:rgb(var(--oriel-warn-line))}
-#pgSecurity .chip.dk{background:rgba(var(--oriel-on-dark),.1);border-color:rgba(var(--oriel-on-dark),.18);color:rgb(var(--oriel-on-dark))}
-#pgSecurity .chip.dk.bad{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad))}
-#scHero,#scDoors,#scMotion,#scCams,#scEv,#scHealth{border-radius:28px}
-#scHero{left:100px;top:84px;width:420px;height:314px;padding:18px 22px;overflow:hidden;transition:background .6s}
-#scHero::before{content:"";position:absolute;inset:0;border-radius:28px;pointer-events:none;animation:var(--an,none) ease-in-out infinite}
-@keyframes scBreathe{0%,100%{box-shadow:inset 0 0 22px color-mix(in srgb,var(--gc) 20%,transparent)}50%{box-shadow:inset 0 0 70px color-mix(in srgb,var(--gc) 55%,transparent)}}
-@keyframes scPulse{0%,100%{box-shadow:inset 0 0 22px color-mix(in srgb,var(--gc) 25%,transparent)}50%{box-shadow:inset 0 0 60px color-mix(in srgb,var(--gc) 65%,transparent)}}
-@keyframes scStrobe{0%,100%{box-shadow:inset 0 0 14px color-mix(in srgb,var(--gc) 30%,transparent)}50%{box-shadow:inset 0 0 90px color-mix(in srgb,var(--gc) 95%,transparent)}}
-@media (prefers-reduced-motion:reduce){#scHero::before{animation:none!important;box-shadow:inset 0 0 0 4px var(--gc)}}
-#scHero.alert{background:rgb(var(--oriel-bad-bg))}
-#scState{font-size:54px;font-weight:200;line-height:1;margin-top:20px;cursor:pointer;white-space:nowrap}
-#scSub{font-size:15px;margin-top:10px;font-weight:300;min-height:40px;line-height:1.3;overflow:hidden;max-height:40px}
-#scWho{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#scNova{margin-top:10px;overflow:hidden;display:none}
-#scNova.on{display:block}
-#scNova .scNh{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-weight:500}
-#scNova .scNl{font-size:12.5px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-#scPanels{position:absolute;left:22px;right:22px;bottom:20px;display:flex;gap:6px;flex-wrap:wrap}
-#scDoors{left:536px;top:84px;width:440px;height:314px;padding:16px}
-/* lists spread out to fill their card, up to 44px a row, so rows are easy to tap; many rows shrink back */
-#scDoors,#scMotion,#scHealth{display:flex;flex-direction:column} #scAreas,#scMoBody{flex:1;min-height:0;display:flex;flex-direction:column}
-#scAreas{margin-top:6px}
-.scAr{display:grid;grid-template-columns:112px 1fr;align-items:center;min-height:27px;flex:1 1 27px;max-height:44px;font-size:13px;border-bottom:1px solid rgba(var(--oriel-ink),.07)}
-.scAr:last-child{border:0}
-.scAr .scN{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scAr .scS{display:flex;gap:6px;flex-wrap:nowrap}
-.scSn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;background:rgba(var(--oriel-glass),.55);font-size:12px;position:relative;cursor:pointer;white-space:nowrap}
-.scSn::after{content:"";position:absolute;left:-3px;right:-3px;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px))}
-.scSn i{width:7px;height:7px;border-radius:50%;background:rgb(var(--oriel-good-mark));display:block}
-.scSn.open{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad))}.scSn.open i{background:rgb(var(--oriel-bad-strong))}
-.scSn b{display:none;font-weight:600}.scSn.open b{display:inline}
-.scSn.off{opacity:.5}.scSn.off i{background:rgb(var(--oriel-off))}
-#scDoors.hot .scSn.open{box-shadow:0 0 0 1.5px rgb(var(--oriel-bad-strong))}
-#scMotion{left:992px;top:84px;width:264px;height:314px;padding:16px;overflow:hidden}
-.scMr{display:flex;align-items:center;justify-content:space-between;min-height:24px;flex:1 1 24px;max-height:44px;font-size:13px;cursor:pointer;gap:6px}
-.scMr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scMr small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-size:12px;white-space:nowrap}
-.scMr.on small{color:rgb(var(--oriel-good-2));font-weight:500}.scMr.on.hot small{color:rgb(var(--oriel-bad-strong))}
-.scMh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin:8px 0 1px}
-.scMr.mut{color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
-#scCams{left:100px;top:410px;width:1156px;height:190px;padding:14px 16px}
-#scCamRow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
-.scCam{height:132px;border-radius:20px;position:relative;overflow:hidden;background:linear-gradient(150deg,${CAM.tileA},${CAM.tileB});color:${CAM.text};cursor:pointer}
-.scCam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
-.scCam .scLive{position:absolute;inset:0;background:${CAM.video};display:none;color:${CAM.text};font-size:12px;align-items:center;justify-content:center}
-.scCam.live .scLive{display:flex}
-.scCam .scLive>*{width:100%;height:100%;display:block}
-.scCam .scL{position:absolute;left:12px;top:9px;font-size:13px;text-shadow:0 1px 4px ${CAM.shadow};z-index:3;white-space:nowrap}
-.scCam .scTm{position:absolute;left:12px;bottom:10px;font-size:12px;color:${CAM.soft};text-shadow:0 1px 4px ${CAM.shadow};z-index:3;white-space:nowrap}
-.scCam .scBt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:25px;background:${CAM.btn};border:1px solid ${CAM.btnLine};display:grid;place-items:center;color:${CAM.text};cursor:pointer;padding:0;z-index:4}
-.scCam.live .scBt{top:auto;bottom:8px;left:auto;right:8px;transform:none;width:44px;height:44px;border-radius:22px;background:${CAM.btnLive}}
-.scCam .scBd{position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:3}
-.scCam.live .scBd{display:none}
-.scCam .scBd span{height:20px;padding:0 8px;border-radius:10px;font-size:12px;background:${CAM.chip};display:flex;align-items:center}
-.scCam .scBd span.on{background:${CAM.live}}
-.scCam.off{opacity:.55}.scCam.off .scBt{display:none}
-#scEv{left:100px;top:612px;width:560px;height:164px;padding:14px 16px;overflow:hidden}
-.scEvr{display:grid;grid-template-columns:48px 20px 1fr;gap:8px;align-items:center;height:24px;font-size:12.5px;cursor:pointer}
-.scEvr .scT{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));font-variant-numeric:tabular-nums}
-.scEvr .scX{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scEvr.hi{color:rgb(var(--oriel-bad))}
-.scEmpty{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));padding-top:6px}
-#scHealth{left:676px;top:612px;width:580px;height:164px;padding:14px 16px}
-#scHg{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:8px;font-size:12.5px;flex:1;min-height:0;grid-auto-rows:minmax(23px,44px);align-content:start}
-.scHb{display:flex;align-items:center;justify-content:space-between;min-height:23px;cursor:pointer;gap:6px}
-.scHb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scHb b{font-weight:400;white-space:nowrap}.scHb b.lo{color:rgb(var(--oriel-bad-on-dark))}
+#scFeat,#scThumbs,#scStrip,#scHero,#scDoors,#scBat{border-radius:26px}
+/* the featured camera: a picture, so its text is always white */
+#scFeat{left:100px;top:84px;width:760px;height:410px;overflow:hidden;background:linear-gradient(150deg,${CAM.tileA},${CAM.tileB});color:${CAM.text};cursor:pointer}
+#scFeat.tall{height:534px}
+#scFeat img,.scTh img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#scFeat .scLive{position:absolute;inset:0;background:${CAM.video};display:none;color:${CAM.text};font-size:13px;align-items:center;justify-content:center}
+#scFeat.live .scLive{display:flex} #scFeat .scLive>*{width:100%;height:100%;display:block}
+#scFeat .scL{position:absolute;left:22px;top:16px;font-size:20px;font-weight:500;text-shadow:0 1px 6px ${CAM.shadow};z-index:3;white-space:nowrap}
+#scFeat .scTag{position:absolute;right:16px;top:16px;height:28px;padding:0 12px;border-radius:14px;font-size:13px;font-weight:600;display:none;align-items:center;z-index:3;background:var(--sc-amber);color:#2a1704}
+#scFeat .scTag.on{display:flex} #scFeat .scTag.mo{background:${CAM.chip};color:${CAM.text}}
+#scFeat .scTm{position:absolute;left:22px;bottom:16px;font-size:13px;color:${CAM.soft};text-shadow:0 1px 4px ${CAM.shadow};z-index:3;white-space:nowrap}
+#scFeat .scBt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:38px;background:${CAM.btn};border:1px solid ${CAM.btnLine};display:grid;place-items:center;color:${CAM.text};cursor:pointer;padding:0;z-index:4;backdrop-filter:blur(8px)}
+#scFeat .scBt .ic{width:30px;height:30px;fill:currentColor;stroke:none}
+#scFeat.live .scBt{top:auto;bottom:14px;left:auto;right:14px;transform:none;width:48px;height:48px;border-radius:24px;background:${CAM.btnLive}}
+#scFeat.live .scBt .ic{width:20px;height:20px}
+#scFeat.off{opacity:.6}#scFeat.off .scBt{display:none}
+#scNova{position:absolute;left:22px;right:120px;bottom:40px;z-index:3;font-size:13px;line-height:1.4;text-shadow:0 1px 4px ${CAM.shadow};display:none}
+#scNova.on{display:block} #scNova div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#scNova b{font-weight:600;margin-right:6px}
+#scThumbs{left:100px;top:506px;width:760px;height:112px;display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}
+.scTh{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(150deg,${CAM.tileA},${CAM.tileB});color:${CAM.text};cursor:pointer;border:0;padding:0;font:inherit;text-align:left}
+.scTh .scL{position:absolute;left:12px;top:9px;font-size:14px;font-weight:500;text-shadow:0 1px 4px ${CAM.shadow};z-index:2;white-space:nowrap}
+.scTh .scB{position:absolute;right:8px;top:8px;height:20px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:600;background:${CAM.chip};display:none;align-items:center;z-index:2}
+.scTh .scB.on{display:flex} .scTh .scB.p{background:var(--sc-amber);color:#2a1704}
+.scTh .scTm{position:absolute;left:12px;bottom:8px;font-size:12px;color:${CAM.soft};text-shadow:0 1px 4px ${CAM.shadow};z-index:2}
+.scTh.off{opacity:.55}
+#scStrip{left:100px;top:630px;width:760px;height:146px;padding:12px 20px}
+#scStrip.top{top:84px}
+#scBar{position:relative;height:46px;margin-top:6px;border-radius:12px;background:var(--sc-track)}
+.scBand{position:absolute;top:0;bottom:0;background:var(--sc-band);border-left:2px solid var(--sc-band-edge);border-right:2px solid var(--sc-band-edge)}
+.scBand.l0{border-left:0;border-radius:12px 0 0 12px}.scBand.r0{border-right:0;border-radius:0 12px 12px 0}
+.scDot{position:absolute;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer;color:var(--k-ink)}
+.scDot::before{content:"";position:absolute;width:28px;height:28px;border-radius:14px;background:var(--k);border:2px solid var(--sc-ring)}
+.scDot .ic{width:15px;height:15px;position:relative;stroke-width:2.2}
+.scDot.sel::before{box-shadow:0 0 0 3px var(--k)}
+.scDot b{position:absolute;right:0;top:0;min-width:18px;height:18px;border-radius:9px;background:rgb(var(--oriel-ink));color:var(--sc-ring);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+#scTks{position:relative;height:16px;margin-top:3px}
+.scTk{position:absolute;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));transform:translateX(-50%);white-space:nowrap}
+.scTk:first-child{transform:none}.scTk:last-child{transform:translateX(-100%)}
+#scCapt{display:block;margin-top:8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-height:20px;background:none;border:0;padding:0;color:inherit;font-family:inherit;text-align:left;width:100%}
+/* status: the shield's rings are the page's one animation */
+#scHero{left:876px;top:84px;width:380px;height:248px;padding:18px 20px;overflow:hidden;background-image:radial-gradient(circle at 100% 0%,color-mix(in srgb,var(--gc) 18%,transparent),transparent 60%)}
+#scHero.alert{background-color:rgb(var(--oriel-bad-bg))}
+.scTop{display:flex;align-items:center;gap:14px}
+.scShield{position:relative;width:66px;height:66px;flex:none;cursor:pointer}
+.scShield svg{position:relative;width:66px;height:66px;fill:color-mix(in srgb,var(--gc) 22%,transparent);stroke:var(--gt);stroke-width:1.3;stroke-linejoin:round}
+.scShield svg .ck{fill:none;stroke-width:1.8;stroke-linecap:round}
+.scShield i{position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--gc);opacity:0;animation:var(--an,none) infinite ease-out}
+.scShield i+i{animation-delay:calc(var(--d,2.6s) / 2)}
+@keyframes scRing{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+@media (prefers-reduced-motion:reduce){.scShield i{animation:none!important;opacity:.6;transform:none}}
+#scState{font-size:32px;font-weight:300;line-height:1.05;cursor:pointer;flex:1;min-width:0}
+#scMode{position:absolute;right:16px;top:16px;height:44px;border-radius:22px;padding:0 16px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;background:color-mix(in srgb,var(--gc) 16%,transparent);border:1px solid color-mix(in srgb,var(--gc) 50%,transparent);color:rgb(var(--oriel-ink))}
+#scMode:disabled{opacity:.5;cursor:default}
+#scHero .scTop{padding-right:118px}
+#scSub{font-size:14px;margin-top:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scWho{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scPanels{display:flex;gap:6px;margin-top:8px;overflow:hidden;flex-wrap:nowrap}
+.scStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.scSt{border-radius:14px;background:rgba(var(--oriel-ink),.06);padding:7px 10px;cursor:pointer;min-width:0}
+.scSt b{display:block;font-size:19px;font-weight:400;white-space:nowrap}
+.scSt span{font-size:12px;color:rgba(var(--oriel-ink),.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.scSt.lo b{color:var(--sc-amber-ink)}
+#scDoors{left:876px;top:344px;width:380px;height:250px;padding:14px 18px;display:flex;flex-direction:column}
+#scTiles{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;grid-auto-rows:minmax(0,1fr);overflow:auto}
+#scTiles.c3{grid-template-columns:1fr 1fr 1fr}
+.scTile{border-radius:14px;background:rgba(var(--oriel-ink),.05);padding:6px 10px;cursor:pointer;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:38px}
+.scTile.hot{box-shadow:inset 0 0 0 1.5px var(--sc-amber)}
+.scTr{display:flex;align-items:center;gap:6px;min-width:0}
+.scTn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.scPp{width:9px;height:9px;border-radius:5px;flex:none;display:none}
+.scPp.on{display:block;background:var(--sc-here);box-shadow:0 0 0 4px color-mix(in srgb,var(--sc-here) 22%,transparent)}
+.scPp.off{display:block;background:rgba(var(--oriel-ink),.25)}
+.scIcs{display:flex;align-items:center;gap:3px;min-width:0}
+.scIc{width:22px;height:22px;display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer;color:var(--sc-closed);position:relative}
+.scIc .ic{width:18px;height:18px}
+.scIc.open{color:var(--sc-amber)} .scIc.na{color:rgba(var(--oriel-ink),.35)}
+.scOw{font-size:12px;font-weight:600;color:var(--sc-amber-ink);margin-left:4px;white-space:nowrap}
+#scBat{left:876px;top:606px;width:380px;height:170px;padding:14px 18px;display:flex;flex-direction:column;overflow:hidden}
+#scBl{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.scBr{display:grid;grid-template-columns:112px 1fr 82px;gap:10px;align-items:center;font-size:13px;cursor:pointer;min-height:20px}
+.scBr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scBr .tr{height:8px;border-radius:4px;background:var(--sc-track);overflow:hidden;display:block}
+.scBr .tr i{display:block;height:100%;border-radius:4px;background:var(--lv)}
+.scBr em{font-style:normal;text-align:right;color:var(--lv-ink);white-space:nowrap}
+#scMore{font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:2px}
+#scHubs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 `;
 const HTML = () => `<div id="scWrap">
+  <div id="scFeat" class="abs">
+    <img alt=""><div class="scLive"></div><span class="scL"></span><span class="scTag"></span>
+    <div id="scNova"></div>
+    <button type="button" class="scBt" aria-label="${esc(S.play)}">${ic('play')}</button><span class="scTm">–</span>
+  </div>
+  <div id="scThumbs" class="abs"></div>
+  <div id="scStrip" class="abs glass">
+    <div class="scHd"><span id="scEvT"></span><small id="scEvS"></small></div>
+    <div id="scBar"></div><div id="scTks"></div>
+    <button type="button" id="scCapt"></button>
+  </div>
   <div id="scHero" class="abs glass mid">
-    <div class="scHd"><span>${esc(S.house_status)}</span><span class="chip" id="scClock">–</span></div>
-    <div id="scState">–</div><div id="scSub"></div><div id="scWho"></div>
-    <div id="scNova"><div class="scNh">${esc(S.nova_saw)}</div></div>
+    <button type="button" id="scMode">${esc(S.sc_change_mode)} ›</button>
+    <div class="scTop"><div class="scShield"><i></i><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P.shield}"/><path class="ck" d="${P.check}"/></svg></div><div id="scState">–</div></div>
+    <div id="scSub"></div><div id="scWho"></div>
     <div id="scPanels"></div>
+    <div class="scStats"><div class="scSt" id="scS1"><b>–</b> <span></span></div><div class="scSt" id="scS2"><b>–</b> <span></span></div><div class="scSt" id="scS3"><b>–</b> <span></span></div></div>
   </div>
   <div id="scDoors" class="abs glass">
     <div class="scHd"><span>${esc(S.doors_and_windows)}</span><span class="chip ok" id="scOpenChip">–</span></div>
-    <div id="scAreas"></div>
+    <div id="scTiles"></div>
   </div>
-  <div id="scMotion" class="abs glass">
-    <div class="scHd"><span>${esc(S.presence)}</span><small id="scMoSub"></small></div>
-    <div id="scMoBody"></div>
-  </div>
-  <div id="scCams" class="abs dark">
-    <div class="scHd"><span>${esc(S.cameras)}</span><small id="scCamSub"></small></div>
-    <div id="scCamRow"></div>
-  </div>
-  <div id="scEv" class="abs glass">
-    <div class="scHd"><span id="scEvT"></span><small id="scEvS"></small></div>
-    <div id="scEvl" style="margin-top:6px"></div>
-  </div>
-  <div id="scHealth" class="abs dark">
-    <div class="scHd"><span>${esc(S.device_health)}</span><span class="chip dk" id="scTamper">–</span></div>
-    <div id="scHg"></div>
+  <div id="scBat" class="abs glass">
+    <div class="scHd"><span>${esc(S.sc_batteries)}</span><span style="display:flex;gap:6px"><span class="chip" id="scTamper">–</span><span class="chip" id="scBatPill">–</span></span></div>
+    <div id="scBl"></div><div id="scMore"></div><div id="scHubs"></div>
   </div>
 </div>`;
 
@@ -143,8 +167,8 @@ const SecurityExt = {
     pg.id = 'pgSecurity'; pg.innerHTML = HTML();
     const $ = (id) => pg.querySelector('#' + id);
     const c = this._c.security;
-    this._scc = Object.assign({}, c, { alarm: isEnt(c.alarm) ? c.alarm : this._c.general.alarm });
-    this._sc = { pg, $, vis: false, tm: null, n: 0, events: null, evBusy: false, evOk: true, live: null, tok: 0, liveTimer: null, mm: 0 };
+    this._scc = Object.assign({}, c, { alarm: isEnt(c.alarm) ? c.alarm : this._c.general.alarm, events_hours: Number(c.events_hours) > 0 ? Number(c.events_hours) : 24 });
+    this._sc = { pg, $, vis: false, tm: null, n: 0, events: null, alarmEv: [], evOk: true, evBusy: false, live: null, tok: 0, liveTimer: null, feat: -1, pick: null, sel: null };
     this._scBuild();
     // visibility is read from the page's own class, so timers and streams follow whichever page is showing
     this._sc.obs = new MutationObserver(() => this._scVis()); this._sc.obs.observe(pg, { attributes: true, attributeFilter: ['class'] });
@@ -157,69 +181,58 @@ const SecurityExt = {
 
   _scBuild() {
     const c = this._scc, S0 = this._sc, $ = S0.$;
-    this._scTap($('scState'), c.alarm);
-    $('scHero').classList.toggle('hide', !isEnt(c.alarm));
-    // linked panels as small chips
+    // status
+    const hasAlarm = isEnt(c.alarm);
+    this._scTap($('scState'), c.alarm); this._scTap(S0.pg.querySelector('.scShield'), c.alarm);
+    $('scMode').addEventListener('click', (e) => { e.stopPropagation(); this.moreInfo(c.alarm); });
     S0.linked = (c.linked_panels || []).map((p) => ({ p, ents: this._scList(p.entities) })).filter((x) => x.ents.length).map((x) => {
       const s = document.createElement('span'); s.className = 'chip'; $('scPanels').appendChild(s); this._scTap(s, x.ents[0].entity);
       return Object.assign(x, { el: s, mm: 0 });
     });
     S0.cLast = document.createElement('span'); S0.cLast.className = 'chip'; $('scPanels').appendChild(S0.cLast); this._scTap(S0.cLast, c.alarm);
-    // doors and windows
-    S0.open = [];
-    (c.openings || []).forEach((a) => {
-      const items = (a.sensors || []).filter((it) => it && isEnt(it.entity)); if (!items.length) return;
-      const r = document.createElement('div'); r.className = 'scAr';
-      r.innerHTML = '<span class="scN"></span><span class="scS"></span>'; r.firstChild.textContent = a.area || '';
-      items.forEach((it) => {
-        const s = document.createElement('span'); s.className = 'scSn'; s.innerHTML = '<i></i><span></span><b></b>'; s.children[1].textContent = it.name || this.name(it.entity); s.lastChild.textContent = S.open_lc;
-        this._scTap(s, it.entity); r.lastChild.appendChild(s); S0.open.push({ it: Object.assign({ label: it.label || it.name || this.name(it.entity) }, it), a, s });
+    // doors and windows, merged with presence into room tiles
+    S0.open = []; S0.tiles = [];
+    const tiles = roomTiles(c.openings, c.presence);
+    $('scTiles').classList.toggle('c3', tiles.length > 8);
+    tiles.forEach((tl) => {
+      const d = document.createElement('div'); d.className = 'scTile';
+      d.innerHTML = '<div class="scTr"><span class="scTn"></span><span class="scPp" role="img"></span></div><div class="scIcs"></div>';
+      d.querySelector('.scTn').textContent = tl.name;
+      const T = { tl, d, pp: d.querySelector('.scPp'), ics: [], ow: null };
+      tl.sensors.forEach((it) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'scIc'; const w = isWin(it); b.innerHTML = ic(w ? 'win' : 'door');
+        const label = it.label || it.name || this.name(it.entity); b.setAttribute('aria-label', label);
+        this._scTap(b, it.entity); d.querySelector('.scIcs').appendChild(b);
+        const r = { it: Object.assign({ label }, it), b, w }; T.ics.push(r); S0.open.push(r);
       });
-      $('scAreas').appendChild(r);
+      if (tl.sensors.length) { T.ow = document.createElement('span'); T.ow.className = 'scOw'; d.querySelector('.scIcs').appendChild(T.ow); }
+      this.tap(d, () => { const o = T.ics.find((r) => this.sv(r.it.entity) === 'on'); const id = o ? o.it.entity : tl.presence.find((x) => this.sv(x) === 'on') || (T.ics[0] ? T.ics[0].it.entity : tl.presence[0]); this.moreInfo(id); });
+      $('scTiles').appendChild(d); S0.tiles.push(T);
     });
-    $('scDoors').classList.toggle('hide', !S0.open.length);
-    // presence
-    S0.mo = [];
-    $('scMoSub').textContent = c.presence_subtitle || '';
-    (c.presence || []).forEach((f) => {
-      const rooms = (f.rooms || []).map((r) => Object.assign({}, r, { e: [].concat(r.entities || []).filter(isEnt) })).filter((r) => r.e.length); if (!rooms.length) return;
-      if (f.floor) { const h = document.createElement('div'); h.className = 'scMh'; h.textContent = f.floor; $('scMoBody').appendChild(h); }
-      rooms.forEach((it) => {
-        const r = document.createElement('div'); r.className = 'scMr'; r.innerHTML = '<span></span><small>–</small>'; r.firstChild.textContent = it.name || this.name(it.e[0]);
-        this.tap(r, () => this.moreInfo(it.e.find((x) => this.sv(x) === 'on') || it.e[0])); $('scMoBody').appendChild(r); S0.mo.push({ it, r, sm: r.lastChild });
-      });
-    });
-    $('scMotion').classList.toggle('hide', !S0.mo.length);
-    // cameras
-    const cams = (c.cameras || []).filter((x) => x && isEnt(x.camera)).slice(0, 6);
-    $('scCamRow').style.gridTemplateColumns = `repeat(${Math.max(cams.length, 1) < 5 ? 5 : cams.length},1fr)`;
-    $('scCamSub').textContent = t('cameras_hint', { s: Math.round((Number(c.snapshot_seconds) || 30)) });
-    S0.cams = cams.map((cfg) => {
-      const tile = document.createElement('div'); tile.className = 'scCam';
-      tile.innerHTML = `<img alt=""><div class="scLive"></div><span class="scL"></span><div class="scBd"><span>${esc(S.motion)}</span><span>${esc(S.person)}</span><span style="display:none">${esc(S.pet)}</span></div><button type="button" class="scBt" aria-label="${esc(S.play)}">${ic('play')}</button><span class="scTm">–</span>`;
-      tile.querySelector('.scL').textContent = cfg.name || this.name(cfg.camera);
-      const bs = tile.querySelectorAll('.scBd span');
-      const tl = { cfg, tile, img: tile.querySelector('img'), live: tile.querySelector('.scLive'), btn: tile.querySelector('.scBt'), tm: tile.querySelector('.scTm'), bm: bs[0], bp: bs[1], bt: bs[2], ok: false };
-      if (!isEnt(cfg.motion)) tl.bm.remove(); if (!isEnt(cfg.person)) tl.bp.remove();
-      tl.img.addEventListener('load', () => { tl.ok = true; tl.img.style.display = 'block'; tl.tm.textContent = t('snapshot_at', { t: hm(new Date()) }); });
-      tl.img.addEventListener('error', () => { tl.ok = false; tl.img.style.display = 'none'; tl.tm.textContent = S.no_snapshot; });
-      tl.btn.addEventListener('click', (e) => { e.stopPropagation(); this._scPlay(tl); });
-      tile.addEventListener('click', () => { if (!tile.classList.contains('live')) this.moreInfo(cfg.camera); });
-      $('scCamRow').appendChild(tile); return tl;
-    });
-    $('scCams').classList.toggle('hide', !S0.cams.length);
-    // events and device health
+    $('scDoors').classList.toggle('hide', !tiles.length);
+    // cameras: one featured, the rest as thumbnails
+    S0.cams = (c.cameras || []).filter((x) => x && isEnt(x.camera)).slice(0, 6).map((cfg) => ({ cfg }));
+    const F = { el: $('scFeat'), img: $('scFeat').querySelector('img'), live: $('scFeat').querySelector('.scLive'), btn: $('scFeat').querySelector('.scBt'), nm: $('scFeat').querySelector('.scL'), tm: $('scFeat').querySelector('.scTm'), tag: $('scFeat').querySelector('.scTag') };
+    S0.F = F;
+    F.img.addEventListener('load', () => { F.img.style.display = 'block'; F.tm.textContent = t('snapshot_at', { t: hm(new Date()) }); });
+    F.img.addEventListener('error', () => { F.img.style.display = 'none'; F.tm.textContent = S.no_snapshot; });
+    F.btn.addEventListener('click', (e) => { e.stopPropagation(); this._scPlay(); });
+    F.el.addEventListener('click', () => { const m = S0.cams[S0.feat]; if (m && !F.el.classList.contains('live')) this.moreInfo(m.cfg.camera); });
+    $('scFeat').classList.toggle('hide', !S0.cams.length);
+    $('scThumbs').classList.toggle('hide', S0.cams.length < 2);
+    $('scFeat').classList.toggle('tall', S0.cams.length === 1);
+    $('scThumbs').style.gridTemplateColumns = `repeat(${Math.max(4, S0.cams.length - 1)},1fr)`;
+    // the strip moves up when there are no cameras
+    $('scStrip').classList.toggle('top', !S0.cams.length);
     $('scEvT').textContent = t('last_n_hours', { n: c.events_hours });
-    S0.hb = [];
-    for (let i = 0; i < 8; i++) {
-      const d = document.createElement('div'); d.className = 'scHb'; d.innerHTML = '<span>–</span><b>–</b>';
-      $('scHg').appendChild(d); S0.hb.push({ d, l: d.firstChild, v: d.lastChild, e: null });
-      this.tap(d, () => { const e = S0.hb[i].e; if (e) this.moreInfo(e); });
-    }
+    $('scEvS').textContent = S.sc_strip_hint;
+    $('scCapt').addEventListener('click', () => { const o = S0.sel; if (o && isEnt(o.e)) this.moreInfo(o.e); });
+    $('scStrip').classList.toggle('hide', !this._scEvIds().length);
+    // batteries
     this.tap($('scTamper'), () => { if (S0.tamperOn && S0.tamperOn[0]) this.moreInfo(S0.tamperOn[0]); });
-    // with no cameras the bottom row moves up
-    if (!S0.cams.length) { $('scEv').style.top = '410px'; $('scHealth').style.top = '410px'; }
-    $('scEv').classList.toggle('hide', !this._scEvIds().length);
+    $('scBat').classList.toggle('hide', !((c.batteries || []).length || (c.hubs || []).length || S0.open.length));
+    $('scHero').classList.toggle('hide', !hasAlarm && !S0.open.length);
+    S0.thumbSig = '';
   },
 
   /* ---------- visibility and timers ---------- */
@@ -240,47 +253,98 @@ const SecurityExt = {
   },
 
   /* ---------- cameras ---------- */
-  _scSnaps() {
-    const S0 = this._sc, ms = (Number(this._scc.snapshot_seconds) || 30) * 1000; if (!S0) return;
-    S0.cams.forEach((tl) => {
-      const s = this.st(tl.cfg.camera), pic = s && s.attributes && s.attributes.entity_picture;
-      const dead = !s || bad(s.state);
-      tl.tile.classList.toggle('off', dead);
-      if (dead) { tl.img.style.display = 'none'; tl.tm.textContent = S.not_available; return; }
-      if (!pic) { tl.tm.textContent = S.no_snapshot; return; }
-      if (tl.tile.classList.contains('live')) return;
-      tl.img.src = pic + (pic.indexOf('?') >= 0 ? '&' : '?') + 'sc=' + Math.floor(Date.now() / ms);
-    });
+  _scPic(cam, img) {
+    const ms = (Number(this._scc.snapshot_seconds) || 30) * 1000, s = this.st(cam), pic = s && s.attributes && s.attributes.entity_picture;
+    if (!s || bad(s.state) || !pic) { img.style.display = 'none'; return false; }
+    const src = pic + (pic.indexOf('?') >= 0 ? '&' : '?') + 'sc=' + Math.floor(Date.now() / ms);
+    if (img.getAttribute('src') !== src) img.src = src;
+    return true;
   },
-  async _scPlay(tl) {
-    const S0 = this._sc;
-    if (S0.live && S0.live.t === tl) { this._scStopLive(); return; }
-    this._scStopLive();
+  _scSnaps() {
+    const S0 = this._sc; if (!S0) return;
+    const m = S0.cams[S0.feat];
+    if (m && !S0.F.el.classList.contains('live')) {
+      const s = this.st(m.cfg.camera);
+      if (!s || bad(s.state)) S0.F.tm.textContent = S.not_available;
+      else if (!this._scPic(m.cfg.camera, S0.F.img)) S0.F.tm.textContent = S.no_snapshot;
+    }
+    (S0.th || []).forEach((x) => { const ok = this._scPic(x.cfg.camera, x.img); x.tm.textContent = ok ? '' : (bad(this.sv(x.cfg.camera)) ? S.not_available : S.no_snapshot); });
+  },
+  async _scPlay() {
+    const S0 = this._sc, F = S0.F, m = S0.cams[S0.feat]; if (!m) return;
+    if (S0.live) { this._scStopLive(); return; }
     const tok = ++S0.tok;
-    tl.live.textContent = S.starting; tl.tile.classList.add('live'); tl.btn.innerHTML = ic('stop'); tl.btn.setAttribute('aria-label', S.stop);
+    F.live.textContent = S.starting; F.el.classList.add('live'); F.btn.innerHTML = ic('stop'); F.btn.setAttribute('aria-label', S.stop);
     try {
       const helpers = await window.loadCardHelpers();
       const type = customElements.get('webrtc-camera') ? 'custom:webrtc-camera' : 'picture-entity';
-      const cfg = type === 'picture-entity' ? { type, entity: tl.cfg.camera, camera_view: 'live', show_name: false, show_state: false } : { type, entity: tl.cfg.camera };
+      const cfg = type === 'picture-entity' ? { type, entity: m.cfg.camera, camera_view: 'live', show_name: false, show_state: false } : { type, entity: m.cfg.camera };
       const card = await helpers.createCardElement(cfg);
       if (S0.tok !== tok) return;           // stopped while the card was loading
-      card.hass = this._h; tl.live.textContent = ''; tl.live.appendChild(card);
-      S0.live = { t: tl, card };
+      card.hass = this._h; F.live.textContent = ''; F.live.appendChild(card);
+      S0.live = { card };
       S0.liveTimer = setTimeout(() => this._scStopLive(), (Number(this._scc.live_seconds) || 120) * 1000);
     } catch (e) {
       console.warn('[oriel] security live view failed', e);
-      if (S0.tok === tok) tl.live.textContent = S.live_unavailable;
+      if (S0.tok === tok) F.live.textContent = S.live_unavailable;
     }
   },
   _scStopLive() {
     const S0 = this._sc; if (!S0) return;
     S0.tok++; clearTimeout(S0.liveTimer); S0.liveTimer = null;
-    S0.cams.forEach((tl) => {
-      if (!tl.tile.classList.contains('live')) return;
-      tl.tile.classList.remove('live'); tl.live.textContent = '';
-      tl.btn.innerHTML = ic('play'); tl.btn.setAttribute('aria-label', S.play);
-    });
+    const F = S0.F;
+    if (F && F.el.classList.contains('live')) { F.el.classList.remove('live'); F.live.textContent = ''; F.btn.innerHTML = ic('play'); F.btn.setAttribute('aria-label', S.play); }
     S0.live = null;
+  },
+  /* what a camera last saw: its person sensor if it has one in the last day, else its motion sensor */
+  _scSaw(cfg) {
+    const now = Date.now();
+    for (const [k, w] of [['person', S.person], ['motion', S.motion]]) {
+      const s = isEnt(cfg[k]) ? this.st(cfg[k]) : null; if (!s || bad(s.state)) continue;
+      const lc = Date.parse(s.last_changed); if (s.state !== 'on' && !(now - lc < 86400000)) continue;
+      return { k, w, on: s.state === 'on', at: lc };
+    }
+    return null;
+  },
+  _scCamsUpdate() {
+    const S0 = this._sc, $ = S0.$, F = S0.F; if (!S0.cams.length) return;
+    const now = Date.now(), auto = featuredCamera(S0.cams.map((m) => m.cfg), this._h ? this._h.states : {}, now);
+    const am = S0.cams[auto], autoKey = am ? auto + ':' + ['person', 'motion'].map((k) => { const s = isEnt(am.cfg[k]) && this.st(am.cfg[k]); return s ? s.last_changed : ''; }).join() : '';
+    if (S0.pick && (now - S0.pick.at > 120000 || S0.pick.key !== autoKey)) S0.pick = null;
+    let i = S0.pick ? S0.pick.i : auto;
+    if (S0.live && S0.feat >= 0) i = S0.feat; // never swap away from live video
+    if (i !== S0.feat) { S0.feat = i; this._scStopLive(); F.img.style.display = 'none'; F.img.removeAttribute('src'); this._scSnaps(); }
+    S0.autoKey = autoKey;
+    const m = S0.cams[S0.feat], st = this.st(m.cfg.camera), dead = !st || bad(st.state);
+    F.nm.textContent = m.cfg.name || this.name(m.cfg.camera);
+    F.el.classList.toggle('off', dead);
+    if (dead && !F.el.classList.contains('live')) F.tm.textContent = S.not_available;
+    const saw = this._scSaw(m.cfg);
+    F.tag.classList.toggle('on', !!saw); F.tag.classList.toggle('mo', !!saw && saw.k === 'motion');
+    if (saw) F.tag.textContent = t('sc_seen', { what: saw.w, t: saw.on ? S.sc_now : hm(new Date(saw.at)) });
+    // thumbnails: every other camera, in config order
+    const others = S0.cams.map((x, k) => k).filter((k) => k !== S0.feat), sig = others.join();
+    if (sig !== S0.thumbSig) {
+      S0.thumbSig = sig; $('scThumbs').textContent = '';
+      S0.th = others.map((k) => {
+        const x = S0.cams[k], b = document.createElement('button'); b.type = 'button'; b.className = 'scTh';
+        b.innerHTML = '<img alt=""><span class="scL"></span><span class="scB"></span><span class="scTm"></span>';
+        b.querySelector('.scL').textContent = x.cfg.name || this.name(x.cfg.camera);
+        const o = { k, cfg: x.cfg, b, img: b.querySelector('img'), bd: b.querySelector('.scB'), tm: b.querySelector('.scTm') };
+        o.img.addEventListener('load', () => { o.img.style.display = 'block'; });
+        o.img.addEventListener('error', () => { o.img.style.display = 'none'; });
+        b.addEventListener('click', (e) => { e.stopPropagation(); S0.pick = { i: k, at: Date.now(), key: S0.autoKey }; this._scCamsUpdate(); });
+        $('scThumbs').appendChild(b); return o;
+      });
+      this._scSnaps();
+    }
+    (S0.th || []).forEach((o) => {
+      const s2 = this.st(o.cfg.camera); o.b.classList.toggle('off', !s2 || bad(s2.state));
+      const sw = this._scSaw(o.cfg), fresh = sw && (sw.on || now - sw.at < 3600000);
+      o.bd.classList.toggle('on', !!fresh); o.bd.classList.toggle('p', !!fresh && sw.k === 'person');
+      if (fresh) o.bd.textContent = t('sc_seen', { what: sw.w, t: sw.on ? S.sc_now : hm(new Date(sw.at)) });
+    });
+    if (S0.live && S0.live.card) { try { S0.live.card.hass = this._h; } catch (e) { /* card gone */ } }
   },
 
   /* ---------- events (logbook) ---------- */
@@ -300,14 +364,15 @@ const SecurityExt = {
       S0.events = this._scBuildEvents(Array.isArray(r) ? r : []); S0.evOk = true;
     } catch (e) { console.warn('[oriel] security events failed', e); S0.evOk = false; }
     S0.evBusy = false;
-    try { this._scEvDraw(); } catch (e) { console.warn('[oriel] security events draw', e); }
+    try { this._scStrip(); } catch (e) { console.warn('[oriel] security strip draw', e); }
   },
   _scBuildEvents(raw) {
     const c = this._scc, S0 = this._sc, now = Date.now(), lab = {}, camOf = {};
-    S0.open.forEach((r) => { lab[r.it.entity] = { l: r.it.label, w: r.it.window !== undefined ? !!r.it.window : /window/i.test(r.it.label) }; });
+    S0.open.forEach((r) => { lab[r.it.entity] = { l: r.it.label, w: r.w }; });
     S0.cams.forEach((m) => { if (isEnt(m.cfg.person)) camOf[m.cfg.person] = m.cfg.name || this.name(m.cfg.camera); });
     const ts = (e) => { const w = e.when; return typeof w === 'number' ? (w > 1e12 ? w : w * 1000) : Date.parse(w); };
     const evs = raw.map((e) => ({ t: ts(e), id: e.entity_id, s: e.state })).filter((e) => Number.isFinite(e.t) && e.id).sort((a, b) => a.t - b.t);
+    S0.alarmEv = evs.filter((e) => e.id === c.alarm).map((e) => ({ t: e.t, s: e.s }));
     const out = [], grp = {}, ALARM = { disarmed: S.ev_disarmed, armed_home: S.ev_armed_home, armed_away: S.ev_armed_away, armed_night: S.ev_armed_night, triggered: S.ev_triggered, pending: S.ev_pending };
     evs.forEach((e) => {
       if (e.id === c.alarm) { if (ALARM[e.s]) out.push({ t: e.t, i: 'shield', x: ALARM[e.s], hi: e.s === 'triggered', e: e.id }); return; }
@@ -324,7 +389,7 @@ const SecurityExt = {
       const L = lab[e.id]; if (!L) return;
       let g = grp[e.id];
       if (e.s === 'on') {
-        if (g && !g.o.stale && e.t - g.t1 < 600000) { g.n++; g.t1 = e.t; g.o.closed = false; }
+        if (g && e.t - g.t1 < 600000) { g.n++; g.t1 = e.t; g.o.closed = false; }
         else { const o = { t: e.t, i: L.w ? 'win' : 'door', e: e.id, n: 1, closed: false, L: L.l }; g = grp[e.id] = { o, n: 1, t1: e.t }; out.push(o); }
         g.o.n = g.n;
       } else if (e.s === 'off' && g) { g.t1 = e.t; g.o.closed = true; }
@@ -335,34 +400,63 @@ const SecurityExt = {
         o.x = t('ev_opened', { name: o.L }) + (o.closed ? S.ev_and_closed : (still ? S.ev_still_open : '')) + (o.n > 1 ? t('ev_times', { n: o.n }) : '');
       }
     });
-    return out.filter((o) => now - o.t < c.events_hours * 3600000 + 60000).sort((a, b) => b.t - a.t);
+    return out.filter((o) => now - o.t < c.events_hours * 3600000 + 60000).sort((a, b) => a.t - b.t);
   },
-  _scEvDraw() {
-    const S0 = this._sc, $ = S0.$, box = $('scEvl'), c = this._scc; if (!box) return;
-    $('scEvS').textContent = S0.events === null ? '' : (S0.evOk ? '' : S.could_not_refresh);
-    box.innerHTML = '';
-    if (S0.events === null) { box.innerHTML = `<div class="scEmpty">${esc(S0.evOk ? S.loading : S.events_unavailable)}</div>`; return; }
-    if (!S0.events.length) { box.innerHTML = `<div class="scEmpty">${esc(t('nothing_to_report', { n: c.events_hours }))}</div>`; return; }
-    S0.events.slice(0, c.event_rows).forEach((o) => {
-      const r = document.createElement('div'); r.className = 'scEvr' + (o.hi ? ' hi' : '');
-      r.innerHTML = `<span class="scT">${hm(new Date(o.t))}</span>${ic(o.i)}<span class="scX"></span>`; r.lastChild.textContent = o.x;
-      this._scTap(r, o.e); box.appendChild(r);
+  /* the strip: alarm shading, a dot per event (close ones merged), hour labels, and a caption for the chosen dot */
+  _scStrip() {
+    const S0 = this._sc, $ = S0.$, c = this._scc, now = Date.now(), bar = $('scBar'), pal = this._scPal();
+    bar.textContent = '';
+    armBands(S0.alarmEv, now, c.events_hours, this.sv(c.alarm)).forEach(([a, b]) => {
+      const d = document.createElement('span'); d.className = 'scBand' + (a <= 0 ? ' l0' : '') + (b >= 100 ? ' r0' : '');
+      d.style.left = a + '%'; d.style.width = (b - a) + '%'; bar.appendChild(d);
     });
+    const marks = S0.events ? stripMarks(S0.events, now, c.events_hours) : [];
+    if (S0.sel && !marks.some((m) => m.e === S0.sel.e && m.t === S0.sel.t)) S0.sel = null;
+    marks.forEach((m) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'scDot'; b.dataset.k = m.hi ? 'hi' : m.i;
+      const col = m.hi ? pal.hi : m.i === 'cam' ? pal.cam : m.i === 'shield' ? pal.shield : m.i === 'bell' ? pal.bell : pal.door;
+      b.style.left = m.x + '%'; b.style.setProperty('--k', col[0]); b.style.setProperty('--k-ink', col[1]);
+      b.innerHTML = ic(m.i === 'cam' ? 'cam' : m.i) + (m.n > 1 ? `<b>${m.n}</b>` : '');
+      const last = m.items[m.items.length - 1];
+      b.setAttribute('aria-label', hm(new Date(last.t)) + ' · ' + last.x + (m.n > 1 ? ' · ' + t('sc_n_events', { n: m.n }) : ''));
+      b.addEventListener('click', (e) => { e.stopPropagation(); S0.sel = { e: last.e, t: m.t, x: last.x, at: last.t }; this._scCapt(); bar.querySelectorAll('.scDot').forEach((x) => x.classList.toggle('sel', x === b)); });
+      if (S0.sel && S0.sel.e === last.e && S0.sel.t === m.t) b.classList.add('sel');
+      bar.appendChild(b);
+    });
+    if (!S0.sel && marks.length) { const m = marks[marks.length - 1], last = m.items[m.items.length - 1]; S0.sel = { e: last.e, t: m.t, x: last.x, at: last.t, auto: true }; }
+    // hour labels at the ends and quarters
+    const tk = $('scTks'); tk.textContent = '';
+    [0, 25, 50, 75, 100].forEach((p) => { const s = document.createElement('span'); s.className = 'scTk'; s.style.left = p + '%'; s.textContent = p === 100 ? S.sc_now : hm(new Date(now - c.events_hours * 3600000 * (1 - p / 100))); tk.appendChild(s); });
+    $('scEvS').textContent = S0.evOk ? S.sc_strip_hint : S.could_not_refresh;
+    this._scCapt();
+  },
+  _scCapt() {
+    const S0 = this._sc, cap = S0.$('scCapt'), n = this._scc.events_hours;
+    if (S0.events === null) { cap.textContent = S0.evOk ? S.loading : S.events_unavailable; return; }
+    if (!S0.sel) { cap.textContent = t('nothing_to_report', { n }); return; }
+    cap.textContent = hm(new Date(S0.sel.at)) + ' · ' + S0.sel.x;
   },
 
   /* ---------- update ---------- */
+  _scPal() { return this._dark ? SEC.dark : SEC.light; },
   _updateSecurity() {
     if (!this._sc) return;
     const run = (name, fn) => { try { fn.call(this); } catch (e) { console.warn('[oriel] security ' + name, e); } };
-    run('hero', this._scHero); run('nova', this._scNova); run('openings', this._scOpenings); run('presence', this._scPresence);
-    run('cameras', this._scCamsUpdate); run('health', this._scHealth);
+    run('colours', this._scColours); run('hero', this._scHero); run('nova', this._scNova); run('tiles', this._scTiles);
+    run('cameras', this._scCamsUpdate); run('batteries', this._scBatteries);
     run('events', function () {
-      // refresh the event list soon after the alarm, a door or the doorbell changes, not only on the timer
+      // refresh the events soon after the alarm, a door, the doorbell or a person sensor changes, not only on the timer
       const S0 = this._sc, c = this._scc, a = this.st(c.alarm);
-      const sig = (a ? a.state + a.last_changed : '') + '|' + S0.open.map((r) => (this.sv(r.it.entity) === 'on' ? 1 : 0)).join('') + this.sv(c.doorbell);
+      const sig = (a ? a.state + a.last_changed : '') + '|' + S0.open.map((r) => (this.sv(r.it.entity) === 'on' ? 1 : 0)).join('') + this.sv(c.doorbell) + S0.cams.map((m) => this.sv(m.cfg.person)).join('');
       if (S0.sig !== undefined && S0.sig !== sig) { clearTimeout(S0.evT); S0.evT = setTimeout(() => this._scEvents(), 2500); }
       S0.sig = sig;
     });
+  },
+  _scColours() {
+    const S0 = this._sc, p = this._scPal(), k = this._dark ? 'd' : 'l'; if (S0.palK === k) return; S0.palK = k;
+    const st = S0.pg.style;
+    [['amber', p.amber], ['amber-ink', p.amberInk], ['closed', p.closed], ['here', p.here], ['track', p.track], ['band', p.band], ['band-edge', p.bandEdge], ['ring', p.ring]].forEach(([n, v]) => st.setProperty('--sc-' + n, v));
+    if (S0.events) this._scStrip();
   },
   _scWhen(d, now) {
     if (!d || isNaN(d)) return '';
@@ -374,13 +468,14 @@ const SecurityExt = {
 
   _scHero() {
     const c = this._scc, S0 = this._sc, $ = S0.$, now = new Date();
-    if (!isEnt(c.alarm)) return;
-    const a = this.st(c.alarm), s = a && !bad(a.state) ? a.state : 'unknown', T = STATES[s] || STATES.unknown;
-    const hero = $('scHero');
-    hero.style.setProperty('--gc', T.c); hero.style.setProperty('--an', T.an);
+    const a = isEnt(c.alarm) ? this.st(c.alarm) : null, s = a && !bad(a.state) ? a.state : 'unknown', T = STATES[s] || STATES.unknown;
+    const hero = $('scHero'), tx = this._stateText(T.t), word = this._classic ? 'rgb(var(--oriel-ink))' : tx; /* Classic's mid-tone glass: the word in ink, the shield keeps the colour */
+    hero.style.setProperty('--gc', T.c); hero.style.setProperty('--gt', tx);
+    hero.style.setProperty('--an', T.an === 'none' ? 'none' : 'scRing ' + T.an.split(' ')[1]); hero.style.setProperty('--d', T.an.split(' ')[1] || '2.6s');
     hero.classList.toggle('alert', s === 'triggered');
-    $('scState').textContent = S[T.l]; $('scState').style.color = this._stateText(T.t);
-    $('scClock').textContent = t('updated_at', { t: hm(now) });
+    $('scState').textContent = S[T.l]; $('scState').style.color = word;
+    $('scMode').disabled = !a || s === 'unknown';
+    S0.pg.querySelector('.scShield .ck').style.display = /^armed_/.test(s) ? '' : 'none';
     const rows = S0.open, open = [], missing = [];
     rows.forEach((r) => { const v = this.sv(r.it.entity); if (v === 'on') open.push(r); else if (bad(v)) missing.push(r); });
     let sub;
@@ -388,7 +483,7 @@ const SecurityExt = {
       const os = a.attributes && a.attributes.open_sensors, k = os && typeof os === 'object' ? Object.keys(os)[0] : null;
       const hit = k && rows.find((r) => r.it.entity === k), fs = k && this.st(k);
       sub = k ? t('triggered_by', { name: hit ? hit.it.label : (fs && fs.attributes.friendly_name) || k }) : S.alarm_has_triggered;
-    } else if (s === 'unknown') sub = S.alarm_not_reporting;
+    } else if (s === 'unknown' && isEnt(c.alarm)) sub = S.alarm_not_reporting;
     else if (!rows.length) sub = '';
     else if (open.length) sub = t('n_open_list', { n: open.length, list: open.slice(0, 2).map((r) => r.it.label).join(', ') }) + (open.length > 2 ? t('plus_more', { n: open.length - 2 }) : '');
     else if (rows.length - missing.length === 0) sub = S.no_openings_reporting;
@@ -417,91 +512,106 @@ const SecurityExt = {
     const lt = a && a.attributes && a.attributes.last_triggered, ld = lt ? new Date(lt) : null;
     S0.cLast.style.display = ld && !isNaN(ld) ? '' : 'none';
     if (ld && !isNaN(ld)) S0.cLast.textContent = t('last_alarm', { d: sameDay(ld, now) ? S.today_lc : this._scDay(ld) });
+    // three numbers
+    const stat = (id, n, word, lo) => { const e = $(id); e.style.display = n === null ? 'none' : ''; if (n === null) return; e.firstChild.textContent = n; e.lastChild.textContent = word; e.classList.toggle('lo', !!lo); };
+    const known = rows.length - missing.length;
+    stat('scS1', rows.length ? `${known - open.length} / ${rows.length}` : null, S.sc_closed, open.length > 0);
+    const inUse = S0.tiles.filter((T) => T.tl.presence.some((x) => this.sv(x) === 'on')).length, hasP = S0.tiles.some((T) => T.tl.presence.length);
+    stat('scS2', hasP ? String(inUse) : null, inUse === 1 ? S.sc_room_in_use : S.sc_rooms_in_use);
+    const B = this._scBatList();
+    stat('scS3', (c.batteries || []).length ? String(B.low) : null, B.low === 1 ? S.sc_low_battery : S.sc_low_batteries, B.low > 0);
+    this.tap($('scS1'), () => { const f = open[0] || rows[0]; if (f) this.moreInfo(f.it.entity); });
   },
 
-  // Nova's recent camera lines (only with Nova on), in the free space above the chips; clipped, never grows into them
+  // Nova's recent camera lines (only with Nova on), over the bottom of the featured camera
   _scNova() {
     const N = this._c.nova, S0 = this._sc, $ = S0.$, box = $('scNova');
     const id = N.enabled ? N.entities.camera_summary : '';
     const s = isEnt(id) ? this.st(id) : null, cut = Date.now() - 12 * 3600000;
     const list = (s && Array.isArray(s.attributes.recent) ? s.attributes.recent : [])
-      .filter((r) => r && r.text && Date.parse(r.time) >= cut).sort((x, y) => Date.parse(y.time) - Date.parse(x.time)).slice(0, 2);
+      .filter((r) => r && r.text && Date.parse(r.time) >= cut).sort((x, y) => Date.parse(y.time) - Date.parse(x.time)).slice(0, 1);
     const sig = JSON.stringify(list);
     if (S0.nvSig !== sig) {
-      S0.nvSig = sig;
-      box.querySelectorAll('.scNl').forEach((n) => n.remove());
+      S0.nvSig = sig; box.textContent = '';
       list.forEach((r) => {
-        const d = document.createElement('div'); d.className = 'scNl';
-        d.textContent = String(r.text).replace(/\s+/g, ' ') + ' · ' + hm(new Date(r.time));
-        this.tap(d, () => this.moreInfo(id)); box.appendChild(d);
+        const d = document.createElement('div'); d.innerHTML = `<b>${esc(S.nova_saw)}</b><span></span>`;
+        d.lastChild.textContent = String(r.text).replace(/\s+/g, ' ') + ' · ' + hm(new Date(r.time));
+        d.addEventListener('click', (e) => { e.stopPropagation(); this.moreInfo(id); }); box.appendChild(d);
       });
     }
-    box.classList.toggle('on', list.length > 0);
-    if (!list.length) return;
-    box.style.maxHeight = '';
-    const room = $('scPanels').offsetTop - 8 - box.offsetTop, need = box.firstChild.offsetHeight + (box.children[1] ? box.children[1].offsetHeight : 0);
-    if (room < need) box.classList.remove('on'); else box.style.maxHeight = room + 'px';
+    box.classList.toggle('on', list.length > 0 && !!S0.cams.length);
   },
 
-  _scOpenings() {
-    const S0 = this._sc, $ = S0.$; let n = 0;
-    S0.open.forEach((r) => {
-      const v = this.sv(r.it.entity), on = v === 'on';
-      if (on) n++;
-      r.s.classList.toggle('open', on); r.s.classList.toggle('off', bad(v));
+  _scTiles() {
+    const S0 = this._sc, $ = S0.$, armedAway = this.sv(this._scc.alarm) === 'armed_away'; let n = 0;
+    S0.tiles.forEach((T) => {
+      let k = 0;
+      T.ics.forEach((r) => {
+        const v = this.sv(r.it.entity), on = v === 'on';
+        if (on) { n++; k++; }
+        r.b.classList.toggle('open', on); r.b.classList.toggle('na', bad(v));
+        const want = on ? (r.w ? 'winOpen' : 'doorOpen') : (r.w ? 'win' : 'door');
+        if (r.ic !== want) { r.ic = want; r.b.innerHTML = ic(want); }
+        r.b.setAttribute('aria-label', r.it.label + ': ' + (bad(v) ? S.not_reporting : on ? S.open_lc : S.sc_closed));
+      });
+      if (T.ow) T.ow.textContent = k ? t('n_open', { n: k }) : '';
+      const pv = T.tl.presence.map((x) => this.sv(x)), here = pv.indexOf('on') >= 0, dead = pv.length && pv.every(bad);
+      T.pp.className = 'scPp' + (!T.tl.presence.length ? '' : here ? ' on' : dead ? ' off' : '');
+      T.pp.setAttribute('aria-label', t('sc_room_state', { room: T.tl.name, state: dead ? S.not_reporting : here ? (T.tl.wording === 'motion' ? S.movement : S.someone_here) : S.clear_lc }));
+      T.d.classList.toggle('hot', k > 0 || (here && armedAway));
     });
     const chip = $('scOpenChip'); chip.textContent = n ? t('n_open', { n }) : S.none_open;
-    chip.classList.toggle('bad', n > 0); chip.classList.toggle('ok', n === 0);
-    $('scDoors').classList.toggle('hot', this.sv(this._scc.alarm) === 'triggered');
+    chip.classList.toggle('warn', n > 0); chip.classList.toggle('ok', n === 0);
     chip.onclick = () => { const f = S0.open.find((r) => this.sv(r.it.entity) === 'on'); if (f) this.moreInfo(f.it.entity); };
   },
 
-  _scPresence() {
-    const S0 = this._sc, armedAway = this.sv(this._scc.alarm) === 'armed_away';
-    S0.mo.forEach((m) => {
-      const vals = m.it.e.map((x) => this.sv(x)), on = vals.indexOf('on') >= 0, dead = vals.every(bad);
-      m.r.classList.toggle('on', on); m.r.classList.toggle('hot', on && armedAway);
-      m.sm.textContent = dead ? S.not_reporting : on ? (m.it.wording === 'motion' ? S.movement : S.someone_here) : S.clear_lc;
-    });
+  _scBatList() {
+    const c = this._scc;
+    const list = (c.batteries || []).map((b) => (Array.isArray(b) ? { name: b[0], entity: b[1] } : b)).filter((b) => b && isEnt(b.entity))
+      .map((b) => ({ n: b.name || this.name(b.entity), e: b.entity, v: this.num(b.entity) })).filter((b) => b.v !== null);
+    return batteryRows(list, c.low_battery_pct);
   },
-
-  _scCamsUpdate() {
-    const S0 = this._sc;
-    S0.cams.forEach((tl) => {
-      const on = (id) => this.sv(id) === 'on';
-      if (tl.bm.isConnected) tl.bm.classList.toggle('on', on(tl.cfg.motion));
-      if (tl.bp.isConnected) tl.bp.classList.toggle('on', on(tl.cfg.person));
-      const pet = on(tl.cfg.pet); tl.bt.style.display = pet ? '' : 'none'; tl.bt.classList.toggle('on', pet);
-      const s = this.st(tl.cfg.camera), dead = !s || bad(s.state);
-      tl.tile.classList.toggle('off', dead);
-      if (dead && !tl.tile.classList.contains('live')) tl.tm.textContent = S.not_available;
-    });
-    if (S0.live && S0.live.card) { try { S0.live.card.hass = this._h; } catch (e) { /* card gone */ } }
-  },
-
-  _scHealth() {
-    const c = this._scc, S0 = this._sc, $ = S0.$, low = Number(c.low_battery_pct) || 30;
-    const hubs = (c.hubs || []).filter((h) => h && isEnt(h.entity)).slice(0, 6);
-    const room = Math.max(0, 7 - hubs.length);
-    const bats = (c.batteries || []).map((b) => (Array.isArray(b) ? { name: b[0], entity: b[1] } : b)).filter((b) => b && isEnt(b.entity))
-      .map((b) => ({ n: b.name || this.name(b.entity), e: b.entity, v: this.num(b.entity) })).filter((b) => b.v !== null).sort((x, y) => x.v - y.v).slice(0, Math.min(5, room));
-    const cells = bats.map((b) => ({ l: b.n, v: t('pct_battery', { v: Math.round(b.v) }), lo: b.v < low, e: b.e }));
-    hubs.forEach((h) => {
+  _scBatteries() {
+    const c = this._scc, S0 = this._sc, $ = S0.$, p = this._scPal(), B = this._scBatList();
+    const pill = $('scBatPill'); pill.textContent = t('sc_n_low', { n: B.low }); pill.style.display = (c.batteries || []).length ? '' : 'none';
+    pill.classList.toggle('warn', B.low > 0); pill.classList.toggle('ok', B.low === 0);
+    const sig = JSON.stringify([B, !!this._dark]);
+    if (S0.batSig !== sig) {
+      S0.batSig = sig; $('scBl').textContent = '';
+      B.list.forEach((b) => {
+        const r = document.createElement('div'); r.className = 'scBr'; r.dataset.lv = b.lv;
+        const col = p[b.lv], fill = b.lv === 'low' ? p.amber : col;
+        r.style.setProperty('--lv', fill); r.style.setProperty('--lv-ink', p.textInk ? 'rgb(var(--oriel-ink))' : col);
+        r.innerHTML = '<span></span> <span class="tr"><i></i></span> <em></em>';
+        r.firstChild.textContent = b.n; r.querySelector('i').style.width = Math.max(2, Math.min(100, Math.round(b.v))) + '%';
+        r.querySelector('em').textContent = t('pct_battery', { v: Math.round(b.v) });
+        this.tap(r, () => this.moreInfo(b.e)); $('scBl').appendChild(r);
+      });
+    }
+    $('scMore').textContent = B.more ? t('sc_and_more', { n: B.more }) : '';
+    $('scMore').style.display = B.more ? '' : 'none';
+    // hubs and "sensors not reporting" as chips
+    const cells = [];
+    (c.hubs || []).filter((h) => h && isEnt(h.entity)).slice(0, 4).forEach((h) => {
       const v = this.sv(h.entity), ok = h.ok_state !== undefined && h.ok_state !== '' ? String(h.ok_state) : null;
-      cells.push({ l: h.name || this.name(h.entity), v: bad(v) ? '–' : (ok !== null && v === ok ? (h.ok_label || words(v)) : words(v)), lo: !bad(v) && ok !== null && v !== ok, e: h.entity });
+      cells.push({ l: (h.name || this.name(h.entity)) + ' · ' + (bad(v) ? S.not_reporting : ok !== null && v === ok ? (h.ok_label || words(v)) : words(v)), bad: bad(v) || (ok !== null && v !== ok), e: h.entity });
     });
-    const miss = S0.open.filter((r) => bad(this.sv(r.it.entity))).length + S0.mo.filter((m) => m.it.e.every((x) => bad(this.sv(x)))).length;
-    if (S0.open.length || S0.mo.length) cells.push({ l: S.sensors_not_reporting, v: miss ? String(miss) : S.none, lo: miss > 0, e: null });
-    S0.hb.forEach((h, i) => {
-      const x = cells[i]; h.d.style.visibility = x ? '' : 'hidden'; if (!x) return;
-      h.l.textContent = x.l; h.v.textContent = x.v; h.v.classList.toggle('lo', !!x.lo); h.e = x.e;
-    });
+    const miss = S0.open.filter((r) => bad(this.sv(r.it.entity))).length + S0.tiles.filter((T) => T.tl.presence.length && T.tl.presence.every((x) => bad(this.sv(x)))).length;
+    if (S0.open.length || S0.tiles.length) cells.push({ l: S.sensors_not_reporting + ' · ' + (miss ? String(miss) : S.none), bad: miss > 0, e: null });
+    const hs = JSON.stringify(cells);
+    if (S0.hubSig !== hs) {
+      S0.hubSig = hs; $('scHubs').textContent = '';
+      cells.forEach((x) => { const s = document.createElement('span'); s.className = 'chip ' + (x.bad ? 'bad' : 'ok'); s.textContent = x.l; if (x.e) this._scTap(s, x.e); $('scHubs').appendChild(s); });
+    }
     // tamper: any tamper sensor that is on
     const hass = this._h, on = [];
     if (hass && hass.states) for (const id of Object.keys(hass.states)) { if (id.indexOf('binary_sensor.') === 0 && id.indexOf('tamper') > 0) { const s = hass.states[id]; if (s.attributes && s.attributes.device_class === 'tamper' && s.state === 'on') on.push(id); } }
     S0.tamperOn = on;
-    const tp = $('scTamper'); tp.classList.toggle('bad', on.length > 0);
+    const tp = $('scTamper'); tp.classList.toggle('bad', on.length > 0); tp.classList.toggle('ok', !on.length);
     tp.textContent = on.length ? t('tamper_on', { name: (hass.states[on[0]].attributes.friendly_name || on[0]).replace(/ tamper.*$/i, '') }) + (on.length > 1 ? ' +' + (on.length - 1) : '') : S.tamper_clear;
+    // fit: drop battery rows (down to two) while the card overflows, e.g. with larger text
+    const card = $('scBat'), rows = [...$('scBl').children]; rows.forEach((r) => { r.style.display = ''; });
+    if (!this._phone) for (let k = rows.length - 1; k >= 2 && card.scrollHeight > card.clientHeight + 1; k--) rows[k].style.display = 'none';
   },
 };
 

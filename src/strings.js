@@ -211,6 +211,15 @@ export const S = {
 
   // security page
   house_status: 'House status',
+  sc_change_mode: 'Change mode',
+  sc_closed: 'closed',
+  sc_room_in_use: 'room in use', sc_rooms_in_use: 'rooms in use',
+  sc_low_battery: 'low battery', sc_low_batteries: 'low batteries',
+  sc_batteries: 'Batteries', sc_n_low: '{n} low', sc_and_more: 'and {n} more',
+  sc_seen: '{what} {t}', sc_now: 'now',
+  sc_strip_hint: 'Shaded: alarm on · tap a dot',
+  sc_room_state: '{room}: {state}',
+  sc_n_events: '{n} events here, newest shown',
   nova_saw: 'Nova saw',
   doors_and_windows: 'Doors and windows',
   presence: 'Presence',

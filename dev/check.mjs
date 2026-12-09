@@ -54,6 +54,8 @@ ok('Climate logic checks pass');
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
 try { execFileSync(process.execPath, ['dev/climate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate page checks (dev/climate.mjs)'); }
+try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security logic checks (dev/security-data.mjs)'); }
+try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
 ok('Climate page checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone layout checks'); }

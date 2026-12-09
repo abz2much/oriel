@@ -47,7 +47,7 @@ export const DEFAULT_CONFIG = {
   security: {
     alarm: '', linked_panels: [], hubs: [], openings: [], presence: [], presence_subtitle: '',
     cameras: [], doorbell: '', batteries: [], low_battery_pct: 30, live_seconds: 120,
-    snapshot_seconds: 30, events_hours: 12, event_rows: 4,
+    snapshot_seconds: 30, events_hours: 24, event_rows: 4, /* event_rows: no longer used (the strip shows every event) */
   },
   climate: {
     weather: '', thermostats: [], rooms: [], dial_min: '', dial_max: '', /* dial range: empty is 12–28 °C */

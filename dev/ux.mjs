@@ -154,7 +154,7 @@ for (const touch of [true, false]) {
 {
   const { page } = await open(base);
   await go(page, 'security');
-  const sec = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.scHb')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter((s) => /\d%/.test(s)));
+  const sec = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.scBr')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter((s) => /\d%/.test(s)));
   check('Security device health: each battery level says "battery"', sec.length > 0 && sec.every((s) => /battery/i.test(s)), sec.join(' | '));
   await go(page, 'system');
   const sys = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('#syLow .row')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
