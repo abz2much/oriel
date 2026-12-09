@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-09
+
+A new Living room layout, and Security fixes.
+
 ### Changed
 - **Living room: a new layout.** A room band across the top (the drawing, status chips, scenes and one row of lights), then Watch (now playing, apps, TV inputs and Movie Mode) and Control (the remote and the speaker). The page fits a 1280 × 800 tablet without scrolling; with many apps, the apps area scrolls.
 - **Living room: apps** show a badge in the app's colour with its first letter (or its own icon). The running app glows and says Playing, and a small equaliser moves while something plays (still with reduced motion).
