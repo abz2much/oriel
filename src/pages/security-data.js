@@ -47,14 +47,14 @@ export function roomTiles(openings, presence) {
 
 const RANK = (e) => (e.hi ? 5 : e.i === 'cam' ? 4 : e.i === 'bell' ? 3 : e.i === 'shield' ? 2 : 1);
 
-/* dots for the strip: x from 0 (hours ago) to 100 (now); events closer than `gap` % merge into one dot with a
-   count, showing the most important kind and opening the newest event */
+/* dots for the strip: x from 0 (hours ago) to 100 (now); events within `gap` % of a dot's first event merge into it
+   (measured from the first, so a steady run of events cannot chain into one dot) with a count, showing the most important kind and opening the newest event */
 export function stripMarks(events, now, hours, gap = 3) {
   const span = hours * 3600e3, list = (events || []).filter((e) => e && now - e.t <= span && e.t <= now).sort((a, b) => a.t - b.t);
   const out = [];
   list.forEach((e) => {
     const x = Math.max(0, Math.min(100, (100 * (e.t - (now - span))) / span)), last = out[out.length - 1];
-    if (last && x - last.xe < gap) {
+    if (last && x - last.x0 < gap) {
       last.n++; last.xe = x; last.x = (last.x0 + x) / 2; last.e = e.e; last.t = e.t; last.items.push(e);
       if (RANK(e) > RANK(last)) { last.i = e.i; last.hi = !!e.hi; }
       return;

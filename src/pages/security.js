@@ -229,6 +229,8 @@ const SecurityExt = {
     $('scCapt').addEventListener('click', () => { const o = S0.sel; if (o && isEnt(o.e)) this.moreInfo(o.e); });
     $('scStrip').classList.toggle('hide', !this._scEvIds().length);
     // batteries
+    // bound once here: _scHero runs on every update and keeps S0.openNow current
+    this.tap($('scS1'), () => { const f = (S0.openNow || [])[0] || S0.open[0]; if (f) this.moreInfo(f.it.entity); });
     this.tap($('scTamper'), () => { if (S0.tamperOn && S0.tamperOn[0]) this.moreInfo(S0.tamperOn[0]); });
     $('scBat').classList.toggle('hide', !((c.batteries || []).length || (c.hubs || []).length || S0.open.length));
     $('scHero').classList.toggle('hide', !hasAlarm && !S0.open.length);
@@ -272,7 +274,7 @@ const SecurityExt = {
   },
   async _scPlay() {
     const S0 = this._sc, F = S0.F, m = S0.cams[S0.feat]; if (!m) return;
-    if (S0.live) { this._scStopLive(); return; }
+    if (F.el.classList.contains('live')) { this._scStopLive(); return; } // also while loading, or after a failed load
     const tok = ++S0.tok;
     F.live.textContent = S.starting; F.el.classList.add('live'); F.btn.innerHTML = ic('stop'); F.btn.setAttribute('aria-label', S.stop);
     try {
@@ -333,7 +335,7 @@ const SecurityExt = {
         const o = { k, cfg: x.cfg, b, img: b.querySelector('img'), bd: b.querySelector('.scB'), tm: b.querySelector('.scTm') };
         o.img.addEventListener('load', () => { o.img.style.display = 'block'; });
         o.img.addEventListener('error', () => { o.img.style.display = 'none'; });
-        b.addEventListener('click', (e) => { e.stopPropagation(); S0.pick = { i: k, at: Date.now(), key: S0.autoKey }; this._scCamsUpdate(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); this._scStopLive(); S0.pick = { i: k, at: Date.now(), key: S0.autoKey }; this._scCamsUpdate(); });
         $('scThumbs').appendChild(b); return o;
       });
       this._scSnaps();
@@ -411,7 +413,8 @@ const SecurityExt = {
       d.style.left = a + '%'; d.style.width = (b - a) + '%'; bar.appendChild(d);
     });
     const marks = S0.events ? stripMarks(S0.events, now, c.events_hours) : [];
-    if (S0.sel && !marks.some((m) => m.e === S0.sel.e && m.t === S0.sel.t)) S0.sel = null;
+    if (S0.sel && (S0.sel.auto || !marks.some((m) => m.e === S0.sel.e && m.t === S0.sel.t))) S0.sel = null;
+    if (!S0.sel && marks.length) { const m = marks[marks.length - 1], last = m.items[m.items.length - 1]; S0.sel = { e: last.e, t: m.t, x: last.x, at: last.t, auto: true }; }
     marks.forEach((m) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'scDot'; b.dataset.k = m.hi ? 'hi' : m.i;
       const col = m.hi ? pal.hi : m.i === 'cam' ? pal.cam : m.i === 'shield' ? pal.shield : m.i === 'bell' ? pal.bell : pal.door;
@@ -423,7 +426,6 @@ const SecurityExt = {
       if (S0.sel && S0.sel.e === last.e && S0.sel.t === m.t) b.classList.add('sel');
       bar.appendChild(b);
     });
-    if (!S0.sel && marks.length) { const m = marks[marks.length - 1], last = m.items[m.items.length - 1]; S0.sel = { e: last.e, t: m.t, x: last.x, at: last.t, auto: true }; }
     // hour labels at the ends and quarters
     const tk = $('scTks'); tk.textContent = '';
     [0, 25, 50, 75, 100].forEach((p) => { const s = document.createElement('span'); s.className = 'scTk'; s.style.left = p + '%'; s.textContent = p === 100 ? S.sc_now : hm(new Date(now - c.events_hours * 3600000 * (1 - p / 100))); tk.appendChild(s); });
@@ -520,7 +522,7 @@ const SecurityExt = {
     stat('scS2', hasP ? String(inUse) : null, inUse === 1 ? S.sc_room_in_use : S.sc_rooms_in_use);
     const B = this._scBatList();
     stat('scS3', (c.batteries || []).length ? String(B.low) : null, B.low === 1 ? S.sc_low_battery : S.sc_low_batteries, B.low > 0);
-    this.tap($('scS1'), () => { const f = open[0] || rows[0]; if (f) this.moreInfo(f.it.entity); });
+    S0.openNow = open;
   },
 
   // Nova's recent camera lines (only with Nova on), over the bottom of the featured camera

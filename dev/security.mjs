@@ -225,6 +225,52 @@ for (const [W, Hh] of [[390, 844], [360, 800]]) {
   await page.close();
 }
 
+
+// ---- 11. review fixes: no stacking handlers, Stop while loading, the caption follows new events, a thumbnail tap during live
+{
+  const { page } = await open(full);
+  for (let k = 0; k < 30; k++) await setState(page, 'sensor.outside_temperature', String(9 + (k % 3)));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { window.__more = []; });
+  await click(page, '#scS1'); await page.waitForTimeout(150);
+  const n = await page.evaluate(() => window.__more.length);
+  check('review: one tap on "closed" after 30 updates opens one dialog', n === 1, n);
+  await page.close();
+}
+{
+  const { page } = await open(full);
+  await page.evaluate(() => { window.loadCardHelpers = () => new Promise(() => {}); });   // a load that never finishes
+  await click(page, '#scFeat .scBt'); await page.waitForTimeout(150);
+  await click(page, '#scFeat .scBt'); await page.waitForTimeout(150);
+  const live = await sr(page, (r) => r.getElementById('scFeat').classList.contains('live'));
+  check('review: Stop while the video is still loading stops it', live === false, live);
+  await page.evaluate(() => { window.loadCardHelpers = () => Promise.reject(new Error('no')); });
+  await click(page, '#scFeat .scBt'); await page.waitForTimeout(200);
+  await click(page, '#scFeat .scBt'); await page.waitForTimeout(150);
+  const live2 = await sr(page, (r) => r.getElementById('scFeat').classList.contains('live'));
+  check('review: Stop after a failed load closes the black panel', live2 === false, live2);
+  await page.close();
+}
+{
+  const { page } = await open(full);
+  const c1 = await sr(page, (r) => [r.getElementById('scCapt').textContent, !!r.querySelector('#scBar .scDot.sel')]);
+  check('review: the latest dot is highlighted on the first draw', c1[1] === true, c1);
+  await page.evaluate(() => { window.__lb = window.__lb.concat([{ when: Date.now() / 1000 - 60, entity_id: 'binary_sensor.patio_door', state: 'on' }]); });
+  await page.evaluate(() => document.querySelector('oriel-shell')._scEvents()); await page.waitForTimeout(300);
+  const c2 = await sr(page, (r) => r.getElementById('scCapt').textContent);
+  check('review: a newer event moves the caption when nothing was tapped', /Patio/.test(c2) && c2 !== c1[0], [c1[0], c2]);
+  await page.close();
+}
+{
+  const { page } = await open(full);
+  await page.evaluate(() => { window.loadCardHelpers = () => Promise.resolve({ createCardElement: () => Promise.resolve(document.createElement('div')) }); });
+  await click(page, '#scFeat .scBt'); await page.waitForTimeout(250);
+  await click(page, '#scThumbs .scTh'); await page.waitForTimeout(250);
+  const o = await sr(page, (r) => [r.querySelector('#scFeat .scL').textContent, r.getElementById('scFeat').classList.contains('live')]);
+  check('review: tapping a thumbnail during live video stops it and shows that camera', o[0] === 'Garden' && o[1] === false, o);
+  await page.close();
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));

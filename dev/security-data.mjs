@@ -47,6 +47,10 @@ const st = (state, ago) => ({ state, last_changed: iso(NOW - ago) });
   check('strip: no events gives no dots', eq(stripMarks([], NOW, 24), []));
   const hi = stripMarks([{ t: NOW - 3 * H, i: 'shield', e: 'al', hi: true }, { t: NOW - 3 * H + 60e3, i: 'cam', e: 'p' }], NOW, 24);
   check('strip: an alarm going off beats everything', hi.length === 1 && hi[0].hi === true && hi[0].i === 'shield', hi);
+  // review: events 40 min apart (2.8 % each) must not chain into one dot across the day
+  const chain = Array.from({ length: 34 }, (_, k) => ({ t: NOW - 23 * H + k * 40 * 60e3, i: 'door', e: 'c' + k }));
+  const cm = stripMarks(chain, NOW, 24);
+  check('strip: a dot never spans more than the merge gap (no chaining)', cm.length > 10 && cm.every((d) => d.xe - d.x0 < 3), cm.map((d) => [d.x0, d.xe, d.n]));
 }
 
 // ---- alarm shading: armed spans as percentages of the window
