@@ -9,7 +9,7 @@ import { hasEntities } from '../config.js';
 import { isEnt, bad, cap, esc, pad, icon } from '../util.js';
 import { CARDS_CSS } from './cards.js';
 import { CLIMATE, ENERGY } from '../theme/fixed.js';
-import { dialRange, angleToValue, statusOf, nextChange, soonest, trendOf, extremes, average, windowAlert, hourScale, heatingHours, attrHourly } from './climate-data.js';
+import { dialRange, valueToAngle, angleToValue, statusOf, nextChange, soonest, trendOf, extremes, average, windowAlert, hourScale, heatingHours, attrHourly } from './climate-data.js';
 import { dialSvg, wxIcon, sparkSvg } from './climate-art.js';
 
 const FORECAST_MS = 30 * 60000, HISTORY_MS = 5 * 60000, RETRY_MS = 5 * 60000, MAX_DIALS = 4;
@@ -41,7 +41,9 @@ const CSS = `
 #clTh .dname span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* the ellipsis here, so the button's tap area is not clipped */
 #clTh .dname::after{content:"";position:absolute;left:-10px;right:-10px;top:-14px;bottom:-14px}
 #clTh .dw{position:relative;width:var(--dz);height:var(--dz);flex:none;margin-top:-6px}
-#clTh .dial{position:absolute;inset:0;border-radius:50%;touch-action:none;outline:none;cursor:grab}
+#clTh .dial{position:absolute;inset:0;border-radius:50%;touch-action:pan-y;outline:none}
+#clTh .khit{position:absolute;width:max(44px,22%);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);touch-action:none;cursor:grab;z-index:2} /* only the knob starts a drag; the rest of the dial lets the page scroll */
+#clTh .dial[aria-disabled="true"] .khit{display:none}
 #clTh .dial:focus-visible{box-shadow:0 0 0 3px rgba(var(--oriel-accent),.8)}
 #clTh .dial[aria-disabled="true"]{cursor:default}
 #clTh .dial .cart,#clTh .dial .dsv{width:100%;height:100%;display:block}
@@ -120,7 +122,7 @@ const ClimateExt = {
     cl.th.forEach((x) => {
       const d = document.createElement('div'); d.className = 'dc'; d.dataset.id = x.entity;
       d.innerHTML = `<button type="button" class="dname"><span></span></button><div class="dw"><div class="dial" role="slider" tabindex="0"><div class="cart"></div>
-        <div class="mid"><span class="clbl soft">${esc(S.set_to)}</span><span class="ctgt">–</span><span class="cnw soft"></span><span class="cst"></span></div></div>
+        <div class="mid"><span class="clbl soft">${esc(S.set_to)}</span><span class="ctgt">–</span><span class="cnw soft"></span><span class="cst"></span></div><div class="khit" aria-hidden="true"></div></div>
         <div class="ctl2"><button type="button" class="sb" aria-label="${esc(S.lower)}">${icon('minus')}</button><button type="button" class="sb" aria-label="${esc(S.raise)}">${icon('plus')}</button></div></div>
         <div class="sp2"></div>`;
       const nm = x.name || this.name(x.entity), dial = d.querySelector('.dial'), [bm, bp] = d.querySelectorAll('.ctl2 button');
@@ -131,9 +133,9 @@ const ClimateExt = {
         const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!dir) return;
         e.preventDefault(); if (dial.getAttribute('aria-disabled') !== 'true') this._bump(x.entity, dir, x.step);
       });
-      this._clDragOn(dial, x);
+      this._clDragOn(dial, x, d.querySelector('.khit'));
       box.appendChild(d);
-      cl.dials.push({ x, name: nm, d, dial, bm, bp, mid: d.querySelector('.mid'), art: d.querySelector('.cart'), sp: d.querySelector('.sp2') });
+      cl.dials.push({ x, name: nm, d, dial, bm, bp, mid: d.querySelector('.mid'), kh: d.querySelector('.khit'), art: d.querySelector('.cart'), sp: d.querySelector('.sp2') });
     });
     // boost: this page's own config, else the Home room panel's
     const B = this._boostCfg(c.boost); this._clBoost = null;
@@ -150,7 +152,7 @@ const ClimateExt = {
 
   /* ---------- dials ---------- */
   /* drag the knob (or press on the ring): the screen follows in steps; one set_temperature when let go */
-  _clDragOn(dial, x) {
+  _clDragOn(dial, x, kh) {
     const valueAt = (e) => {
       const cl = this._cl, b = dial.getBoundingClientRect(), k = 300 / (b.width || 300);
       const deg = (Math.atan2((e.clientY - b.top) * k - 150, (e.clientX - b.left) * k - 150) * 180) / Math.PI;
@@ -158,15 +160,14 @@ const ClimateExt = {
       const v = angleToValue(deg, cl.range.min, cl.range.max, step);
       return Math.min(num(a.max_temp) ?? 30, Math.max(num(a.min_temp) ?? 5, v));
     };
-    dial.addEventListener('pointerdown', (e) => {
+    kh.addEventListener('pointerdown', (e) => {
       const cl = this._cl; if (!cl || dial.getAttribute('aria-disabled') === 'true') return;
-      const b = dial.getBoundingClientRect(), k = 300 / (b.width || 300), r = Math.hypot((e.clientX - b.left) * k - 150, (e.clientY - b.top) * k - 150);
-      if (r < 88 || r > 150) return; /* the ring and the knob only; the middle is text */
-      e.preventDefault(); try { dial.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event has no capture */ }
-      const s = this.st(x.entity), start = s ? this.ov('t:' + x.entity, s.attributes.temperature) : null;
-      cl.drag = { id: x.entity, pid: e.pointerId, start, v: valueAt(e) }; this._renderThermo();
+      e.preventDefault(); try { kh.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event has no capture */ }
+      clearTimeout(this._timers['t:' + x.entity]); /* a − or + still waiting to be sent would undo this drag */
+      const s = this.st(x.entity), start = s ? num(this.ov('t:' + x.entity, s.attributes.temperature)) : null;
+      cl.drag = { id: x.entity, pid: e.pointerId, start, v: start }; /* the value moves only when the pointer does */
     });
-    dial.addEventListener('pointermove', (e) => {
+    kh.addEventListener('pointermove', (e) => {
       const cl = this._cl, d = cl && cl.drag; if (!d || d.id !== x.entity || d.pid !== e.pointerId) return;
       const v = valueAt(e); if (v !== d.v) { d.v = v; this._renderThermo(); }
     });
@@ -174,22 +175,22 @@ const ClimateExt = {
       const cl = this._cl, d = cl && cl.drag; if (!d || d.id !== x.entity || d.pid !== e.pointerId) return;
       cl.drag = null;
       const s = this.st(x.entity);
-      if (send && s && !bad(s.state) && d.v != null && d.v !== num(d.start)) {
+      if (send && s && !bad(s.state) && num(s.attributes.temperature) != null && d.v != null && d.v !== d.start) {
         this.override('t:' + x.entity, d.v);
         this.call('climate', 'set_temperature', { entity_id: x.entity, temperature: d.v });
       }
       this._renderThermo();
     };
-    dial.addEventListener('pointerup', (e) => end(e, true));
-    dial.addEventListener('pointercancel', (e) => end(e, false));
+    kh.addEventListener('pointerup', (e) => end(e, true));
+    kh.addEventListener('pointercancel', (e) => end(e, false));
   },
   _renderThermo() {
     const cl = this._cl; if (!cl || !cl.dials) return;
     const pal = this._clPal(), R = cl.range; let heating = 0;
     cl.dials.forEach((D) => {
       const { x, dial, bm, bp, mid } = D, s = this.st(x.entity), st = statusOf(s), ok = st.key !== 'unavailable', a = ok ? s.attributes : {};
+      if (cl.drag && cl.drag.id === x.entity && (!ok || num(a.temperature) == null)) cl.drag = null; /* the target went away: the drag ends, nothing is sent */
       const dragging = cl.drag && cl.drag.id === x.entity;
-      if (dragging && !ok) cl.drag = null;
       const tgt = !ok ? null : dragging ? cl.drag.v : num(this.ov('t:' + x.entity, a.temperature)), now = ok ? num(a.current_temperature) : null;
       if (st.key === 'heating') heating++;
       const word = st.key === 'heating' ? HVAC.heating : st.key === 'idle' ? HVAC.idle : st.key === 'off' ? HVAC.off : st.key === 'other' ? cap(st.word) : S.not_reporting_cap;
@@ -207,6 +208,7 @@ const ClimateExt = {
         if (tgt != null) dial.setAttribute('aria-valuenow', String(tgt)); else dial.removeAttribute('aria-valuenow');
         dial.setAttribute('aria-valuetext', ok && tgt != null ? t('dial_text', { t: deg1(tgt), n: now != null ? deg1(now) : '–', s: word.toLowerCase() }) : word);
       }
+      if (tgt != null) { const ang = (valueToAngle(tgt, R.min, R.max) * Math.PI) / 180; D.kh.style.left = ((150 + 118 * Math.cos(ang)) / 3) + '%'; D.kh.style.top = ((150 + 118 * Math.sin(ang)) / 3) + '%'; }
       bm.disabled = bp.disabled = !ok || tgt == null;
     });
     const hp = cl.$('clHp'); hp.textContent = heating ? t('heating_n', { n: heating }) : S.all_idle;

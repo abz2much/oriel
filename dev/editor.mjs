@@ -157,18 +157,18 @@ check('family auto-detect applies on Apply (bins get a colour and stay out of ca
   check('climate auto-detect: a room humidity sensor paired by name', office.humidity === 'sensor.office_humidity', office);
   // by device: names that do not match, same device
   const st2 = Object.assign({}, st, {
-    'climate.hall_neo': { entity_id: 'climate.hall_neo', state: 'heat', attributes: { friendly_name: 'Hall' } },
-    'sensor.hall_thermo_profile_next_time': { entity_id: 'sensor.hall_thermo_profile_next_time', state: new Date(Date.now() + 3600e3).toISOString(), attributes: { device_class: 'timestamp' } },
-    'sensor.hall_thermo_profile_next_temperature': { entity_id: 'sensor.hall_thermo_profile_next_temperature', state: '20', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
-    'sensor.landing_ps_temperature': { entity_id: 'sensor.landing_ps_temperature', state: '19', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
-    'sensor.landing_ts_humidity': { entity_id: 'sensor.landing_ts_humidity', state: '50', attributes: { device_class: 'humidity', unit_of_measurement: '%' } },
+    'climate.example_hall': { entity_id: 'climate.example_hall', state: 'heat', attributes: { friendly_name: 'Hall' } },
+    'sensor.device_1_next_time': { entity_id: 'sensor.device_1_next_time', state: new Date(Date.now() + 3600e3).toISOString(), attributes: { device_class: 'timestamp' } },
+    'sensor.device_1_next_temperature': { entity_id: 'sensor.device_1_next_temperature', state: '20', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+    'sensor.zone_b_temperature': { entity_id: 'sensor.zone_b_temperature', state: '19', attributes: { device_class: 'temperature', unit_of_measurement: '°C' } },
+    'sensor.zone_b_air_humidity': { entity_id: 'sensor.zone_b_air_humidity', state: '50', attributes: { device_class: 'humidity', unit_of_measurement: '%' } },
   });
-  const ents = { 'climate.hall_neo': { device_id: 'd1' }, 'sensor.hall_thermo_profile_next_time': { device_id: 'd1' }, 'sensor.hall_thermo_profile_next_temperature': { device_id: 'd1' }, 'sensor.landing_ps_temperature': { device_id: 'd2', area_id: 'landing' }, 'sensor.landing_ts_humidity': { device_id: 'd3', area_id: 'landing' } };
+  const ents = { 'climate.example_hall': { device_id: 'd1' }, 'sensor.device_1_next_time': { device_id: 'd1' }, 'sensor.device_1_next_temperature': { device_id: 'd1' }, 'sensor.zone_b_temperature': { device_id: 'd2', area_id: 'zone_b' }, 'sensor.zone_b_air_humidity': { device_id: 'd3', area_id: 'zone_b' } };
   const sug2 = detect('climate', { type: 'custom:oriel-shell' }, { states: st2, entities: ents });
-  const hall = (((sug2.find((x) => x.path === 'thermostats') || {}).items) || []).find((i) => i.entity === 'climate.hall_neo') || {};
-  check('climate auto-detect: next-change sensors matched by device', hall.next_time === 'sensor.hall_thermo_profile_next_time' && hall.next_temperature === 'sensor.hall_thermo_profile_next_temperature', hall);
-  const land = (((sug2.find((x) => x.path === 'rooms') || {}).items) || []).find((i) => i.temperature === 'sensor.landing_ps_temperature') || {};
-  check('climate auto-detect: humidity paired by area when the device differs', land.humidity === 'sensor.landing_ts_humidity', land);
+  const hall = (((sug2.find((x) => x.path === 'thermostats') || {}).items) || []).find((i) => i.entity === 'climate.example_hall') || {};
+  check('climate auto-detect: next-change sensors matched by device', hall.next_time === 'sensor.device_1_next_time' && hall.next_temperature === 'sensor.device_1_next_temperature', hall);
+  const land = (((sug2.find((x) => x.path === 'rooms') || {}).items) || []).find((i) => i.temperature === 'sensor.zone_b_temperature') || {};
+  check('climate auto-detect: humidity paired by area when the device differs', land.humidity === 'sensor.zone_b_air_humidity', land);
   check('climate auto-detect: room suggestions stay unticked', (sug.find((x) => x.path === 'rooms') || {}).strong === false);
 }
 await clickText('.tg', 'Climate'); await p.waitForTimeout(100);

@@ -113,7 +113,7 @@ The page appears once any entity here is set, and each card hides when nothing i
 
 **The dials.** Each dial shows the target ("Set to"), the current temperature ("Now") and the status. The status comes only from the thermostat's own `hvac_action` (Heating, Idle, Off), never from comparing the target with the room, because thermostats switch with a margin. A thermostat that is unavailable shows "Not reporting", a dash, and its controls are disabled.
 
-**Setting the target.** Drag the knob round the ring, or press anywhere on the ring. The number follows in steps of `step`, and one `climate.set_temperature` is sent when you let go, kept within the thermostat's `min_temp` and `max_temp`. − and + move one step and send once you stop tapping. The dial is a slider for keyboards and screen readers too: the arrow keys move it one step.
+**Setting the target.** Drag the knob round the ring. Only the knob moves it, so on a phone a swipe over the dial still scrolls the page. The number follows in steps of `step`, and one `climate.set_temperature` is sent when you let go, kept within the thermostat's `min_temp` and `max_temp`. − and + move one step and send once you stop tapping. The dial is a slider for keyboards and screen readers too: the arrow keys move it one step.
 
 **Under each dial** is that thermostat's last 12 hours: its `current_temperature` as hourly averages, the outside temperature in grey (when `weather` is set), and shading for the hours it was heating. Oriel asks Home Assistant for this history with attributes, once every 5 minutes. Unavailable readings leave a gap rather than a zero.
 

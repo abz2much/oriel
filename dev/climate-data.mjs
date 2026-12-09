@@ -161,6 +161,8 @@ check('latest reading unusable → null', trendOf([{ t: s0 - 4000, v: 21 }, { t:
   check('dial heating: one knob, one now-dot, a dotted gap arc', (hot.match(/class="knob"/g) || []).length === 1 && (hot.match(/class="now"/g) || []).length === 1 && /class="gap"/.test(hot) && /stroke-dasharray/.test(hot), hot.length);
   const idle = dialSvg({ min: 12, max: 28, now: 20.2, target: 20, key: 'idle', id: 'b', pal });
   check('dial idle: no gap arc', !/class="gap"/.test(idle));
+  const oth = dialSvg({ min: 12, max: 28, now: 20, target: 21, key: 'other', id: 'o', pal });
+  check('dial with no hvac_action: neutral, not the idle accent', !oth.includes(pal.idle) && !oth.includes(pal.ringIdle), oth.length);
   const end = knobAt(dialSvg({ min: 12, max: 28, now: 20, target: 40, key: 'idle', id: 'c', pal }));
   const a = 405 * Math.PI / 180, want = [150 + 118 * Math.cos(a), 150 + 118 * Math.sin(a)];
   check('dial: a target above the range pins the knob to the end', end && Math.abs(end[0] - want[0]) < 0.5 && Math.abs(end[1] - want[1]) < 0.5, [end, want]);

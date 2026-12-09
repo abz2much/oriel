@@ -139,6 +139,33 @@ for (const [n, label] of [[2, 'side by side'], [1, 'centred'], [5, 'Showing 4 of
   await page.close();
 }
 
+// ---- review fixes: knob only, no stale − + call over a drag, no call when the target goes away mid-drag
+{
+  const { page } = await open(full);
+  // a press on the ring away from the knob, and a tap on the knob that does not move: nothing sent, target unchanged
+  const ring = await dialPoint(page, GF, angleOf(15)), gap = await dialPoint(page, GF, 60), k0 = await knobPoint(page, GF);
+  for (const p of [ring, gap]) { await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.up(); }
+  await page.mouse.move(k0.x + 3, k0.y + 2); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(700);
+  check('knob only: a press on the ring, in the bottom gap, or a still tap on the knob sends nothing', (await temps(page)).length === 0 && (await shown(page, GF)) === '21.0°', [await temps(page), await shown(page, GF)]);
+  // + then a drag within half a second: the drag's value is the only call
+  await sr(page, (r) => r.querySelectorAll('.dc[data-id="climate.ground_floor"] .ctl2 button')[1].click());
+  const k = await knobPoint(page, GF), to = await dialPoint(page, GF, angleOf(24));
+  await page.mouse.move(k.x, k.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(900);
+  const s = await temps(page);
+  check('+ then a drag within 0.5 s: one call, the dragged value', s.length === 1 && Math.abs(s[0][2].temperature - 24) <= 0.5, s.map((c) => c[2].temperature));
+  await page.close();
+}
+{
+  const { page } = await open(full);
+  const k = await knobPoint(page, GF), to = await dialPoint(page, GF, angleOf(24));
+  await page.mouse.move(k.x, k.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.evaluate(() => { const e = document.querySelector('oriel-shell'), st = Object.assign({}, e.hass.states), o = st['climate.ground_floor'], a = Object.assign({}, o.attributes); delete a.temperature; st['climate.ground_floor'] = Object.assign({}, o, { state: 'off', attributes: Object.assign(a, { hvac_action: 'off' }) }); e.hass = Object.assign({}, e.hass, { states: st }); });
+  await page.waitForTimeout(100); await page.mouse.up(); await page.waitForTimeout(700);
+  const o = await sr(page, (r) => ({ tg: r.querySelector('.dc[data-id="climate.ground_floor"] .mid .ctgt').textContent, dis: r.querySelector('.dc[data-id="climate.ground_floor"] .dial').getAttribute('aria-disabled') }));
+  check('target goes away mid-drag (thermostat off): release sends nothing, "–", disabled', (await temps(page)).length === 0 && o.tg === '–' && o.dis === 'true', [await temps(page), o]);
+  await page.close();
+}
+
 // ---- 8. keyboard: role slider with the right values; ArrowUp sends one call of +step
 {
   const { page } = await open(full);
@@ -330,6 +357,16 @@ for (const [W, H] of [[390, 844], [360, 800]]) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(150);
   const sent = await temps(page);
   check(`phone ${W}×${H}: a touch drag sends one set_temperature when let go`, mid === 0 && sent.length === 1 && Math.abs(sent[0][2].temperature - 23) <= 0.5, sent.map((c) => c[2].temperature));
+  // a vertical swipe over a dial (not on the knob) scrolls the page and sends nothing
+  {
+    await sr(page, (r) => r.querySelector('.dc[data-id="climate.first_floor"] .dial').scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(200);
+    const p = await dialPoint(page, 'climate.first_floor', angleOf(25)), cdp2 = await page.context().newCDPSession(page), y0 = await sr(page, (r) => r.getElementById('pages').scrollTop), n0 = (await temps(page)).length;
+    await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+    for (let i = 1; i <= 8; i++) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y - i * 20 }] });
+    await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(400);
+    const y1 = await sr(page, (r) => r.getElementById('pages').scrollTop);
+    check(`phone ${W}×${H}: a swipe up over a dial scrolls the page and sends nothing`, y1 > y0 + 40 && (await temps(page)).length === n0, { y0, y1 });
+  }
   check(`phone ${W}×${H}: no page errors`, errors.length === 0, errors);
   await page.close();
 }
