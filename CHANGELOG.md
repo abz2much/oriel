@@ -4,7 +4,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
-A new Climate page built around round thermostat dials.
+A new Climate page built around round thermostat dials, and a camera-first Security page.
 
 ### Added
 - **Climate: thermostat dials.** One round dial per thermostat (up to 4), with the target, the current temperature and the status. Drag the knob or tap − and +; one call is sent when you let go. The dial works with the arrow keys and screen readers as a slider.
@@ -13,6 +13,7 @@ A new Climate page built around round thermostat dials.
 - **Climate: rooms** show humidity (new optional `humidity` on `climate.rooms` and on the house plan rooms), a trend arrow for the last hour, Coldest and Warmest tags and the average.
 - **Climate: window alert** when a window in `general.windows` is open while the heating is on.
 - **Climate: `dial_min` and `dial_max`** set the dial's range (default 12 to 28).
+- **Security: a camera-first page.** The latest camera large with the others underneath, a status card with a pulsing shield and Change mode (opens the alarm's own dialog), doors and windows as room tiles merged with presence, battery bars, and a 24-hour event strip shaded where the alarm was on.
 - **Editor:** the new keys, and auto-detect suggests next-change sensors from the thermostat's own device and pairs a room's humidity sensor by device or area.
 
 ### Changed
@@ -20,6 +21,9 @@ A new Climate page built around round thermostat dials.
 - **Climate: heating status** comes only from the thermostat's `hvac_action`, so a room just under its target shows Idle when the thermostat is idle.
 - **Climate: the last-12-hours graph card and the room bars are gone**; their information is under each dial and in the room rows.
 - **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the Climate page changed, on purpose.
+- **Security: `events_hours` now defaults to 24** (was 12). `event_rows` is no longer used and left the editor.
+- **Security: the Presence, Cameras, Recent events and Health cards are gone**; the tiles, the strip and the batteries card replace them.
+- `npm test` checks the Security page's logic (`dev/security-data.mjs`) and the page as drawn (`dev/security.mjs`).
 - `npm test` checks the Climate page's logic (`dev/climate-data.mjs`) and the page as drawn (`dev/climate.mjs`).
 
 ## [0.10.0] - 2026-12-08

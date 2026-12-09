@@ -137,15 +137,15 @@ The page is called Household on screen. Its config key stays `family`, so existi
 |---|---|---|
 | `alarm` | entity (alarm_control_panel) | The main panel (default: `general.alarm`). |
 | `linked_panels` | list | Small chips for other panels: `name`, `entities`, `suffix`, `compare` (turns amber if it disagrees with the alarm for over a minute). |
-| `hubs` | list | Status lines: `name`, `entity`, `ok_state`, `ok_label`. |
-| `openings` | list | Areas: `area` and `sensors` (list of `name`, `label` for use in sentences, `entity`). |
-| `presence` | list | Floors: `floor` and `rooms` (list of `name`, `entities`, `wording`: `presence` or `motion`). |
-| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`. |
-| `doorbell` | entity (binary_sensor) | Shown in recent events. |
-| `batteries` | list | `name`, `entity`. The five lowest are shown. |
+| `hubs` | list | Status chips under the batteries: `name`, `entity`, `ok_state`, `ok_label`. |
+| `openings` | list | Areas: `area` and `sensors` (list of `name`, `label` for use in sentences, `entity`). Each area is a tile with one icon per sensor. |
+| `presence` | list | Floors: `floor` and `rooms` (list of `name`, `entities`, `wording`: `presence` or `motion`). A room with the same name as an area shares its tile and shows a green dot when someone is there; other rooms get a tile of their own. |
+| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`. The camera whose person sensor (else motion sensor) changed most recently is shown large; tap a small one to show it large for two minutes. |
+| `doorbell` | entity (binary_sensor) | Shown on the event strip. |
+| `batteries` | list | `name`, `entity`. The four lowest are shown as bars, then "and N more". |
 | `low_battery_pct` | number | Default 30. |
 | `snapshot_seconds`, `live_seconds` | numbers | How often snapshots refresh (30) and how long a live view lasts (120). |
-| `events_hours`, `event_rows` | numbers | How far back events go (12) and how many rows show (4). |
+| `events_hours` | number | How far back the event strip goes (24). Shaded where the alarm was armed. |
 
 ## vacuum
 

@@ -3,6 +3,7 @@
 This page covers how each part of Oriel behaves. For the list of options, see [Configuration](configuration.md).
 
 - [Climate dials](#climate-dials)
+- [Security](#security)
 - [Themes](#themes)
 - [Idle clock](#idle-clock)
 - [Auto rotation](#auto-rotation)
@@ -21,6 +22,17 @@ The Climate page puts the heating in the middle: one round dial per thermostat, 
 - **Next change.** With `next_time` (and optionally `next_temperature`) set, the card's bottom line shows the next scheduled change, such as "Next: 21° at 03:00".
 - **Window alert.** An open window while the heating is on shows at the top of the Rooms card, with how long it has been open.
 - On a phone, the page is one column: the weather (now, 5 days, the next 12 hours), one large dial per row, then the rooms.
+
+## Security
+
+The Security page puts the cameras first, with the house status on the right. It is read-only: it never arms, disarms or unlocks anything.
+
+- **The featured camera** is the one whose person sensor changed most recently in the last day, else the one with the newest motion. Tap a small camera to show it large for two minutes. While live video plays, the large camera does not switch on its own.
+- **The status card** shows the alarm state with a shield (its rings pulse gently, and stay still with reduced motion), what is open, whether the last change was automatic, and three numbers: doors and windows closed, rooms in use and low batteries. **Change mode** opens the alarm's own dialog, which asks for the code.
+- **Doors and windows** are tiles, one per area, with an icon per sensor. A presence room with the same name shares the tile and shows a green dot when someone is there. Open things are amber on every theme.
+- **The 24-hour strip** shows a dot per event (doors, the doorbell, people seen, alarm changes), shaded where the alarm was on. Close events merge into one dot with a count. Tap a dot to read it underneath; tap that line for the details.
+- **Batteries** show the four lowest as bars, the alarm hubs and any sensors not reporting as chips, and a tamper chip.
+- On a phone, the page is one column: status, the featured camera, the others two across, the strip, the tiles, then the batteries.
 
 ## Themes
 

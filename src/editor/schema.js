@@ -231,7 +231,7 @@ export const SECTIONS = [
     groups: [
       {
         key: 'status',
-        fields: [ent('alarm', 'alarm_control_panel', {}), ent('doorbell', 'binary_sensor', { w: ['doorbell', 'ring'] }), txt('presence_subtitle'), num('low_battery_pct', 1, 100), num('events_hours', 1, 72), num('event_rows', 1, 6), num('snapshot_seconds', 5, 600), num('live_seconds', 10, 1800)],
+        fields: [ent('alarm', 'alarm_control_panel', {}), ent('doorbell', 'binary_sensor', { w: ['doorbell', 'ring'] }), txt('presence_subtitle'), num('low_battery_pct', 1, 100), num('events_hours', 1, 72), num('snapshot_seconds', 5, 600), num('live_seconds', 10, 1800)],
         lists: [
           { key: 'linked_panels', label: (i) => i.name, item: { fields: [txt('name'), ents('entities', null), txt('suffix'), bool('compare')] } },
           { key: 'hubs', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label')] } },

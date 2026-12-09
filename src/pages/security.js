@@ -79,7 +79,7 @@ const CSS = `
 .scDot::before{content:"";position:absolute;width:28px;height:28px;border-radius:14px;background:var(--k);border:2px solid var(--sc-ring)}
 .scDot .ic{width:15px;height:15px;position:relative;stroke-width:2.2}
 .scDot.sel::before{box-shadow:0 0 0 3px var(--k)}
-.scDot b{position:absolute;right:0;top:0;min-width:18px;height:18px;border-radius:9px;background:rgb(var(--oriel-ink));color:var(--sc-ring);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.scDot b{position:absolute;right:0;top:0;min-width:18px;height:18px;border-radius:9px;background:rgb(var(--oriel-ink));color:var(--sc-ring);font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 4px}
 #scTks{position:relative;height:16px;margin-top:3px}
 .scTk{position:absolute;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));transform:translateX(-50%);white-space:nowrap}
 .scTk:first-child{transform:none}.scTk:last-child{transform:translateX(-100%)}

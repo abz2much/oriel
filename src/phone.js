@@ -141,11 +141,11 @@ const PHONE_CSS = `
 #wrap.phone #scBar{height:52px} #wrap.phone .scDot{width:48px;height:48px}
 #wrap.phone #scCapt{min-height:44px;white-space:normal;line-height:1.35}
 #wrap.phone #scHero{display:flex;flex-direction:column} #wrap.phone #scMode{min-height:44px;position:static;margin-top:12px;width:100%;order:9} #wrap.phone #scHero .scTop{padding-right:0}
-#wrap.phone #scSub{white-space:normal} #wrap.phone #scPanels{flex-wrap:wrap}
+#wrap.phone #scState{min-height:44px;display:flex;align-items:center} #wrap.phone #scSub{white-space:normal} #wrap.phone #scPanels{flex-wrap:wrap}
 #wrap.phone #scTiles{grid-template-columns:1fr!important;overflow:visible;grid-auto-rows:auto}
 #wrap.phone .scTile{flex-direction:row;align-items:center;justify-content:space-between;min-height:52px}
 #wrap.phone .scTr{flex:1} #wrap.phone .scIc{width:44px;height:44px} #wrap.phone .scIc .ic{width:22px;height:22px}
-#wrap.phone .scBr{min-height:44px;grid-template-columns:minmax(0,1fr) 70px 84px} #wrap.phone #scHubs .chip{height:auto;min-height:32px;white-space:normal;padding:4px 10px}
+#wrap.phone .scBr{min-height:44px;grid-template-columns:minmax(0,1fr) 70px 84px} #wrap.phone #scHubs{gap:8px} #wrap.phone #scHubs .chip{height:auto;min-height:44px;white-space:normal;padding:4px 12px} #wrap.phone #scHubs .chip::after{content:none}
 #wrap.phone :is(#scOpenChip,#scTamper,#scBatPill)::after{top:calc(min(0px,calc(50% - 23px)) - 5px);bottom:calc(min(0px,calc(50% - 23px)) + 5px)}
 /* Energy: the house and its split first (the drawing scaled to the width), then the source cards, the battery, today and the cards; no lines */
 #wrap.phone #enLines,#wrap.phone #enWrap .fp{display:none}

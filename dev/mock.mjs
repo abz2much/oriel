@@ -217,7 +217,13 @@ export const CALLWS_SRC = `async (m) => {
     return { context: {}, response: { [m.target.entity_id]: { forecast: out } } };
   }
   if (m && m.type === 'todo/item/list') return { items: m.entity_id === 'todo.chores' ? [ { uid: 'c1', summary: 'Water the plants', status: 'needs_action' }, { uid: 'c2', summary: 'Take out recycling', status: 'needs_action' }, { uid: 'c3', summary: 'Change bedding', status: 'needs_action' }, { uid: 'c4', summary: 'Wipe the hob', status: 'completed' } ] : ['Milk', 'Bread', 'Eggs', 'Bananas', 'Washing-up liquid', 'Pasta', 'Tomatoes', 'Cheese', 'Rice', 'Butter', 'Apples', 'Yoghurt', 'Coffee'].map((n, i) => ({ uid: 's' + i, summary: n, status: 'needs_action' })).concat([{ uid: 'd1', summary: 'Salt', status: 'completed' }, { uid: 'd2', summary: 'Flour', status: 'completed' }]) };
-  if (m && m.type === 'logbook/get_events') return [];
+  // a fictional day of security events (seconds ago → logbook rows), so the Security strip has dots in the pictures
+  if (m && m.type === 'logbook/get_events') {
+    const now = Date.now() / 1000, ev = (h, id, state) => ({ when: now - h * 3600, entity_id: id, state });
+    return [ev(20, 'alarm_control_panel.house', 'armed_night'), ev(13, 'alarm_control_panel.house', 'disarmed'), ev(12.5, 'binary_sensor.front_door', 'on'), ev(12.48, 'binary_sensor.front_door', 'off'),
+      ev(9, 'binary_sensor.doorbell', 'on'), ev(8.9, 'binary_sensor.front_person', 'on'), ev(4, 'binary_sensor.patio_door', 'on'), ev(1.2, 'binary_sensor.front_person', 'on')]
+      .filter((e) => !m.entity_ids || m.entity_ids.indexOf(e.entity_id) >= 0);
+  }
   // Home Assistant's Energy settings: only when a test opts in (window.__energyPrefs), so other checks keep the configured consumers
   if (m && m.type === 'energy/get_prefs') return window.__energyPrefs || { energy_sources: [], device_consumption: [] };
   if (m && m.type === 'recorder/statistics_during_period') {
