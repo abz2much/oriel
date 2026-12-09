@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { mkStates, CALLWS_SRC, CALLAPI_SRC } from './mock.mjs';
 import { badgeInk } from '../src/pages/living-data.js';
+import { THEMES } from '../src/theme/themes.js';
 
 const bundle = fs.readFileSync(process.env.BUNDLE || 'dist/oriel.js', 'utf8');
 const full = JSON.parse(fs.readFileSync('dev/configs/full.json', 'utf8'));
@@ -103,14 +104,14 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
 // ---- 2. the running app and the equaliser
 {
   const { page, errors } = await open(base(), {}, { motion: true });
-  const read = () => sr(page, (r) => ({ on: [...r.querySelectorAll('#lrAg .at.on')].map((b) => b.querySelector('.n').textContent), tag: [...r.querySelectorAll('#lrAg .at')].map((b) => getComputedStyle(b.querySelector('.tag')).display),
+  const read = () => sr(page, (r) => ({ on: [...r.querySelectorAll('#lrAg .at.on')].map((b) => b.querySelector('.n').textContent), tag: [...r.querySelectorAll('#lrAg .at .tag')].map((t) => getComputedStyle(t).display), noTag: !r.querySelector('#lrAg .at.stop .tag'),
     eq: getComputedStyle(r.querySelector('#lrEq i')).animationName, eqShown: getComputedStyle(r.getElementById('lrEq')).display !== 'none', title: r.getElementById('lrNowT').textContent, ap: r.getElementById('lrAp').textContent }));
   const a = await read();
   check('now playing, idle: no app glows, no equaliser, "Nothing running"', a.on.length === 0 && !a.eqShown && a.title === 'Nothing running', a);
   await setState(page, 'media_player.streamer', PLAYING.state, PLAYING.attrs);
   await sr(page, (r) => { const p = r.getElementById('lrNp'); if (p) p.classList.remove('show'); });
   const b = await read();
-  check('now playing: Stremio glows and says Playing, only Stremio', JSON.stringify(b.on) === '["Stremio"]' && b.tag.filter((d) => d !== 'none').length === 1 && b.tag[0] !== 'none', b);
+  check('now playing: Stremio glows and says Playing, only Stremio; Close all has no Playing tag', JSON.stringify(b.on) === '["Stremio"]' && b.tag.filter((d) => d !== 'none').length === 1 && b.tag[0] !== 'none' && b.noTag, b);
   check('now playing: the card shows the app badge and name', b.title === 'Stremio' && b.ap === 'S', b);
   check('now playing: the equaliser moves while playing', b.eqShown && b.eq === 'lrEq', b);
   await setState(page, 'media_player.streamer', 'paused');
@@ -252,6 +253,41 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   }
   check('phone: no errors', errors.length === 0, errors);
   await page.close();
+}
+
+// ---- 9. every theme: text 4.5:1 (big text 3:1) against what is under it, with something playing, a door open, the player open
+const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+const LU = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+const ratio = (a, b) => { const x = LU(a), y = LU(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const pixels = (page, pts) => page.screenshot().then((png) => page.evaluate(async ({ png, pts }) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+  return pts.map((p) => { const d = g.getImageData(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } return s.map((v) => v / 9); });
+}, { png: png.toString('base64'), pts }));
+const measure = async (page, scope, TEXT) => {
+  const boxes = await sr(page, (r, a) => a.TEXT.flatMap((sel) => [...r.querySelectorAll(a.scope + ' ' + sel)].filter((e) => e.offsetWidth && e.textContent.trim() && !e.closest('.hide')).slice(0, 3).map((e) => {
+    const b = e.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(e); const tb = [...rg.getClientRects()].find((q) => q.width > 2) || b;
+    return { sel, x: tb.left + Math.min(4, tb.width / 2), y: tb.top + tb.height / 2, c: getComputedStyle(e).color.match(/[\d.]+/g).map(Number), big: parseFloat(getComputedStyle(e).fontSize) >= 24 };
+  })), { scope, TEXT });
+  await sr(page, (r, scope) => { const s = document.createElement('style'); s.id = '__h'; s.textContent = scope + ' *{color:transparent!important;text-shadow:none!important}'; r.appendChild(s); }, scope);
+  const bg = await pixels(page, boxes);
+  await sr(page, (r) => r.getElementById('__h').remove());
+  return boxes.map((b, i) => { const a = b.c[3] ?? 1, fg = [0, 1, 2].map((j) => b.c[j] * a + bg[i][j] * (1 - a)); return [b.sel, ratio(fg, bg[i]), b.big]; });
+};
+{
+  const PAGE_TEXT = ['#lrTitle', '#lrChips .chip span', '.sc span', '.lt .nm span', '.lt .nm small', '#lrAllOff', '.hd > span', '.hd small', '.lrdv button span', '#lrNowT', '#lrNowS', '.at .bd', '.at .n', '.at .tag', '.hdmi button', '.lrmm small', '#lrDpad .ok', '#lrRbtn button', '#lrVv', '.pillb', '.pillb small', '#lrFmt'];
+  const POP_TEXT = ['.ph > span', '#lrNpDev', '#lrNpT', '#lrNpA', '#lrNpVv', '.bot > button'];
+  const low = [];
+  for (const id of Object.keys(THEMES)) {
+    const c = base(); c.general = Object.assign({}, c.general, { theme: id });
+    const { page } = await open(c, Object.assign({}, E('binary_sensor.patio_door', 'on', {}), E('media_player.streamer', PLAYING.state, PLAYING.attrs)));
+    await sr(page, (r) => r.getElementById('lrNp').classList.remove('show'));
+    (await measure(page, '#lrScroll', PAGE_TEXT)).forEach(([sel, cr, big]) => { if (cr < (big ? 3 : 4.5)) low.push(`${id} ${sel} ${cr.toFixed(2)}`); });
+    await page.evaluate(() => document.querySelector('oriel-shell')._lvPop('lrNp', true)); await page.waitForTimeout(200);
+    (await measure(page, '#lrNp', POP_TEXT)).forEach(([sel, cr, big]) => { if (cr < (big ? 3 : 4.5)) low.push(`${id} player ${sel} ${cr.toFixed(2)}`); });
+    await page.close();
+  }
+  check(`contrast in all ${Object.keys(THEMES).length} themes: text 4.5:1, big text 3:1`, low.length === 0, low);
 }
 
 await browser.close();

@@ -74,12 +74,12 @@ The Coming up card lists the next three events from `family.calendars`, soonest 
 | `blinds` | object | `cover`, `my_position` (button), `subtitle`. |
 | `speaker` | object | `media_player`, `label`, `night_sound` (switch), `audio_format` (sensor). |
 | `tv` | object | `media_player`, `inputs` (list of `label`, `script`, `source`), `source_labels` (a map from the TV's source value to a friendly name). |
-| `streamers` | object | `selector` (input_select, needed to choose between devices) and `devices` (list of `name`, `option`, `icon`, `media_player`, `remote`, `launch`: `script` or `android`). |
-| `movie_mode` | object | `start` and `stop` (scripts), `flag`, `on_text`. |
-| `lights` | list | `name`, `entity`, `icon`, `colour` (shows the tune panel) and optionally `render`: `uplighter`, `floor_lamp`, `ceiling`, `wall` or `none`, which is where the light glows in the drawing. An odd last light spans both columns. |
-| `scenes` | list | `name`, `icon`, `colour`, and either `helper` (input_boolean, toggled) or `scene`. |
+| `streamers` | object | `selector` (input_select, needed to choose between devices) and `devices` (list of `name`, `option`, `icon`, `media_player`, `remote`, `launch`: `script` or `android`). With two or more devices a switch shows in the Watch header and in the player. When the chosen device starts playing while the page is showing, the player opens by itself, once per playback. |
+| `movie_mode` | object | `start` and `stop` (scripts), `flag`, `on_text`. The Movie Mode button runs `start` when off and `stop` when on. |
+| `lights` | list | `name`, `entity`, `icon`, `colour` (adds a tune button that opens brightness, white and colour) and optionally `render`: `uplighter`, `floor_lamp`, `ceiling`, `wall` or `none`, which is where the light glows in the drawing. The lights show as one row in the room band. |
+| `scenes` | list | `name`, `icon`, `colour`, and either `helper` (input_boolean, toggled) or `scene`. A `scene` shows as on while at least one of its lights or switches is on and none of them has changed more than 15 seconds after the scene ran. |
 | `scene_off_lights` | list of entities | The lights a scene turns off on a second tap (default: all lights above). |
-| `apps` | list | `name`, `icon`, `colour`, `script` (for `script` streamers), `package` (Android app, for `android` streamers), `app_id` (to spot it running), `close_all`, `send_home`. |
+| `apps` | list | `name`, `icon`, `colour` (the badge colour; the badge shows the first letter of the name, or `icon` when set), `script` (for `script` streamers), `package` (Android app, for `android` streamers), `app_id` (to spot it running), `close_all`, `send_home`. |
 
 ## energy
 

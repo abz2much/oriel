@@ -15,7 +15,7 @@ A page shows up in the side rail as soon as one of its entities is set.
 | Page | What it shows |
 |---|---|
 | Home | Greeting, weather, clock and people; an energy card comparing today with yesterday; Today tiles and quick actions; a room panel for lights, heating, appliances and the fridge; a shopping list; the next three calendar events; camera pop-ups; and a drawing of your house (rooms with furniture, garden and driveway, solar panels and batteries) with room temperatures and presence. |
-| Living room | Room status, doors and windows, blinds, speaker, scenes, lights (brightness, white and colour), a streamer selector, now playing, TV inputs, movie mode, apps and a remote. |
+| Living room | A room band (drawing, status, doors and windows, blinds, scenes and a row of lights), then Watch (now playing, apps, TV inputs, movie mode) and Control (remote and speaker). Now playing opens a player pop-up, and opens it by itself when playback starts. |
 | Energy | A drawn house with a ring showing where its power comes from, source cards for solar, grid and battery with moving lines between them; the battery and its packs; today's totals; a house-use chart; the solar forecast; the biggest consumers from Home Assistant's Energy settings; inverter health. Read-only. |
 | Climate | Weather with a 5-day row and a next-12-hours chart; thermostats with − and + and a heating boost; a 12-hour temperature graph; room temperatures with the coldest and warmest named. |
 | Household | A shopping list you can tick, add to and clear; a merged calendar for today, tomorrow and this week; bin collections; an optional second to-do list; Nova's reminders when Nova is on. |

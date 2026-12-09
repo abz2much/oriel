@@ -1,6 +1,6 @@
 /* Text overflow checks, with the mock hass. Usage: node dev/overflow.mjs   Exits 1 on any failure.
    BUNDLE=<file> checks another bundle (for example an older release); PAGES=energy,vacuum picks pages; LIST=1 prints every offender.
-   At five tablet sizes, on Energy, Vacuum and System (and the System page's Update chip and Auto rotate row, with updates waiting):
+   At five tablet sizes, on Energy, Vacuum, System and Living room (and the System page's Update chip and Auto rotate row, with updates waiting):
    - no text may extend beyond the box that holds it (the card, tile or chip with a background or border), and
    - no box may clip its text (a box with overflow hidden whose content is taller or wider than the box).
    On Energy, with all six Today tiles and a standing charge: no two cards overlap (a card that grows must not run under the next one),
@@ -19,7 +19,7 @@ Object.assign(cfg.energy.today, { house_use: 'sensor.house_use_today', battery_c
 const TODAY_STATES = { 'sensor.house_use_today': { entity_id: 'sensor.house_use_today', state: '11.2', attributes: { unit_of_measurement: 'kWh', device_class: 'energy' } },
   'sensor.battery_charged_today': { entity_id: 'sensor.battery_charged_today', state: '9.4', attributes: { unit_of_measurement: 'kWh', device_class: 'energy' } } };
 cfg.energy.pv_strings = [{ name: 'PV1', entity: 'sensor.pv_east_power', panels: 8 }, { name: 'PV2', entity: 'sensor.pv_west_power', panels: 4 }];
-const PAGES = (process.env.PAGES || 'energy,vacuum,system').split(','), SIZES = [[1024, 768], [1180, 820], [1280, 800], [1366, 1024], [1920, 1200]];
+const PAGES = (process.env.PAGES || 'energy,vacuum,system,living').split(','), SIZES = [[1024, 768], [1180, 820], [1280, 800], [1366, 1024], [1920, 1200]];
 const ZOOMS = process.env.TEXT_ZOOM ? [+process.env.TEXT_ZOOM] : [1, 1.25], MINF = +(process.env.MIN_FONT || 0), LIST = !!process.env.LIST;
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x || '']);
 const browser = await chromium.launch();

@@ -4,7 +4,18 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Changed
+- **Living room: a new layout.** A room band across the top (the drawing, status chips, scenes and one row of lights), then Watch (now playing, apps, TV inputs and Movie Mode) and Control (the remote and the speaker). The page fits a 1280 × 800 tablet without scrolling; with many apps, the apps area scrolls.
+- **Living room: apps** show a badge in the app's colour with its first letter (or its own icon). The running app glows and says Playing, and a small equaliser moves while something plays (still with reduced motion).
+- **Living room: pop-ups.** Doors and windows, blinds and light tuning open from the band. Now playing opens a player with the title, artist, picture and progress when the device reports them, play and pause, skip, volume, the streamer switch, Remote, Movie Mode and TV power. On a phone each is a sheet.
+- **Living room: the player opens by itself** when playback starts while the page is showing: once per playback, never on arrival and never over another pop-up or the idle clock.
+- **Living room: Movie Mode** is one button: it starts when off and ends when on.
+
 ### Fixed
+- **Living room: scenes** without a helper remember being on after a reload, and turn off when one of their lights is changed by hand.
+- **Living room: open doors and windows** are amber, as on Security.
+- **Living room: Mute** says Muted or On.
+- **Phone: sheets.** A tap on a sheet's × closes it (the swipe area took the tap).
 - **Security: batteries.** "and N more" now also counts the rows hidden so the card fits.
 - **Security: the timeline.** Dots close together on the screen now merge into one dot with a count, so they never overlap. A merged dot sits at its first event.
 - **Security: status card.** Linked panel chips shorten with "…" so "Last alarm" always shows in full.
