@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Security: batteries.** "and N more" now also counts the rows hidden so the card fits.
+- **Security: the timeline.** Dots close together on the screen now merge into one dot with a count, so they never overlap. A merged dot sits at its first event.
+- **Security: status card.** Linked panel chips shorten with "…" so "Last alarm" always shows in full.
+
 ## [0.11.0] - 2026-12-09
 
 A new Climate page built around round thermostat dials, and a camera-first Security page.

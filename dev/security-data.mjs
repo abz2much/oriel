@@ -51,6 +51,11 @@ const st = (state, ago) => ({ state, last_changed: iso(NOW - ago) });
   const chain = Array.from({ length: 34 }, (_, k) => ({ t: NOW - 23 * H + k * 40 * 60e3, i: 'door', e: 'c' + k }));
   const cm = stripMarks(chain, NOW, 24);
   check('strip: a dot never spans more than the merge gap (no chaining)', cm.length > 10 && cm.every((d) => d.xe - d.x0 < 3), cm.map((d) => [d.x0, d.xe, d.n]));
+  // tablet fix: drawn dots are always at least the gap apart, so they never overlap
+  const P = (pc, k) => ({ t: NOW - 24 * H + (pc / 100) * 24 * H, i: 'door', e: 'g' + k });
+  const gm = stripMarks([P(50, 1), P(52.9, 2), P(53, 3)], NOW, 24);
+  check('strip: a dot after a merged pair is drawn at least the gap away', gm.length === 2 && gm[1].x - gm[0].x >= 3 - 1e-9, gm.map((d) => +d.x.toFixed(2)));
+  check('strip: drawn dots are at least the merge gap apart', cm.slice(1).every((d, i) => d.x - cm[i].x >= 3 - 1e-9), cm.map((d) => +d.x.toFixed(2)));
 }
 
 // ---- alarm shading: armed spans as percentages of the window

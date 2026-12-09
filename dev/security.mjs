@@ -271,6 +271,36 @@ for (const [W, Hh] of [[390, 844], [360, 800]]) {
   await page.close();
 }
 
+// ---- 12. tablet fixes: "and N more" counts hidden rows, dots never overlap, "Last alarm" is never cut off
+{
+  const bats = {}; for (let k = 1; k <= 6; k++) Object.assign(bats, S('sensor.bat_' + k, 30 + k * 10, { unit_of_measurement: '%', device_class: 'battery' }));
+  const { page } = await open(cfgWith((c) => { c.security.batteries = Object.keys(bats).map((e, i) => ({ name: 'Sensor ' + (i + 1), entity: e })); }), bats, { lh: '1.6' });
+  await page.evaluate(() => { document.querySelector('oriel-shell').style.fontSize = '130%'; });
+  await setState(page, 'sensor.bat_6', '91'); await page.waitForTimeout(300);
+  const o = await sr(page, (r) => ({ shown: [...r.querySelectorAll('#scBl .scBr')].filter((e) => e.style.display !== 'none').length, more: r.getElementById('scMore').textContent }));
+  check('fixes: "and N more" counts the rows hidden to fit', o.shown < 4 && o.more === 'and ' + (6 - o.shown) + ' more', o);
+  await page.close();
+}
+{
+  const log = [lb(3 * H, 'alarm_control_panel.house', 'armed_home'), lb(3 * H - 23 * 60e3, 'binary_sensor.front_person', 'on')];
+  const { page } = await open(cfgWith((c) => { c.security.events_hours = 12; }), null, { log });
+  const xs = await sr(page, (r) => [...r.querySelectorAll('#scBar .scDot')].map((e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; }));
+  const close = xs.slice(1).map((x, i) => x - xs[i]).filter((d) => d < 30);
+  check('fixes: no two dots on the strip are closer than a dot is wide', close.length === 0, xs.map(Math.round));
+  await page.close();
+}
+{
+  const ex = Object.assign({}, S('sensor.garage_alarm_panel', 'disarmed'), S('sensor.outbuilding_alarm_keypad', 'disarmed'));
+  const cfg = cfgWith((c) => { c.security.linked_panels = [{ name: 'Garage panel', entities: ['sensor.garage_alarm_panel'] }, { name: 'Outbuilding keypad', entities: ['sensor.outbuilding_alarm_keypad'] }]; });
+  const { page } = await open(cfg, ex);
+  await setState(page, 'alarm_control_panel.house', 'armed_home', { last_triggered: iso(Date.now() - 3 * 24 * H) }, 2 * H); await page.waitForTimeout(300);
+  const o = await sr(page, (r) => { const p = r.getElementById('scPanels').getBoundingClientRect(), ch = [...r.querySelectorAll('#scPanels .chip')], l = ch[ch.length - 1], b = l.getBoundingClientRect();
+    const tap = (e) => parseFloat(getComputedStyle(e, '::after').height) || e.offsetHeight;
+    return { t: l.textContent, whole: l.textContent.length > 0 && b.right <= p.right + 1 && b.width >= l.scrollWidth - 4, others: ch.slice(0, -1).map((e) => e.getBoundingClientRect().right <= p.right + 1 && getComputedStyle(e).overflow === 'visible' && tap(e) >= 44) }; });
+  check('fixes: "Last alarm" shows in full beside long panel chips', /^Last alarm \d+ \w+$/.test(o.t) && o.whole && o.others.every(Boolean), o);
+  await page.close();
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));
