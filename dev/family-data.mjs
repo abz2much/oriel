@@ -4,6 +4,7 @@
 import {
   isFinished, todayTimeline, countdown, inWords, comingDays, binDue, binPill, binSize, failedCalendars,
 } from '../src/pages/family-data.js';
+import { binSvg } from '../src/pages/family-art.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -68,6 +69,15 @@ check('failedCalendars: one of three', eq(failedCalendars([[], null, []], ['A', 
 check('failedCalendars: all', eq(failedCalendars([null, null], ['A', 'B']), { all: true, names: ['A', 'B'] }));
 check('failedCalendars: none', eq(failedCalendars([[], []], ['A', 'B']), { all: false, names: [] }));
 check('failedCalendars: no calendars', eq(failedCalendars([], []), { all: false, names: [] }));
+
+// ---- bin drawing
+const g = binSvg({ colour: '#3f7a3a', w: 64 });
+check('binSvg: uses the bin colour, the 74 × 96 box and hides from screen readers', g.includes('#3f7a3a') && g.includes('viewBox="0 0 74 96"') && g.includes('aria-hidden="true"'), g.slice(0, 120));
+check('binSvg: width as asked', /width="64"/.test(g));
+check('binSvg: no colour → grey from the theme ink', binSvg({ colour: '', w: 64 }).includes('--oriel-ink'));
+check('binSvg: dark adds a light outline; light does not', /stroke="rgba\(255,255,255/.test(binSvg({ colour: '#2b2724', w: 64, dark: true })) && !/stroke="rgba\(255,255,255/.test(binSvg({ colour: '#2b2724', w: 64 })));
+check('binSvg: nothing active inside', !/<script|\son[a-z]+=/i.test(binSvg({ colour: '"><script>', w: 64 })));
+check('binSvg: a colour that is not a hex or a known name is not used', !binSvg({ colour: 'red;}', w: 64 }).includes('red;}'));
 
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
