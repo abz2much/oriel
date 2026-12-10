@@ -217,6 +217,7 @@ const FamilyExt = {
     if (fm.shop) this._fmTodoCard($('fmShop'), fm.shop, S.shopping_list, true);
     if (fm.todo) this._fmTodoCard($('fmTodoBody'), fm.todo, S.todo_list, false);
     this._fmTabs();
+    fm.tick = setInterval(() => { if (this._fm === fm && this._h) this._updateFamily(); }, 15000); /* the countdown, the now line and the day move without a state update from HA */
     layoutCols(pg, WEIGHTS);
     this._cuInit();
     return pg;
@@ -224,6 +225,7 @@ const FamilyExt = {
   _fmStop() {
     this._cuStop();
     const fm = this._fm; if (!fm) return;
+    clearInterval(fm.tick);
     fm.views.forEach(([id, fn]) => { if (this._td && this._td[id]) this._td[id].views.delete(fn); });
     this._fm = null;
   },
@@ -316,7 +318,13 @@ const FamilyExt = {
     const fm = this._fm; if (!fm || this._page !== 'family') return;
     const box = fm.$('fmLine').parentNode, more = fm.$('fmLineMore'), rows = [...fm.$('fmLine').querySelectorAll('[data-ev]')];
     more.textContent = t('more_n', { n: 99 }); more.classList.remove('hide');
-    const hidden = this._phone ? capRows(rows, Infinity) : fitRows(box, rows);
+    let hidden = 0;
+    if (this._phone) capRows(rows, Infinity);
+    else { /* finished events go first (oldest first), then rows from the end, so what is still to come stays */
+      rows.forEach((r) => r.classList.remove('hide'));
+      const order = rows.filter((r) => r.classList.contains('past')).concat(rows.filter((r) => !r.classList.contains('past')).reverse());
+      for (const r of order) { if (box.scrollHeight <= box.clientHeight + 1) break; r.classList.add('hide'); hidden++; }
+    }
     more.textContent = t('more_n', { n: hidden }); more.classList.toggle('hide', !hidden);
   },
   /* Coming up: the next seven days, grouped by day; days with nothing are left out */

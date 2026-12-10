@@ -121,6 +121,26 @@ const VIS = vis.toString();
   await page.close();
 }
 
+// ---- a quiet system (no state updates): the countdown and the now line still move
+{
+  const { page } = await open(full);
+  await page.clock.runFor(2 * 3600e3 + 20 * 60e3); /* 15:45 → 18:05, no hass update */
+  await page.waitForTimeout(300);
+  const q = await sr(page, (r) => ({ count: r.querySelector('#fmCount').classList.contains('hide'), now: r.querySelector('#fmNow').textContent, above: [...r.querySelectorAll('#fmLine .it')].map((x) => x.getBoundingClientRect().top < r.querySelector('#fmNow').getBoundingClientRect().top) }));
+  check('quiet system: at 18:05 the countdown is gone and the now line sits after Football (in progress)', q.count === true && /18:05/.test(q.now) && JSON.stringify(q.above) === '[true,true,true]', q);
+  await page.close();
+}
+
+// ---- a busy day: "+N more" hides finished events first, never the ones still to come
+{
+  const busy = `async (method, path) => { window.__api.push(path); const m = /^calendars\\/([^?]+)/.exec(path); if (!m || m[1] !== 'calendar.household') return []; const n = new Date(), at = (h, mi) => new Date(n.getFullYear(), n.getMonth(), n.getDate(), h, mi || 0).toISOString();
+    return [[7,'Gym'],[8,'Breakfast club'],[9,'School run'],[10,'Call'],[11,'Coffee'],[12,'Lunch'],[13,'Meeting'],[14,'Pick up'],[16,'Swim'],[17,'Homework'],[18,'Football'],[19,'Dinner'],[20,'Bath'],[21,'Story']].map(([h, t]) => ({ summary: t, start: { dateTime: at(h) }, end: { dateTime: at(h, 30) } })); }`;
+  const { page } = await open(cfgWith((c) => { c.family.calendars = c.family.calendars.slice(0, 1); }), { api: busy });
+  const b = await sr(page, (r) => ({ shown: [...r.querySelectorAll('#fmLine .it')].filter((x) => !x.classList.contains('hide')).map((x) => x.querySelector('b').textContent), more: r.querySelector('#fmLineMore').textContent }));
+  check('busy day: every event still to come that fits is shown before any finished one', b.shown.includes('Swim') && b.shown.includes('Homework') && !b.shown.includes('Gym') && /\+ ?\d+ more/.test(b.more), b);
+  await page.close();
+}
+
 // ---- one calendar: no key
 {
   const { page } = await open(cfgWith((c) => { c.family.calendars = c.family.calendars.slice(0, 1); }));
@@ -185,11 +205,8 @@ const VIS = vis.toString();
 // ---- a change of day while the page is open
 {
   const { page, errors } = await open(full);
-  await page.clock.setSystemTime(new Date(2026, 11, 11, 0, 1));
-  await page.evaluate(() => { const e = document.querySelector('oriel-shell'); e.hass = Object.assign({}, e.hass); });
+  await page.clock.runFor(new Date(2026, 11, 11, 0, 1) - T0); /* no state update from HA: the page's own timer moves the day */
   await page.waitForTimeout(800);
-  await page.evaluate(() => { const e = document.querySelector('oriel-shell'); e.hass = Object.assign({}, e.hass); });
-  await page.waitForTimeout(400);
   const d = await sr(page, (r) => ({ date: [r.querySelector('#fmWd').textContent, ...[...r.querySelector('#fmDate').children].map((x) => x.textContent)].join(' '), first: (r.querySelector('#fmComing .day .cap') || {}).textContent, today: [...r.querySelectorAll('#fmLine .it b')].map((x) => x.textContent) }));
   check('after midnight: Today is Friday 11 and Coming up starts on Sat 12 (the mock calendar moves with the clock)', /Friday/.test(d.date) && /\b11\b/.test(d.date) && d.today.length > 0 && /Sat 12/.test(d.first || ''), d);
   check('after midnight: no page errors', errors.length === 0, errors);
