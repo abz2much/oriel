@@ -1,19 +1,20 @@
-/* Family page, laid out as in the approved mockup: Shopping list on the left; Calendar with Bins under it in the
-   middle; To-do with Reminders under it on the right. Lists use the shared to-do controller in core.js (the same one
-   as the Home shopping pop-up); reminders use the Nova page's own reader and row drawing. Every card is optional.
-   A list never shows half a row: rows that do not fit are left out and a "+ N more" line says how many. */
+/* Household page, as in the approved mockup B (10 Dec 2026): Today (date, calendar key, countdown, today's timeline with
+   a "now" line) over the bins drawn as wheelie bins; Coming up for the next seven days; the shopping list over To do and
+   Nova reminders, as tabs when both are set up. Every card is optional. A list never shows half a row: rows that do not
+   fit are left out and a "+ N more" line says how many. Coming up on Home (the #cu card) is unchanged. */
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { isEnt, esc, icon, pad } from '../util.js';
-import { BIN, LINE, IDLE } from '../theme/fixed.js';
+import { BIN, LINE, IDLE, SEC } from '../theme/fixed.js';
 import { isHex, lum, hex } from '../theme/colour.js';
 import { CARDS_CSS, layoutCols, fitRows, capRows } from './cards.js';
-import { parseEvent, spanOf, day0, dayIdx } from './family-data.js';
+import { parseEvent, spanOf, day0, dayIdx, todayTimeline, countdown, inWords, comingDays, binDue, binPill, binSize, failedCalendars } from './family-data.js';
+import { binSvg } from './family-art.js';
 
 const CAL_MS = 10 * 60000, DAY = 86400000;
 const CU_MS = 5 * 60000, CU_LIST = 7, CU_LOOK = 14, CU_GAP = 16, CU_COL = 692; /* Coming up on Home: refresh every 5 minutes; list 7 days, look 14 days ahead for the empty message */
-const WEIGHTS = [370, 410, 320]; /* column widths in the approved mockup */
+const WEIGHTS = [400, 340, 420]; /* column widths in the approved mockup B */
 const PHONE_EVENTS = 6; /* the phone lists every shopping and to-do item (the page scrolls); the calendar shows this many events until "+N more" is tapped */
 const CSS = `
 #cu{right:24px;bottom:24px;width:344px;padding:12px 16px 4px;display:flex;flex-direction:column;z-index:3;cursor:pointer;background:linear-gradient(140deg,rgba(var(--oriel-glass),.48),rgba(var(--oriel-glass),.32))} /* firmer glass than other panels: it sits where the page is darkest, and its small text must still read */
@@ -40,32 +41,69 @@ const CSS = `
 #pgFamily .fmList li.done .ck{background:rgb(var(--oriel-accent));border-color:rgb(var(--oriel-accent-strong))}
 #pgFamily .fmList .ck .ic{display:none}
 #pgFamily .fmList li:first-child{border-top-color:rgba(var(--oriel-ink),.14)}
-#fmCal .ch{font-size:12px;text-transform:uppercase;margin:10px 0 2px}
-#fmCal .ch:first-child{margin-top:8px}
-#fmCal .ev .tt{min-width:0}
-#fmBins{flex-shrink:0}
-#fmBins .sub{margin:4px 0 14px}
-#fmBinRows{display:flex;flex-wrap:wrap;gap:12px}
-#fmBinRows .bn{flex:1 1 auto;min-width:96px;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:2px;min-height:66px;position:relative}
-#fmBinRows .bn .nm{font-size:12px;display:flex;align-items:center;gap:6px}
-#fmBinRows .bn .nm .ic{width:14px;height:14px}
-#fmBinRows .bn .dy{font-size:22px;font-weight:300;line-height:1.2;overflow-wrap:anywhere}
-#fmBinRows .bn.soon{box-shadow:0 0 0 3px rgb(var(--oriel-page-ring,var(--oriel-ink))),0 0 0 5px rgba(var(--oriel-raised),.9)}
-#fmRem .sub{margin:4px 0 10px}
-#fmRem .nvRr{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0;border-top:1px solid rgba(var(--oriel-ink),.14);border-bottom:0;font-size:14px}
-#fmRem .nvRr small{font-size:14px;color:rgb(var(--oriel-ink));white-space:nowrap}
-#fmRem .nvRr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fmToday{flex:1 1 auto}
+#fmToday .wd{font-size:15px}
+#fmDate{display:flex;align-items:flex-end;gap:14px;margin-top:2px}
+#fmDate .dn{font-size:64px;font-weight:200;line-height:1}
+#fmDate .mo{font-size:22px;font-weight:300;padding-bottom:6px}
+#fmKey{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 10px;font-size:12px;min-width:0}
+#fmKey .k{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#fmKey .k i,#fmLine .d{width:10px;height:10px;border-radius:5px;flex:none}
+#fmCount{display:inline-block;align-self:flex-start;margin-top:12px;font-size:15px;padding:6px 12px;border-radius:14px;background:rgba(var(--oriel-accent),.28);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fmLine{position:relative;margin-top:14px;padding-left:20px;display:flex;flex-direction:column;gap:12px}
+#fmLine::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:rgba(var(--oriel-ink),.2)}
+#fmLine .it{position:relative;font-size:15px;min-width:0}
+#fmLine .it b{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmLine .it small{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmLine .it .d{position:absolute;left:-20px;top:5px}
+#fmLine .it.past{opacity:.5}
+#fmNow{position:relative;height:2px;margin:2px 0 2px -20px;border-radius:1px}
+#fmNow::before{content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:4px;background:inherit}
+#fmNow span{position:absolute;right:0;top:-10px;font-size:12px;font-weight:500;padding:0 6px;border-radius:8px;background:rgb(var(--oriel-raised,var(--oriel-glass)))}
+#fmBins{flex:none;height:236px}
+#fmBinArt{display:flex;gap:16px;align-items:flex-end;justify-content:center;flex:1;min-height:0;padding-top:6px;flex-wrap:wrap}
+#fmBinArt .bin{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;text-align:center;min-width:0;cursor:pointer}
+#fmBinArt .bin svg{display:block;transition:transform .2s}
+#fmBinArt .bin.due svg{transform:translateY(-8px)}
+#fmBinArt .bin .nm{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#fmBinArt .bin .nm .ic{width:14px;height:14px}
+#fmBinArt .bin .dy{font-size:18px;white-space:nowrap}
+#fmBinArt.m{gap:10px} #fmBinArt.m .bin .dy{font-size:15px} #fmBinArt.m .bin{font-size:12px}
+#fmBinArt.s{gap:4px 6px;align-content:flex-end;padding-top:0} #fmBinArt.s .bin{flex:0 0 calc((100% - 30px) / 6);font-size:11px;gap:2px} #fmBinArt.s .bin .nm,#fmBinArt.s .bin .dy{max-width:100%;overflow:hidden;text-overflow:ellipsis} #fmBinArt.s .bin .dy{font-size:13px} #fmBinArt.s .bn{flex:1 1 0;min-width:0;padding:4px 8px;font-size:11px} #fmBinArt.s .bn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmBinArt .bn{border-radius:14px;padding:6px 10px;font-size:12px;display:flex;flex-direction:column;cursor:pointer}
+#fmBinPill.due{color:#2a1704;font-weight:500}
+#fmComing{flex:1 1 auto}
+#fmComing .day .cap{font-size:12px;text-transform:uppercase;margin:10px 0 2px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#fmComing .ev{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid rgba(var(--oriel-ink),.14);font-size:15px}
+#fmComing .ev .bar{width:4px;align-self:stretch;margin:9px 0;border-radius:2px;flex:none}
+#fmComing .ev .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmComing .ev .r{white-space:nowrap;font-variant-numeric:tabular-nums}
+#fmCalNote{font-size:12px;margin-top:6px}
+#fmShop{flex:1 1 auto}
+#fmLists{flex:none;height:236px}
+#fmLists .lb{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#fmLists .lb.hide{display:none}
+#fmLists.tabs .lb .hd{display:none}
+#fmTabs{display:flex;gap:6px;background:rgba(var(--oriel-glass),.3);border-radius:22px;padding:4px;flex:none;margin-bottom:4px}
+#fmTabs.hide{display:none}
+#fmTabs button{flex:1;min-height:40px;border:0;border-radius:18px;background:none;color:rgb(var(--oriel-ink));font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmTabs button[aria-selected=true]{background:rgba(var(--oriel-glass),.85)}
+#fmRemBody .nvRr{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0;border-top:1px solid rgba(var(--oriel-ink),.14);border-bottom:0;font-size:14px}
+#fmRemBody .nvRr small{font-size:14px;color:rgb(var(--oriel-ink));white-space:nowrap}
+#fmRemBody .nvRr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 `;
 const HTML = () => `<div class="pgc" id="fmWrap"><div class="cols">
-  <div class="col" id="fmC1"><section id="fmShop" class="card glass"></section></div>
-  <div class="col" id="fmC2"><section id="fmCal" class="card glass"><div class="hd"><h3>${esc(S.calendar)}</h3><span class="pill" id="fmCalP"></span></div><div class="fit" id="fmCalBody"></div><div class="more soft hide" id="fmCalMore"></div></section>
-    <section id="fmBins" class="card glass"><h3>${esc(S.bins)}</h3><div class="sm soft sub">${esc(S.bins_sub)}</div><div id="fmBinRows"></div></section></div>
-  <div class="col" id="fmC3"><section id="fmTodo" class="card glass"></section>
-    <section id="fmRem" class="card glass"><h3>${esc(S.reminders)}</h3><div class="sm soft sub">${esc(S.from_nova)}</div><div class="fit" id="fmRemBody"></div><div class="more soft hide" id="fmRemMore"></div></section></div>
+  <div class="col" id="fmC1"><section id="fmToday" class="card glass"><div class="hd"><span class="wd soft" id="fmWd"></span><div id="fmKey"></div></div>
+      <div id="fmDate"><span class="dn"></span><span class="mo"></span></div><span id="fmCount" class="hide"></span>
+      <div class="fit"><div id="fmLine"></div></div><div class="more soft hide" id="fmLineMore"></div></section>
+    <section id="fmBins" class="card glass"><div class="hd"><h3>${esc(S.bins)}</h3><span class="pill hide" id="fmBinPill"></span></div><div id="fmBinArt"></div></section></div>
+  <div class="col" id="fmC2"><section id="fmComing" class="card glass"><div class="hd"><h3>${esc(S.coming_up)}</h3><span class="pill">${esc(S.coming_up_7)}</span></div><div class="sm soft hide" id="fmCalNote"></div><div class="fit" id="fmComingBody"></div><div class="more soft hide" id="fmComingMore"></div></section></div>
+  <div class="col" id="fmC3"><section id="fmShop" class="card glass"></section>
+    <section id="fmLists" class="card glass"><div id="fmTabs" role="tablist" class="hide"><button type="button" role="tab" id="fmTabTodo" aria-controls="fmTodoBody"></button><button type="button" role="tab" id="fmTabRem" aria-controls="fmRemBody"></button></div>
+      <div class="lb" id="fmTodoBody" role="tabpanel"></div>
+      <div class="lb" id="fmRemBody" role="tabpanel"><div class="hd"><h3>${esc(S.reminders)}</h3><span class="pill">${esc(S.from_nova)}</span></div><div class="fit" id="fmRemList"></div><div class="more soft hide" id="fmRemMore"></div></div></section></div>
 </div></div>`;
-
 const fetchCal = (self, id, a, b) => self._h.callApi('GET', 'calendars/' + id + '?start=' + encodeURIComponent(a.toISOString()) + '&end=' + encodeURIComponent(b.toISOString()));
-
 const FamilyExt = {
   /* ---------- Coming up (a card on Home, under the room panel; uses the calendars set for this page) ---------- */
   /* The calendars' events are fetched once into one store, shared by the Coming up card and the idle clock (the store exists
@@ -161,21 +199,24 @@ const FamilyExt = {
     if (cu.data || cu.err) { this._cuRender(); }
     if (this._page === 'home' && (!cu.fitted || Date.now() - cu.fitT > 1500)) { cu.fitT = Date.now(); this._cuFit(); }
   },
-
   _fmInit() {
     this.addCss('cards', CARDS_CSS);
     const pg = document.createElement('div'); pg.id = 'pgFamily'; pg.innerHTML = HTML();
     const $ = (id) => pg.querySelector('#' + id), F = this._c.family;
-    const fm = this._fm = { pg, $, cal: { t: 0, key: '' }, bs: { t: 0, key: '' }, sig: {}, views: [], fits: [] };
+    const fm = this._fm = { pg, $, cal: { t: 0, key: '' }, bs: { t: 0, key: '' }, sig: {}, views: [], fits: [], tab: 'todo' };
     fm.shop = isEnt(F.shopping) ? F.shopping : ''; fm.todo = isEnt(F.todo) ? F.todo : '';
     fm.cals = (F.calendars || []).filter((c) => c && isEnt(c.entity)).slice(0, 8);
     fm.bins = (F.bins || []).filter((b) => b && isEnt(b.entity));
     fm.rem = this._c.nova.enabled === true && F.reminders !== false && isEnt(this._c.nova.entities.reminders);
-    $('fmShop').classList.toggle('hide', !fm.shop); $('fmTodo').classList.toggle('hide', !fm.todo); $('fmCal').classList.toggle('hide', !fm.cals.length);
-    $('fmBins').classList.toggle('hide', !fm.bins.length); $('fmRem').classList.toggle('hide', !fm.rem);
-    $('fmCalP').textContent = fm.cals.length === 1 ? fm.cals[0].name || this.name(fm.cals[0].entity) : t('n_calendars', { n: fm.cals.length });
+    $('fmShop').classList.toggle('hide', !fm.shop); $('fmToday').classList.toggle('hide', !fm.cals.length); $('fmComing').classList.toggle('hide', !fm.cals.length);
+    $('fmBins').classList.toggle('hide', !fm.bins.length); $('fmLists').classList.toggle('hide', !fm.todo && !fm.rem);
+    const both = !!(fm.todo && fm.rem);
+    $('fmLists').classList.toggle('tabs', both); $('fmTabs').classList.toggle('hide', !both);
+    $('fmTodoBody').classList.toggle('hide', !fm.todo); $('fmRemBody').classList.toggle('hide', !fm.rem || both);
+    if (both) [['fmTabTodo', 'todo'], ['fmTabRem', 'rem']].forEach(([id, k]) => $(id).addEventListener('click', () => { fm.tab = k; this._fmTabs(); this._fmFit(); }));
     if (fm.shop) this._fmTodoCard($('fmShop'), fm.shop, S.shopping_list, true);
-    if (fm.todo) this._fmTodoCard($('fmTodo'), fm.todo, S.todo_list, false);
+    if (fm.todo) this._fmTodoCard($('fmTodoBody'), fm.todo, S.todo_list, false);
+    this._fmTabs();
     layoutCols(pg, WEIGHTS);
     this._cuInit();
     return pg;
@@ -185,6 +226,15 @@ const FamilyExt = {
     const fm = this._fm; if (!fm) return;
     fm.views.forEach(([id, fn]) => { if (this._td && this._td[id]) this._td[id].views.delete(fn); });
     this._fm = null;
+  },
+  /* the To do / Reminders tabs (only when both are set up) */
+  _fmTabs() {
+    const fm = this._fm; if (!fm || !fm.todo || !fm.rem) return;
+    const $ = fm.$, todo = fm.tab === 'todo', left = ((this._todo(fm.todo).items) || []).filter((i) => i.status !== 'completed').length;
+    $('fmTabTodo').textContent = t('fm_tab_todo', { n: left }); $('fmTabRem').textContent = t('fm_tab_rem', { n: this._nvRemList().length });
+    $('fmTabTodo').setAttribute('aria-selected', String(todo)); $('fmTabRem').setAttribute('aria-selected', String(!todo));
+    $('fmTabTodo').tabIndex = todo ? 0 : -1; $('fmTabRem').tabIndex = todo ? -1 : 0;
+    $('fmTodoBody').classList.toggle('hide', !todo); $('fmRemBody').classList.toggle('hide', todo);
   },
   /* re-measure every list that trims itself (only meaningful while the page is showing) */
   _fmFit() { const fm = this._fm; if (!fm || this._page !== 'family') return; fm.fits.forEach((f) => { try { f(); } catch (e) { console.warn('[oriel] family fit', e); } }); },
@@ -196,7 +246,7 @@ const FamilyExt = {
     const empty = full ? S.nothing_on_list : S.nothing_to_do;
     let hidden = 0;
     const fit = () => {
-      if (this._page !== 'family') return; /* a hidden page has no height to measure */
+      if (this._page !== 'family' || card.closest('.hide')) return; /* a hidden page or tab has no height to measure */
       const rows = [...ul.children].filter((r) => r.tagName === 'LI');
       mn.textContent = t('more_n', { n: 99 }); foot.classList.remove('hide'); sep.classList.remove('hide'); mn.classList.remove('hide');
       hidden = this._phone ? capRows(rows, Infinity) : fitRows(box, rows); /* phone: every item, the page scrolls */
@@ -208,7 +258,7 @@ const FamilyExt = {
       pill.textContent = left ? t(left === 1 ? 'items_one' : 'items_many', { n: left }) : '';
       pill.classList.toggle('hide', !left);
       clr.disabled = !(this._todo(id).items || []).some((i) => i.status === 'completed');
-      fit();
+      this._fmTabs(); fit();
     };
     if (full) {
       const inp = card.querySelector('input');
@@ -219,63 +269,95 @@ const FamilyExt = {
     view();
   },
 
-  /* ---------- calendar ---------- */
+  /* ---------- calendars: today and the next seven days, fetched together ---------- */
   async _fmFetchCalendar() {
     const fm = this._fm; if (!fm || fm.cal.busy || !this._h) return; fm.cal.busy = true;
-    const base = day0(new Date()), end = new Date(base.getTime() + 7 * DAY + 3600000);
+    const base = day0(new Date()), end = new Date(base.getTime() + 8 * DAY + 3600000);
     const res = await Promise.all(fm.cals.map(async (c) => { try { const r = await fetchCal(this, c.entity, base, end); return Array.isArray(r) ? r : []; } catch (e) { return null; } }));
-    fm.cal.data = res.map((r, i) => (r || []).map(parseEvent).filter(Boolean).map((e) => Object.assign(e, { cal: fm.cals[i].name || '' })));
-    fm.cal.err = res.every((r) => r === null); fm.cal.t = Date.now(); fm.cal.key = base.toDateString(); fm.cal.busy = false; fm.cal.base = base;
-    if (this._fm === fm) this._fmRenderCalendar();
+    fm.cal.events = res.flatMap((r, i) => (r || []).map(parseEvent).filter(Boolean).map((e) => Object.assign(e, { ci: i, cal: fm.cals[i].name || this.name(fm.cals[i].entity) })));
+    fm.cal.failed = failedCalendars(res, fm.cals.map((c) => c.name || this.name(c.entity)));
+    fm.cal.t = Date.now(); fm.cal.key = base.toDateString(); fm.cal.busy = false; fm.cal.data = true;
+    if (this._fm === fm) { fm.sig.today = fm.sig.coming = null; this._fmRenderToday(); this._fmRenderComing(); }
   },
-  _fmRenderCalendar() {
+  _fmFmt(d, o) { try { return d.toLocaleDateString(this.lang(), o); } catch (e) { return ''; } },
+  _fmTime(d) { try { return d.toLocaleTimeString(this.lang(), { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); } },
+  /* the Today card: date, key, countdown, the timeline and the now line. Redrawn when the minute or the events change. */
+  _fmRenderToday() {
+    const fm = this._fm; if (!fm || !fm.cals.length) return;
+    const now = new Date(), $ = fm.$, evs = fm.cal.events || [];
+    const sig = JSON.stringify([now.getHours(), now.getMinutes(), now.toDateString(), fm.cal.t, this.lang(), !!this._dark, !!this._classic, !!this._phone]);
+    if (fm.sig.today !== sig) {
+      fm.sig.today = sig;
+      $('fmWd').textContent = this._fmFmt(now, { weekday: 'long' });
+      $('fmDate').firstChild.textContent = String(now.getDate()); $('fmDate').lastChild.textContent = this._fmFmt(now, { month: 'long' });
+      const key = $('fmKey'); key.innerHTML = ''; key.classList.toggle('hide', fm.cals.length < 2);
+      if (fm.cals.length > 1) fm.cals.forEach((c, i) => { const k = document.createElement('span'); k.className = 'k'; k.innerHTML = '<i></i><span></span>'; k.firstChild.style.background = this._cuColour(i); k.lastChild.textContent = c.name || this.name(c.entity); key.appendChild(k); });
+      const cd = fm.cal.data ? countdown(evs, now) : null, cnt = $('fmCount');
+      cnt.classList.toggle('hide', !cd); cnt.textContent = cd ? t('fm_countdown', { title: cd.title, in: inWords(cd.mins) }) : '';
+      const line = $('fmLine'); line.innerHTML = '';
+      if (fm.cal.failed && fm.cal.failed.all) line.innerHTML = `<div class="empty">${esc(S.calendar_unavailable)}</div>`;
+      else if (fm.cal.data) {
+        const { items, nowAt } = todayTimeline(evs, now);
+        const nowEl = () => { const n = document.createElement('div'); n.id = 'fmNow'; n.style.background = LINE[this._dark ? 'dark' : this._classic ? 'classic' : 'light'][1]; n.innerHTML = '<span></span>'; n.firstChild.textContent = this._fmTime(now); n.firstChild.style.color = n.style.background; return n; };
+        items.forEach(({ e, past }, i) => {
+          if (i === nowAt) line.appendChild(nowEl());
+          const it = document.createElement('div'); it.className = 'it' + (past ? ' past' : ''); it.dataset.ev = '1';
+          it.innerHTML = '<i class="d"></i><b></b><small></small>'; it.firstChild.style.background = this._cuColour(e.ci);
+          it.querySelector('b').textContent = e.title; it.querySelector('small').textContent = (e.allDay ? S.all_day : this._fmTime(e.start)) + (e.cal ? ' · ' + e.cal : '');
+          line.appendChild(it);
+        });
+        if (nowAt >= items.length && items.length) line.appendChild(nowEl());
+        if (!items.length) line.innerHTML = `<div class="empty">${esc(S.nothing_planned)}</div>`;
+      }
+    }
+    this._fmFitToday();
+  },
+  _fmFitToday() {
+    const fm = this._fm; if (!fm || this._page !== 'family') return;
+    const box = fm.$('fmLine').parentNode, more = fm.$('fmLineMore'), rows = [...fm.$('fmLine').querySelectorAll('[data-ev]')];
+    more.textContent = t('more_n', { n: 99 }); more.classList.remove('hide');
+    const hidden = this._phone ? capRows(rows, Infinity) : fitRows(box, rows);
+    more.textContent = t('more_n', { n: hidden }); more.classList.toggle('hide', !hidden);
+  },
+  /* Coming up: the next seven days, grouped by day; days with nothing are left out */
+  _fmRenderComing() {
     const fm = this._fm; if (!fm || !fm.cal.data) return;
-    const base = fm.cal.base, body = fm.$('fmCalBody');
-    const sig = JSON.stringify([fm.cal.data, fm.cal.err, this.lang(), !!this._phone]); if (fm.sig.cal !== sig) {
-      fm.sig.cal = sig;
-      const groups = [{ k: 'today', n: S.today, ev: [] }, { k: 'tomorrow', n: S.tomorrow_cap, ev: [] }, { k: 'week', n: S.this_week, ev: [] }];
-      fm.cal.data.forEach((list) => list.forEach((e) => {
-        const [s, en] = spanOf(e, base);
-        if (en < 0 || s > 6) return;
-        [[0, 0], [1, 1], [2, 6]].forEach(([lo, hi], gi) => { if (s <= hi && en >= lo) groups[gi].ev.push({ e, d: Math.max(s, lo) }); });
-      }));
-      body.innerHTML = '';
-      if (fm.cal.err) { body.innerHTML = `<div class="empty">${esc(S.calendar_unavailable)}</div>`; }
+    const now = new Date(), body = fm.$('fmComingBody'), note = fm.$('fmCalNote'), f = fm.cal.failed || { all: false, names: [] };
+    const sig = JSON.stringify([now.toDateString(), fm.cal.t, this.lang(), !!this._dark, !!this._classic, !!this._phone]);
+    if (fm.sig.coming !== sig) {
+      fm.sig.coming = sig; body.innerHTML = '';
+      note.classList.toggle('hide', f.all || !f.names.length); note.textContent = f.names.length && !f.all ? t('fm_cal_failed', { n: f.names.join(', ') }) : '';
+      if (f.all) body.innerHTML = `<div class="empty">${esc(S.calendar_unavailable)}</div>`;
       else {
-        const fmt = (d, o) => { try { return d.toLocaleDateString(this.lang(), o); } catch (e) { return ''; } };
-        const tm = (d) => { try { return d.toLocaleTimeString(this.lang(), { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) { return ''; } };
-        groups.forEach((g) => {
-          g.ev.sort((x, y) => x.d - y.d || (y.e.allDay - x.e.allDay) || x.e.start - y.e.start || x.e.title.localeCompare(y.e.title));
-          const sec = document.createElement('div'); sec.className = 'cs'; sec.innerHTML = `<div class="ch soft"></div>`; sec.firstChild.textContent = g.n;
-          if (!g.ev.length) sec.insertAdjacentHTML('beforeend', `<div class="row none soft"><span>${esc(S.nothing_planned)}</span></div>`);
-          g.ev.forEach(({ e, d }) => {
-            const row = document.createElement('div'); row.className = 'row ev'; row.dataset.ev = '1';
-            const wd = g.k === 'week' ? fmt(new Date(base.getTime() + d * DAY + 7200000), { weekday: 'short' }) : '';
-            let when = e.allDay ? (wd ? wd + ' · ' + S.all_day : S.all_day) : (wd ? wd + ' ' : '') + tm(e.start), title = e.title;
-            if (this._phone) { /* one flat list: the day sits after the title and the time stands alone */
-              title = e.title + (g.k === 'tomorrow' ? ' · ' + S.tomorrow_cap : wd ? ' · ' + wd : ''); when = e.allDay ? S.all_day : tm(e.start);
-            }
-            row.innerHTML = '<span class="tt"></span><span></span>'; row.firstChild.textContent = title; row.lastChild.textContent = when;
-            if (e.cal) row.title = e.cal;
+        const days = comingDays(fm.cal.events || [], now, 7);
+        if (!days.length) body.innerHTML = `<div class="empty">${esc(S.nothing_planned)}</div>`;
+        days.forEach(({ d, date, ev }) => {
+          const sec = document.createElement('div'); sec.className = 'day';
+          const label = this._fmFmt(date, { weekday: 'short', day: 'numeric' });
+          sec.innerHTML = '<div class="cap"></div>'; sec.firstChild.textContent = d === 1 ? S.tomorrow_cap + ' · ' + label : label;
+          ev.forEach(({ e }) => {
+            const row = document.createElement('div'); row.className = 'ev'; row.dataset.ev = '1';
+            row.innerHTML = '<i class="bar"></i><span class="t"></span><span class="r"></span>'; row.firstChild.style.background = this._cuColour(e.ci);
+            row.querySelector('.t').textContent = e.title; row.querySelector('.r').textContent = e.allDay ? S.all_day : this._fmTime(e.start);
+            if (e.cal) row.setAttribute('aria-label', e.title + ', ' + row.querySelector('.r').textContent + ', ' + e.cal);
             sec.appendChild(row);
           });
           body.appendChild(sec);
         });
-        if (this._phone && groups.every((g) => !g.ev.length)) body.insertAdjacentHTML('beforeend', `<div class="empty">${esc(S.nothing_planned)}</div>`); /* no section headers on the phone: say it once */
       }
     }
-    this._fmFitCalendar();
+    this._fmFitComing();
   },
-  /* leave out the events that do not fit, and any section left with none, then say how many */
-  _fmFitCalendar() {
+  /* leave out the events that do not fit, and any day left with none, then say how many */
+  _fmFitComing() {
     const fm = this._fm; if (!fm || this._page !== 'family') return;
-    const body = fm.$('fmCalBody'), more = fm.$('fmCalMore'), secs = [...body.querySelectorAll('.cs')], rows = [...body.querySelectorAll('[data-ev]')];
+    const body = fm.$('fmComingBody'), more = fm.$('fmComingMore'), secs = [...body.querySelectorAll('.day')], rows = [...body.querySelectorAll('[data-ev]')];
     secs.forEach((s) => s.classList.remove('hide')); more.textContent = t('more_n', { n: 99 }); more.classList.remove('hide');
     const hidden = this._phone ? capRows(rows, fm.calOpen ? Infinity : PHONE_EVENTS) : fitRows(body, rows);
     secs.forEach((s) => { const evs = [...s.querySelectorAll('[data-ev]')]; if (evs.length && evs.every((r) => r.classList.contains('hide'))) s.classList.add('hide'); });
     if (this._phone && (hidden || fm.calOpen)) { /* "+N more" opens the rest; "Show less" closes it again */
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lnk'; b.textContent = fm.calOpen ? S.show_less : t('more_n', { n: hidden }); b.setAttribute('aria-expanded', fm.calOpen ? 'true' : 'false');
-      b.addEventListener('click', () => { fm.calOpen = !fm.calOpen; this._fmFitCalendar(); });
+      b.addEventListener('click', () => { fm.calOpen = !fm.calOpen; this._fmFitComing(); });
       more.textContent = ''; more.appendChild(b); more.classList.remove('hide');
     } else { more.textContent = t('more_n', { n: hidden }); more.classList.toggle('hide', !hidden); }
   },
@@ -297,25 +379,35 @@ const FamilyExt = {
     const c = String(b.colour || '').trim().toLowerCase(), l = String(b.label).toLowerCase(), guess = /black/.test(l) ? 'black' : /brown/.test(l) ? 'brown' : /green/.test(l) ? 'green' : '';
     return BIN[c] || (isHex(c) ? c : BIN[guess] || '');
   },
-  /* one tile per bin: its name small, the next collection large ("Tomorrow", "Thu 6"). Today and tomorrow get a ring and a bell as well. */
+  /* the bins drawn, soonest first; the ones out today or tonight lifted with a bell; past six, small tiles */
   _fmRenderBins() {
     const fm = this._fm; if (!fm || !fm.bs.next) return;
-    const sig = JSON.stringify([fm.bs.next, fm.bs.key, this.lang()]); if (fm.sig.bins === sig) return; fm.sig.bins = sig;
-    const box = fm.$('fmBinRows'); box.innerHTML = '';
-    const n = fm.bins.length, basis = n === 4 ? 'calc(50% - 6px)' : n > 4 ? 'calc(33.3% - 8px)' : '';
-    const at = (i) => { const d = fm.bs.next[i]; return d == null || d < 0 ? Infinity : d; }; /* soonest collection first; unknown and none last, in config order */
-    fm.bins.map((b, i) => [b, i]).sort((x, y) => at(x[1]) - at(y[1]) || x[1] - y[1]).forEach(([b, i]) => {
-      const d = fm.bs.next[i], col = this._fmBinColour(b), tile = document.createElement('div'), soon = d === 0 || d === 1;
-      tile.className = 'bn tap' + (soon ? ' soon' : ''); if (basis) tile.style.flexBasis = basis;
-      const label = b.label || this.name(b.entity);
+    const sig = JSON.stringify([fm.bs.next, fm.bs.key, this.lang(), !!this._dark]); if (fm.sig.bins === sig) return; fm.sig.bins = sig;
+    const box = fm.$('fmBinArt'); box.innerHTML = '';
+    const at = (i) => { const d = fm.bs.next[i]; return d == null || d < 0 ? Infinity : d; };
+    const order = fm.bins.map((b, i) => i).sort((x, y) => at(x) - at(y) || x - y);
+    const labels = fm.bins.map((b) => b.label || this.name(b.entity)), due = binDue(fm.bs.next), dueSet = new Set(due.today.concat(due.tomorrow));
+    const pill = fm.$('fmBinPill'), ptxt = binPill(due, labels);
+    pill.textContent = ptxt; pill.classList.toggle('hide', !ptxt); pill.classList.toggle('due', !!ptxt);
+    pill.style.background = ptxt ? (this._dark ? SEC.dark : SEC.light).amber : ''; /* amber, as open doors on Security and the Living room */
+    const { size, drawn } = binSize(fm.bins.length); box.className = size;
+    const W = { l: 64, m: 44, s: 36 }[size];
+    order.forEach((i, k) => {
+      const b = fm.bins[i], d = fm.bs.next[i], col = this._fmBinColour(b), label = labels[i];
       let txt = d == null ? '–' : d < 0 ? S.bin_none : d === 0 ? S.bin_today : d === 1 ? S.bin_tomorrow : '';
-      if (d >= 2) { const dt = new Date(fm.bs.base.getTime() + d * DAY + 7200000); try { txt = dt.toLocaleDateString(this.lang(), { weekday: 'short', day: 'numeric' }); } catch (e) { txt = dt.toDateString(); } }
-      const dark = col && isHex(col) ? lum(hex(col)) < 0.5 : true;
-      tile.style.background = col || 'rgba(var(--oriel-ink),.12)'; tile.style.color = dark ? 'rgb(var(--oriel-on-dark))' : 'rgb(var(--oriel-black))';
-      tile.innerHTML = `<span class="nm">${soon ? icon('bell') : ''}<span></span></span><span class="dy"></span>`;
-      tile.querySelector('.nm span:last-child').textContent = label; tile.querySelector('.dy').textContent = txt;
-      tile.setAttribute('aria-label', label + ': ' + txt);
-      this.tap(tile, () => this.moreInfo(b.entity)); box.appendChild(tile);
+      if (d >= 2) txt = this._fmFmt(new Date(fm.bs.base.getTime() + d * DAY + 7200000), { weekday: 'short', day: 'numeric' }) || txt;
+      const el = document.createElement('div');
+      if (k < drawn) {
+        el.className = 'bin' + (dueSet.has(i) ? ' due' : '');
+        el.innerHTML = binSvg({ colour: col, w: dueSet.has(i) ? W + 10 : W, dark: !!this._dark }) + `<span class="nm">${dueSet.has(i) ? icon('bell') : ''}<span></span></span><span class="dy"></span>`;
+      } else {
+        el.className = 'bn'; el.style.background = col || 'rgba(var(--oriel-ink),.12)';
+        const dark = col && isHex(col) ? lum(hex(col)) < 0.5 : false; el.style.color = dark ? 'rgb(var(--oriel-on-dark))' : 'rgb(var(--oriel-ink))';
+        el.innerHTML = '<span class="nm"><span></span></span><span class="dy"></span>';
+      }
+      el.querySelector('.nm span:last-child').textContent = label; el.querySelector('.dy').textContent = txt;
+      el.setAttribute('role', 'button'); el.setAttribute('aria-label', label + ': ' + txt);
+      this.tap(el, () => this.moreInfo(b.entity)); box.appendChild(el);
     });
   },
 
@@ -330,9 +422,9 @@ const FamilyExt = {
   _fmRenderReminders() {
     const fm = this._fm; if (!fm || !fm.rem) return;
     const list = this._nvRemList(), sig = JSON.stringify(list) + this.lang();
-    if (fm.sig.rem !== sig) { fm.sig.rem = sig; this._nvRemRows(fm.$('fmRemBody'), list, S.nothing_due, (v) => this._fmWhen(v)); }
-    if (this._page !== 'family') return;
-    const body = fm.$('fmRemBody'), more = fm.$('fmRemMore'); more.textContent = t('more_n', { n: 99 }); more.classList.remove('hide');
+    if (fm.sig.rem !== sig) { fm.sig.rem = sig; this._nvRemRows(fm.$('fmRemList'), list, S.nothing_due, (v) => this._fmWhen(v)); this._fmTabs(); }
+    if (this._page !== 'family' || fm.$('fmRemBody').classList.contains('hide')) return;
+    const body = fm.$('fmRemList'), more = fm.$('fmRemMore'); more.textContent = t('more_n', { n: 99 }); more.classList.remove('hide');
     const rr = [...body.querySelectorAll('.nvRr')], hidden = this._phone ? capRows(rr, Infinity) : fitRows(body, rr);
     more.textContent = t('more_n', { n: hidden }); more.classList.toggle('hide', !hidden);
   },
@@ -344,8 +436,7 @@ const FamilyExt = {
     if (fm.shop) this._todoWatch(fm.shop); if (fm.todo) this._todoWatch(fm.todo);
     if (fm.cals.length && (now - fm.cal.t > CAL_MS || fm.cal.key !== key)) this._fmFetchCalendar();
     if (fm.bins.length && (now - fm.bs.t > CAL_MS || fm.bs.key !== key)) this._fmFetchBins();
-    if (fm.cal.data) this._fmRenderCalendar(); /* redraws only when its inputs changed (the phone layout lists flat) */
-    this._fmRenderReminders(); this._fmFitCalendar(); this._fmFit();
+    this._fmRenderToday(); this._fmRenderComing(); this._fmRenderReminders(); this._fmFit();
   },
 };
 

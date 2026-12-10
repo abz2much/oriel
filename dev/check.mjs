@@ -53,6 +53,8 @@ ok('Climate logic checks pass');
 
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
+try { execFileSync(process.execPath, ['dev/family.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household page checks (dev/family.mjs)'); }
+ok('Household page checks pass (dev/family.mjs)');
 try { execFileSync(process.execPath, ['dev/climate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate page checks (dev/climate.mjs)'); }
 try { execFileSync(process.execPath, ['dev/living-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room logic checks (dev/living-data.mjs)'); }
 ok('Living room logic checks pass (dev/living-data.mjs)');
