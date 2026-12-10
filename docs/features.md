@@ -135,7 +135,7 @@ Confirm steps (starting the vacuum, cleaning rooms, Nova lockdown) put Cancel fi
 
 On Home, the whole house is drawn at the card's width. Room and power labels keep their size (12 px or more), and only the labels that fit without overlapping are shown, power labels first.
 
-A few things work differently from the tablet. There is no idle clock. The Energy charts and the Climate graph are drawn at the card's width. The calendar and bins are one list, lists on Household show every item, and the calendar's "+ N more" expands.
+A few things work differently from the tablet. There is no idle clock. The Energy charts and the Climate graph are drawn at the card's width. Household is one column (Today, Bins, Coming up, Shopping, then To do and Reminders), lists show every item, and Coming up's "+ N more" expands.
 
 The phone does not poll more often than the tablet. Camera snapshots refresh no faster than on the tablet and stop when the page is not showing.
 

@@ -4,6 +4,17 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Changed
+- **Household: a new layout, today first.** A Today card with the date, a countdown to the next event ("Football practice in 2 h 15 min") and today's events as a timeline with a "now" line. Under it, your bins drawn as wheelie bins in their colours; the next one out is lifted with a bell, and a banner says "Black bin out tonight". In the middle, Coming up for the next seven days. On the right, the shopping list, then To do and Nova's reminders as two tabs when you have both. The page fits a 1280 × 800 tablet; on a phone it is one column.
+- **Household: calendar colours.** Each event has its calendar's colour (the same as Coming up on Home), with a key on the Today card.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the Household page changed, on purpose.
+- `npm test` checks the Household page's logic (`dev/family-data.mjs`) and the page as drawn (`dev/family.mjs`), and Household's text at five tablet sizes.
+
+### Fixed
+- **Household: finished events** no longer show as still to come. Today keeps them, faded, before the "now" line.
+- **Household: calendar names** show under each event, not only on hover (which a tablet cannot do).
+- **Household: one calendar failing** now says which one, while the others still show. Before, the page said nothing unless all of them failed.
+
 ## [0.12.0] - 2026-12-09
 
 A new Living room layout, and Security fixes.

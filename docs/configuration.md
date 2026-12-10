@@ -126,9 +126,9 @@ The page is called Household on screen. Its config key stays `family`, so existi
 | Key | Type | What it does |
 |---|---|---|
 | `shopping` | entity (todo) | Shopping list card: tick items, add one, "Clear done" and a count. It is the same list, and the same code, as the Home shopping pop-up. |
-| `todo` | entity (todo) | A second to-do list. You can tick items, but there is no add box. The card is only built when this is set, so you need a second list in Home Assistant. |
-| `calendars` | list, up to 8 | `entity` (calendar), `name`. Events are merged and sorted into Today, Tomorrow and This week (the 5 days after tomorrow). All-day events are marked. Oriel reads them with the calendar REST API. |
-| `bins` | list | `entity` (calendar), `label`, `colour` (`black`, `brown`, `green` or a hex such as `#3366cc`). Each bin shows its next collection as "Today", "Tomorrow" or a date such as "Thu 6". Today's and tomorrow's are highlighted with the word as well as the colour. |
+| `todo` | entity (todo) | A second to-do list. You can tick items, but there is no add box. It shares the bottom-right card with Nova's reminders: with both, the card has two tabs, To do and Reminders; with one, that list fills the card. |
+| `calendars` | list, up to 8 | `entity` (calendar), `name`. The Today card shows the date, a key with each calendar's colour (from two calendars), a countdown to the next timed event today, and today's events as a timeline: finished ones faded, and a "now" line after everything that has started. Coming up lists the next seven days, grouped by day; days with nothing are left out and an event spanning several days shows once, on its first day. Each event has its calendar's colour (the same colours as Coming up on Home) and its calendar's name. If one calendar cannot be read, a note names it and the others still show. Oriel reads them with the calendar REST API. |
+| `bins` | list | `entity` (calendar), `label`, `colour` (`black`, `brown`, `green` or a hex such as `#3366cc`; with none, the label's colour word is used, else grey). Each bin is drawn as a wheelie bin in its colour, soonest first, with its next collection as "Today", "Tomorrow" or a date such as "Thu 6". A bin collected today or tomorrow is lifted with a bell, and the card's banner says "… out tonight" (collection tomorrow) or "… out today". Up to six are drawn; more show as small tiles. |
 | `reminders` | true or false | Default `true`. Shows Nova's reminders (from `nova.entities.reminders`) when `nova.enabled` is on. |
 
 ## security
