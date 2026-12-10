@@ -140,20 +140,24 @@ for (const [W, H] of PHONES) {
 
 // Family on a phone: every shopping and to-do item is there and tickable, the calendar's "+N more" expands and collapses
 {
-  const c = JSON.parse(JSON.stringify(base)); const a = await open(c, 390, 844);
+  const c = JSON.parse(JSON.stringify(base)); c.family.calendars.push({ entity: 'calendar.household', name: 'Copy' }); /* more than six events in Coming up, so its "+N more" shows */ const a = await open(c, 390, 844);
   await a.page.evaluate(() => { const e = document.querySelector('oriel-shell'); const st = Object.assign({}, e.hass.states); window.__orig = e.hass; });
   await a.page.evaluate(() => document.querySelector('oriel-shell')._setPage('family')); await a.page.waitForTimeout(700);
-  const o = await sr(a.page, (r) => { const li = [...r.querySelectorAll('#fmShop .fmList li')]; const td = [...r.querySelectorAll('#fmTodo .fmList li')]; return { shop: li.length, shopHidden: li.filter((x) => x.classList.contains('hide') || getComputedStyle(x).display === 'none').length, todo: td.length, todoHidden: td.filter((x) => getComputedStyle(x).display === 'none').length,
+  const o = await sr(a.page, (r) => { const li = [...r.querySelectorAll('#fmShop .fmList li')]; const td = [...r.querySelectorAll('#fmTodoBody .fmList li')]; return { shop: li.length, shopHidden: li.filter((x) => x.classList.contains('hide') || getComputedStyle(x).display === 'none').length, todo: td.length, todoHidden: td.filter((x) => getComputedStyle(x).display === 'none').length,
     clear: !!r.querySelector('#fmShop .lnk') && getComputedStyle(r.querySelector('#fmShop .lnk')).display !== 'none', mn: r.querySelector('#fmShop .mn') ? getComputedStyle(r.querySelector('#fmShop .mn')).display : 'none', last: li.length ? Math.round(li[li.length - 1].getBoundingClientRect().height) : 0 }; });
   check('Family phone: every shopping and to-do item is listed (none hidden, no "+N more" on the lists) and "Clear done" stays', o.shop >= 6 && o.shopHidden === 0 && o.todoHidden === 0 && o.mn === 'none' && o.clear, JSON.stringify(o));
   await sr(a.page, (r) => r.querySelectorAll('#fmShop .fmList li')[r.querySelectorAll('#fmShop .fmList li').length - 1].click()); await a.page.waitForTimeout(300);
   const calls = await a.page.evaluate(() => window.__calls.filter((x) => x[0] === 'todo'));
   check('Family phone: the last (13th) shopping item can be ticked', calls.length === 1 && calls[0][1] === 'update_item', JSON.stringify(calls));
-  const cal = (page) => sr(page, (r) => { const ev = [...r.querySelectorAll('#fmCal [data-ev]')], more = r.getElementById('fmCalMore'), b = more.querySelector('button'); return { shown: ev.filter((x) => getComputedStyle(x).display !== 'none').length, total: ev.length, more: getComputedStyle(more).display !== 'none', btn: b ? b.textContent : '', exp: b ? b.getAttribute('aria-expanded') : '', h: b ? Math.round(b.getBoundingClientRect().height) : 0 }; });
+  const cal = (page) => sr(page, (r) => { const ev = [...r.querySelectorAll('#fmComing [data-ev]')], more = r.getElementById('fmComingMore'), b = more.querySelector('button'); return { shown: ev.filter((x) => getComputedStyle(x).display !== 'none').length, total: ev.length, more: getComputedStyle(more).display !== 'none', btn: b ? b.textContent : '', exp: b ? b.getAttribute('aria-expanded') : '', h: b ? Math.round(b.getBoundingClientRect().height) : 0 }; });
   const c0 = await cal(a.page);
-  await sr(a.page, (r) => r.querySelector('#fmCalMore button').click()); await a.page.waitForTimeout(100); const c1 = await cal(a.page);
-  await sr(a.page, (r) => r.querySelector('#fmCalMore button').click()); await a.page.waitForTimeout(100); const c2 = await cal(a.page);
+  await sr(a.page, (r) => r.querySelector('#fmComingMore button').click()); await a.page.waitForTimeout(100); const c1 = await cal(a.page);
+  await sr(a.page, (r) => r.querySelector('#fmComingMore button').click()); await a.page.waitForTimeout(100); const c2 = await cal(a.page);
   check('Family phone: Calendar "+N more" shows the rest when tapped, with a visible "Show less" to collapse again', c0.total > c0.shown && /more/.test(c0.btn) && c1.shown === c1.total && /less/i.test(c1.btn) && c1.exp === 'true' && c2.shown === c0.shown && /more/.test(c2.btn), JSON.stringify([c0, c1, c2]));
+  const ord = await sr(a.page, (r) => { const ids = ['fmToday', 'fmBins', 'fmComing', 'fmShop', 'fmLists'], w = r.host.clientWidth; return ids.map((id) => { const c = r.getElementById(id), b = c.getBoundingClientRect(), inner = [...c.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.hide') && !e.children.length).every((e) => { const q = e.getBoundingClientRect(); return q.right <= b.right + 1 && q.left >= b.left - 1 && q.bottom <= b.bottom + 1; }); return { id, top: Math.round(b.top), h: Math.round(b.height), inside: inner && b.right <= w + 1 }; }); });
+  check('Household phone: one column in order Today, Bins, Coming up, Shopping, To do and Reminders; nothing outside its card', ord.every((x, i) => i === 0 || x.top > ord[i - 1].top) && ord.every((x) => x.inside && x.h > 60), JSON.stringify(ord));
+  const tabs = await sr(a.page, (r) => [...r.querySelectorAll('#fmTabs [role=tab]')].map((b) => Math.round(b.getBoundingClientRect().height)));
+  check('Household phone: the To do and Reminders tabs are 44 px or taller', tabs.length === 2 && tabs.every((h) => h >= 44), tabs);
   check('Family phone: no errors', a.errors.length === 0, a.errors.join(' | ')); await a.page.close();
 }
 

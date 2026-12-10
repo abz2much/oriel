@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { THEMES, themeTokens } from '../src/theme/themes.js';
 import { ROLE, VARIANT, CLASSIC_PAGE } from '../src/theme/tokens.js';
 import { hex, mix, contrast, navFilter } from '../src/theme/colour.js';
-import { STATE, STATE_ON_DARK, STATE_ON_CLASSIC, BIN, LINE, IDLE } from '../src/theme/fixed.js';
+import { STATE, STATE_ON_DARK, STATE_ON_CLASSIC, BIN, LINE, IDLE, SEC } from '../src/theme/fixed.js';
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(THEMES);
 const P = (s) => s.split(',').map(Number);
@@ -55,6 +55,7 @@ function surfaces(v) {
   s['red pill'] = v['bad-bg-2']; s['amber pill'] = v['warn-bg-2'];
   s['dark chip'] = over(s['dark panel'], v['on-dark'], 0.1);
   for (const k in BIN) s['bin ' + k] = hex(BIN[k]);
+  s['countdown pill'] = over(s.glass, v.accent, 0.28); /* Household */
   s.idle = hex(IDLE.bgA); s['idle chip'] = over(s.idle, [255, 255, 255], 0.07); /* the idle clock: dark in every theme; the lightest part of its background is the worst case */
   s['tab bar'] = over(s.page, mix(v['sheet-a'], v['sheet-b'], 0.5), 0.96); /* the phone tab bar: the sheet panel colours at .96 over the page */
   s['sheet tile'] = over(s.sheet, v.glass, 0.55); /* a tile in the phone More sheet */
@@ -99,6 +100,9 @@ function pairs(v, dark, classic, S) {
   IDLE.bars.forEach((c, i) => add(`idle clock: calendar bar ${i + 1}`, hex(c), 1, 'idle chip', 3));
   add('phone tab label (soft)', v.ink, v.soft, 'tab bar', 4.5); add('phone tab label (selected)', v.ink, 1, 'raised', 4.5); add('phone More tile text', v.ink, 1, 'sheet tile', 4.5);
   add('greeting (large)', v.ink, 1, 'page', 3);
+  /* Household: the bin banner, the countdown, today's finished events (faded on purpose, kept readable), the now line's time */
+  add('bin banner text', hex('#2a1704'), 1, 'bin banner', 4.5); add('countdown text', v.ink, 1, 'countdown pill', 4.5);
+  add('finished event (ink 58%)', v.ink, 0.58, 'glass', 3); add('now line time', v.ink, 1, 'raised', 4.5); /* the line itself is graph line 2 on glass (3:1) */
   /* navigation: the rail, and the phone bar's labels over every possible card (inactive labels at the theme's soft value, the active one in full ink on the bubble) */
   add('rail label (74%)', v['rail-ink'], 0.74, 'rail', 4.5); add('rail label, active', v['chip-ink'], 1, 'chip', 4.5); add('rail chip against the rail (shape)', v.chip, 1, 'rail', 3);
   Object.keys(S).filter((k) => k.startsWith('bar over ')).forEach((k) => {
@@ -119,6 +123,7 @@ let md = '# Oriel contrast report\n\nTargets: 4.5:1 body text, 3:1 large text an
 let fails = 0;
 for (const id of ids) {
   const { v, dark, classic } = values(id), s = surfaces(v);
+  s['bin banner'] = hex((dark ? SEC.dark : SEC.light).amber); /* Household: the bin banner is Security's amber */
   const rows = pairs(v, dark, classic, s).map(([label, fg, a, surf, target]) => {
     const r = contrast(over(s[surf], fg, a), s[surf]);
     return { label, surf, r, target, ok: r >= target };

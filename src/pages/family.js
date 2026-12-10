@@ -56,10 +56,10 @@ const CSS = `
 #fmLine .it b{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fmLine .it small{display:block;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fmLine .it .d{position:absolute;left:-20px;top:5px}
-#fmLine .it.past{opacity:.5}
+#fmLine .it.past{opacity:.58}
 #fmNow{position:relative;height:2px;margin:2px 0 2px -20px;border-radius:1px}
 #fmNow::before{content:"";position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:4px;background:inherit}
-#fmNow span{position:absolute;right:0;top:-10px;font-size:12px;font-weight:500;padding:0 6px;border-radius:8px;background:rgb(var(--oriel-raised,var(--oriel-glass)))}
+#fmNow span{position:absolute;right:0;top:-10px;font-size:12px;font-weight:500;padding:0 6px;border-radius:8px;color:rgb(var(--oriel-ink));background:rgb(var(--oriel-raised,var(--oriel-glass)));box-shadow:inset 0 0 0 1.5px currentColor}
 #fmBins{flex:none;height:236px}
 #fmBinArt{display:flex;gap:16px;align-items:flex-end;justify-content:center;flex:1;min-height:0;padding-top:6px;flex-wrap:wrap}
 #fmBinArt .bin{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;text-align:center;min-width:0;cursor:pointer}
@@ -86,7 +86,7 @@ const CSS = `
 #fmLists.tabs .lb .hd{display:none}
 #fmTabs{display:flex;gap:6px;background:rgba(var(--oriel-glass),.3);border-radius:22px;padding:4px;flex:none;margin-bottom:4px}
 #fmTabs.hide{display:none}
-#fmTabs button{flex:1;min-height:40px;border:0;border-radius:18px;background:none;color:rgb(var(--oriel-ink));font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fmTabs button{flex:1;min-height:44px;border:0;border-radius:18px;background:none;color:rgb(var(--oriel-ink));font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fmTabs button[aria-selected=true]{background:rgba(var(--oriel-glass),.85)}
 #fmRemBody .nvRr{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0;border-top:1px solid rgba(var(--oriel-ink),.14);border-bottom:0;font-size:14px}
 #fmRemBody .nvRr small{font-size:14px;color:rgb(var(--oriel-ink));white-space:nowrap}
@@ -298,7 +298,7 @@ const FamilyExt = {
       if (fm.cal.failed && fm.cal.failed.all) line.innerHTML = `<div class="empty">${esc(S.calendar_unavailable)}</div>`;
       else if (fm.cal.data) {
         const { items, nowAt } = todayTimeline(evs, now);
-        const nowEl = () => { const n = document.createElement('div'); n.id = 'fmNow'; n.style.background = LINE[this._dark ? 'dark' : this._classic ? 'classic' : 'light'][1]; n.innerHTML = '<span></span>'; n.firstChild.textContent = this._fmTime(now); n.firstChild.style.color = n.style.background; return n; };
+        const nowEl = () => { const n = document.createElement('div'); n.id = 'fmNow'; n.style.background = LINE[this._dark ? 'dark' : this._classic ? 'classic' : 'light'][1]; n.innerHTML = '<span></span>'; n.firstChild.textContent = this._fmTime(now); return n; };
         items.forEach(({ e, past }, i) => {
           if (i === nowAt) line.appendChild(nowEl());
           const it = document.createElement('div'); it.className = 'it' + (past ? ' past' : ''); it.dataset.ev = '1';

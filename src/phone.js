@@ -108,9 +108,9 @@ const PHONE_CSS = `
 #wrap.phone #clDials.n4 .mid{padding-bottom:8%} #wrap.phone #clDials.n4 .mid .clbl{display:block} #wrap.phone #clDials.n4 .mid .ctgt{font-size:44px}
 #wrap.phone #clFoot{flex-wrap:wrap}
 #wrap.phone #clRl{overflow:visible;flex:none}
-/* Family */
-#wrap.phone #fmCal .ch,#wrap.phone #fmCal .cs .none{display:none}
-#wrap.phone #fmBinRows{gap:8px} #wrap.phone #fmBinRows .bn{min-width:0;flex:1 1 0;padding:10px 8px} #wrap.phone #fmBinRows .bn .dy{font-size:17px;overflow-wrap:normal;white-space:nowrap}
+/* Household */
+#wrap.phone #fmBins,#wrap.phone #fmLists{height:auto}
+#wrap.phone #fmBinArt{padding:6px 0 4px}
 /* Living room */
 #wrap.phone #lrScroll{position:static;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:0;overflow:visible;justify-content:flex-start}
 #wrap.phone #lrScroll .lrc,#wrap.phone #lrBand,#wrap.phone #lrBd,#wrap.phone #lrTop{display:contents}

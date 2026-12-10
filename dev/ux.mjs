@@ -233,9 +233,9 @@ for (const touch of [true, false]) {
 {
   const { page } = await open(base);
   await go(page, 'family'); await page.waitForTimeout(500);
-  const r = await page.evaluate(() => { const e = document.querySelector('oriel-shell'), fm = e._fm, r = e.shadowRoot; return { next: fm.bs.next, labels: fm.bins.map((b) => b.label || e.name(b.entity)), dom: [...r.querySelectorAll('#fmBinRows .bn .nm span:last-child')].map((s) => s.textContent) }; });
+  const r = await page.evaluate(() => { const e = document.querySelector('oriel-shell'), fm = e._fm, r = e.shadowRoot; return { next: fm.bs.next, labels: fm.bins.map((b) => b.label || e.name(b.entity)), dom: [...r.querySelectorAll('#fmBinArt .bin .nm span:last-child, #fmBinArt .bn .nm span:last-child')].map((s) => s.textContent) }; });
   const want = r.labels.map((l, i) => [l, r.next[i] < 0 || r.next[i] == null ? 1e9 : r.next[i]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
-  check('Household bins: tiles in collection order, soonest first', JSON.stringify(r.dom) === JSON.stringify(want), JSON.stringify(r));
+  check('Household bins: drawn in collection order, soonest first', JSON.stringify(r.dom) === JSON.stringify(want), JSON.stringify(r));
   await page.close();
 }
 
