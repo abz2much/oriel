@@ -60,6 +60,8 @@ try { execFileSync(process.execPath, ['dev/living.mjs'], { encoding: 'utf8' }); 
 ok('Living room page checks pass (dev/living.mjs)');
 try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security logic checks (dev/security-data.mjs)'); }
 try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
+try { execFileSync(process.execPath, ['dev/family-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household logic checks (dev/family-data.mjs)'); }
+ok('Household logic checks pass (dev/family-data.mjs)');
 ok('Climate page checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone layout checks'); }

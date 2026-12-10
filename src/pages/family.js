@@ -9,6 +9,7 @@ import { isEnt, esc, icon, pad } from '../util.js';
 import { BIN, LINE, IDLE } from '../theme/fixed.js';
 import { isHex, lum, hex } from '../theme/colour.js';
 import { CARDS_CSS, layoutCols, fitRows, capRows } from './cards.js';
+import { parseEvent, spanOf, day0, dayIdx } from './family-data.js';
 
 const CAL_MS = 10 * 60000, DAY = 86400000;
 const CU_MS = 5 * 60000, CU_LIST = 7, CU_LOOK = 14, CU_GAP = 16, CU_COL = 692; /* Coming up on Home: refresh every 5 minutes; list 7 days, look 14 days ahead for the empty message */
@@ -63,23 +64,6 @@ const HTML = () => `<div class="pgc" id="fmWrap"><div class="cols">
     <section id="fmRem" class="card glass"><h3>${esc(S.reminders)}</h3><div class="sm soft sub">${esc(S.from_nova)}</div><div class="fit" id="fmRemBody"></div><div class="more soft hide" id="fmRemMore"></div></section></div>
 </div></div>`;
 
-const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const dayIdx = (d, base) => Math.round((day0(d) - base) / DAY);
-const localDate = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s); };
-/* a calendar API event -> { allDay, start, end (exclusive for all-day), title } */
-export function parseEvent(ev) {
-  const raw = (v) => (v && typeof v === 'object' ? v.dateTime || v.date : v);
-  const a = raw(ev.start), b = raw(ev.end); if (!a) return null;
-  const allDay = (ev.start && typeof ev.start === 'object' && !!ev.start.date && !ev.start.dateTime) || (typeof a === 'string' && a.length === 10);
-  const start = allDay ? localDate(a) : new Date(a), end = b ? (allDay ? localDate(b) : new Date(b)) : start;
-  if (isNaN(start)) return null;
-  return { allDay, start, end: isNaN(end) ? start : end, title: String(ev.summary || '') };
-}
-/* day indexes (0 = today) an event covers; all-day ends are exclusive */
-export function spanOf(e, base) {
-  const s = dayIdx(e.start, base); let en = e.allDay ? dayIdx(e.end, base) - 1 : dayIdx(new Date(e.end - (e.end > e.start ? 1 : 0)), base);
-  if (en < s) en = s; return [s, en];
-}
 const fetchCal = (self, id, a, b) => self._h.callApi('GET', 'calendars/' + id + '?start=' + encodeURIComponent(a.toISOString()) + '&end=' + encodeURIComponent(b.toISOString()));
 
 const FamilyExt = {

@@ -781,6 +781,9 @@ Object.assign(S, {
 Object.assign(S, {
   page_climate: 'Climate',
   page_family: 'Household',
+  fm_in_m: 'in {m} min', fm_in_h: 'in {h} h', fm_in_hm: 'in {h} h {m} min', fm_countdown: '{title} {in}',
+  fm_bin_tonight: '{b} out tonight', fm_bin_today: '{b} out today', and_word: 'and',
+  fm_cal_failed: '{n} not available', coming_up_7: '7 days', fm_tab_todo: 'To do · {n}', fm_tab_rem: 'Reminders · {n}',
 
   // climate: weather
   feels_like: 'Feels like {t}°',
