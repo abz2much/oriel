@@ -425,7 +425,7 @@ for (const n of [1, 2, 4]) {
   const spy = (page) => page.evaluate(() => { window.__push = []; window.__loc = 0; history.pushState = (a, b, u) => { window.__push.push(u); }; /* recorded only: the blank test page cannot change its URL */ window.addEventListener('location-changed', () => { window.__loc++; }); });
   /* no updates waiting: the headline pill is a plain label, not a button */
   { const { page, errors } = await open(sysCfg, { 'update.some_addon': { entity_id: 'update.some_addon', state: 'off', attributes: {} } }); await go(page, 'system');
-    const n = await sr(page, (r) => ({ btn: !!r.getElementById('syUpBtn'), txt: r.querySelector('#syHealth .pill') && r.querySelector('#syHealth .pill').textContent }));
+    const n = await sr(page, (r) => ({ btn: !!r.getElementById('syUpBtn'), txt: r.querySelector('#syUpdR b') && r.querySelector('#syUpdR b').textContent }));
     check('System: with no updates waiting there is no Update button', !n.btn && n.txt !== 'Update', JSON.stringify(n)); check('System (no updates): no page errors', errors.length === 0, errors.join(' | ')); await page.close(); }
   /* updates waiting */
   { const { page, errors } = await open(sysCfg); await go(page, 'system'); await spy(page);
