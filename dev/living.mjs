@@ -324,6 +324,68 @@ const measure = async (page, scope, TEXT) => {
   check(`contrast in all ${Object.keys(THEMES).length} themes: text 4.5:1, big text 3:1`, low.length === 0, low);
 }
 
+// ---- wide screens: the canvas widens past 1280 (a 16:10 tablet with Home Assistant's header shows about 1376), and the cards fill it
+{
+  const wide = () => { const c = base(); c.living.tv.inputs = [1, 2, 3, 4].map((i) => ({ label: 'HDMI ' + i, script: 'script.tv_hdmi_' + i, source: 'HDMI ' + i }));
+    c.living.movie_mode = { flag: 'input_boolean.movie_mode', start: 'script.movie_on', stop: 'script.movie_off' }; return c; };
+  const edges = (page) => sr(page, (r) => { const b = (s) => { const e = r.querySelector(s); if (!e || !e.getClientRects().length) return null; const x = e.getBoundingClientRect(); return { l: Math.round(x.left), t: Math.round(x.top), r: Math.round(x.right), b: Math.round(x.bottom), h: Math.round(x.height) }; };
+    const tiles = [...r.querySelectorAll('#lrAg .at')].map((e) => e.getBoundingClientRect()), btns = [...r.querySelectorAll('#lrRbtn button')].map((e) => e.getBoundingClientRect());
+    return { band: b('#lrBand'), watch: b('#lrWatch'), ctl: b('#lrControl'), hdmi: b('#lrHdRow'), sound: b('#lrSound'), dpad: b('#lrDpad .round'),
+      tileB: tiles.length ? Math.round(Math.max(...tiles.map((x) => x.bottom))) : null, tileH: tiles.length ? Math.round(tiles[0].height) : null,
+      btnB: btns.length ? Math.round(Math.max(...btns.map((x) => x.bottom))) : null, btnH: btns.length ? Math.round(Math.max(...btns.map((x) => x.height))) : null }; });
+  for (const w of [1376, 1700]) {
+    const { page, errors } = await open(wide(), {}, { w });
+    const g = await edges(page);
+    check(`wide ${w}: the room band reaches the right edge, level with the Remote card`, g.band.l === 100 && Math.abs(g.band.r - g.ctl.r) <= 2 && Math.abs(g.ctl.r - (w - 24)) <= 2, g);
+    check(`wide ${w}: Watch takes the spare width, 12 px from Remote`, g.watch.l === 100 && Math.abs(g.ctl.l - g.watch.r - 12) <= 2 && g.ctl.r - g.ctl.l === 432, g);
+    check(`wide ${w}: the app tiles fill Watch down to the HDMI row`, g.hdmi.t - g.tileB <= 14 && g.tileH <= 136, g);
+    check(`wide ${w}: the remote fills Remote down to the speaker card`, g.sound.t - g.btnB <= 20 /* the 72 px cap leaves a few px */ && g.btnH <= 72 && g.dpad.h === 72, g);
+    const ins = await sr(page, (r) => [...r.querySelectorAll('#lrBand *, #lrWatch *, #lrControl *')].filter((e) => {
+      if (e.closest('svg') || e.closest('.hide') || !e.getClientRects().length) return false;
+      const b = e.getBoundingClientRect(), card = e.closest('.abs').getBoundingClientRect();
+      return b.width && (b.right > card.right + 1 || b.bottom > card.bottom + 1 || b.left < card.left - 1);
+    }).map((e) => e.id || e.className).slice(0, 5));
+    check(`wide ${w}: nothing sticks out of its card; no errors`, ins.length === 0 && errors.length === 0, ins.concat(errors));
+    for (const id of ['lrDoors', 'lrBlindsPop', 'lrPanel', 'lrNp']) {
+      await sr(page, (r, id) => r.getElementById(id).classList.add('show'), id);
+      const p = await sr(page, (r, id) => { const o = r.getElementById(id).getBoundingClientRect(), n = r.querySelector('#' + id + ' .pn').getBoundingClientRect(); return { l: Math.round(o.left), r: Math.round(o.right), t: Math.round(o.top), b: Math.round(o.bottom), mid: Math.round((n.left + n.right) / 2) }; }, id);
+      check(`wide ${w}: the ${id} pop-up dims the whole screen and sits in the middle`, p.l === 0 && p.r === w && p.t === 0 && p.b === 800 && Math.abs(p.mid - w / 2) <= 2, p);
+      await sr(page, (r, id) => r.getElementById(id).classList.remove('show'), id);
+    }
+    await page.close();
+  }
+  { // with no speaker the remote buttons keep their size
+    const c = wide(); delete c.living.speaker;
+    const { page } = await open(c, {}, { w: 1376 }); const g = await edges(page);
+    check('wide, no speaker: the remote buttons stay at most 72 px tall', g.btnH <= 72 && g.dpad.h === 72 && !g.sound, g); await page.close();
+  }
+  { // with no remote the speaker card stays at the bottom of its card
+    const c = wide(); c.living.streamers.devices.forEach((d) => delete d.remote);
+    const { page } = await open(c, {}, { w: 1376 }); const g = await edges(page);
+    check('wide, no remote: the speaker card stays at the bottom', Math.abs(g.ctl.b - g.sound.b - 14) <= 2, g); await page.close();
+  }
+  { // with nothing to watch the Remote card stays on the left
+    const c = wide(); delete c.living.tv; delete c.living.streamers; c.living.apps = []; delete c.living.movie_mode;
+    const { page } = await open(c, {}, { w: 1376 }); const g = await edges(page);
+    check('wide, no Watch: the speaker card sits on the left, the band still fills', !g.watch && g.ctl.l === 100 && Math.abs(g.band.r - (1376 - 24)) <= 2, g); await page.close();
+  }
+  { // with no Remote card Watch takes the whole row
+    const c = wide(); c.living.streamers.devices.forEach((d) => delete d.remote); delete c.living.speaker;
+    const { page } = await open(c, {}, { w: 1376 }); const g = await edges(page);
+    check('wide, no Remote card: Watch fills the row', !g.ctl && g.watch.l === 100 && Math.abs(g.watch.r - (1376 - 24)) <= 2, g); await page.close();
+  }
+  { // the phone keeps its own sizes
+    const { page } = await open(wide(), {}, { w: 390, h: 844 }); const g = await edges(page);
+    check('phone: app tiles 96 px, remote buttons 56 px, d-pad 64 px (unchanged)', g.tileH === 96 && g.btnH === 56 && g.dpad.h === 64, g); await page.close();
+  }
+  { // the vacuum confirm dims the whole screen too
+    const { page } = await open(wide(), {}, { w: 1376, page: 'vacuum' });
+    await sr(page, (r) => r.getElementById('vcConf').classList.add('show'));
+    const p = await sr(page, (r) => { const o = r.getElementById('vcConf').getBoundingClientRect(), n = r.querySelector('#vcConf .pn').getBoundingClientRect(); return { l: Math.round(o.left), r: Math.round(o.right), mid: Math.round((n.left + n.right) / 2) }; });
+    check('wide 1376: the vacuum confirm dims the whole screen and sits in the middle', p.l === 0 && p.r === 1376 && Math.abs(p.mid - 688) <= 2, p); await page.close();
+  }
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));

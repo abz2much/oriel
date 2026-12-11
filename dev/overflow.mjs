@@ -19,7 +19,7 @@ Object.assign(cfg.energy.today, { house_use: 'sensor.house_use_today', battery_c
 const TODAY_STATES = { 'sensor.house_use_today': { entity_id: 'sensor.house_use_today', state: '11.2', attributes: { unit_of_measurement: 'kWh', device_class: 'energy' } },
   'sensor.battery_charged_today': { entity_id: 'sensor.battery_charged_today', state: '9.4', attributes: { unit_of_measurement: 'kWh', device_class: 'energy' } } };
 cfg.energy.pv_strings = [{ name: 'PV1', entity: 'sensor.pv_east_power', panels: 8 }, { name: 'PV2', entity: 'sensor.pv_west_power', panels: 4 }];
-const PAGES = (process.env.PAGES || 'energy,vacuum,system,living').split(','), SIZES = [[1024, 768], [1180, 820], [1280, 800], [1366, 1024], [1920, 1200]];
+const PAGES = (process.env.PAGES || 'energy,vacuum,system,living,family').split(','), SIZES = [[1024, 768], [1180, 820], [1280, 800], [1366, 1024], [1920, 1200]];
 const ZOOMS = process.env.TEXT_ZOOM ? [+process.env.TEXT_ZOOM] : [1, 1.25], MINF = +(process.env.MIN_FONT || 0), LIST = !!process.env.LIST;
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x || '']);
 const browser = await chromium.launch();

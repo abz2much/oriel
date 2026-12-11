@@ -108,7 +108,7 @@ const CSS = `
 #vcMenu .stp button{width:52px;text-align:center;padding:0;font-size:22px}
 #vcMenu .stp span{flex:1;text-align:center;font-size:14px;min-width:70px}
 #vcMenu .hd{font-size:12px;padding:6px 14px 2px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
-#vcConf{position:absolute;left:0;top:0;width:1280px;height:800px;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:20}
+#vcConf{position:absolute;left:calc(0px - var(--dx,0px));top:0;width:calc(1280px + 2 * var(--dx,0px));height:800px;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:20}
 #vcConf.show{display:flex}
 #vcConf .pn{width:460px;padding:24px;border-radius:28px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.97),rgba(var(--oriel-sheet-b),.97));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5);color:rgb(var(--oriel-ink))}
 #vcConf h3{margin:0 0 6px;font-weight:400;font-size:22px}

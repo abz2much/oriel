@@ -56,12 +56,12 @@ const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 
   await go(page, 'family');
   const api = await page.evaluate(() => window.__api);
   check('calendar: REST calendars/<entity>?start=&end= for each calendar and bin (6 on Family, 3 more from the Home Coming up card), no raw "+"', api.length === 9 && api.every((u) => /^calendars\/calendar\.[a-z_]+\?start=[^&+]+&end=[^&+]+$/.test(u)), api.length + ' requests');
-  const fam = await sr(page, (r) => ({ ev: r.querySelectorAll('#fmCal .ev').length, none: r.querySelectorAll('#fmCal .none').length, allday: [...r.querySelectorAll('#fmCal .ev')].filter((e) => /All day/.test(e.textContent)).length, bins: r.querySelectorAll('#fmBins .bn').length, soon: r.querySelector('#fmBins .bn.soon .dy').textContent, rem: r.querySelectorAll('#fmRem .nvRr').length }));
-  check('family: events listed, all-day marked, tomorrow bin says "Tomorrow", Nova off → no reminders card', fam.ev >= 7 && fam.allday >= 3 && fam.bins === 3 && /Tomorrow/.test(fam.soon) && fam.rem === 0, JSON.stringify(fam));
+  const fam = await sr(page, (r) => ({ ev: r.querySelectorAll('#fmComing .ev').length, today: r.querySelectorAll('#fmLine .it').length, allday: [...r.querySelectorAll('#fmComing .ev, #fmLine .it')].filter((e) => /All day/.test(e.textContent)).length, bins: r.querySelectorAll('#fmBinArt .bin').length, soon: r.querySelector('#fmBinArt .bin.due .dy').textContent, rem: r.querySelectorAll('#fmRemList .nvRr').length }));
+  check('family: events listed, all-day marked, tomorrow bin says "Tomorrow", Nova off → no reminders', fam.ev + fam.today >= 8 && fam.allday >= 3 && fam.bins === 3 && /Tomorrow/.test(fam.soon) && fam.rem === 0, JSON.stringify(fam));
   // rows are never cut: with 15 items some are left out and "+ N more" says how many
   const cut = await sr(page, (r) => {
     const out = {};
-    for (const id of ['fmShop', 'fmCal', 'fmTodo']) {
+    for (const id of ['fmShop', 'fmComing', 'fmTodoBody']) {
       const card = r.getElementById(id), box = card.querySelector('.fit'), b = box.getBoundingClientRect();
       const rows = [...box.querySelectorAll('li, [data-ev]')].filter((x) => !x.classList.contains('hide'));
       out[id] = { rows: rows.length, cut: rows.filter((x) => x.getBoundingClientRect().bottom > b.bottom + 1).length, more: (card.querySelector('.mn, .more') || {}).textContent };
@@ -76,7 +76,7 @@ const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 
   await sr(page, (r) => r.querySelector('#fmShop .lnk').click());
   const todo = await page.evaluate(() => window.__calls.filter((c) => c[0] === 'todo').map((c) => c[1] + ':' + c[2].entity_id));
   check('shopping card: add_item, update_item, remove_completed_items on the shopping list', todo.join() === 'add_item:todo.shopping,update_item:todo.shopping,remove_completed_items:todo.shopping', todo.join());
-  await sr(page, (r) => r.querySelector('#fmTodo .fmList li').click());
+  await sr(page, (r) => r.querySelector('#fmTodoBody .fmList li').click());
   const t2 = await page.evaluate(() => window.__calls.filter((c) => c[0] === 'todo' && c[2].entity_id === 'todo.chores').length);
   check('the second to-do card acts on its own list', t2 === 1);
   // the Home pop-up still works, on the same controller
@@ -94,13 +94,13 @@ const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 
   await page.close();
 }
 
-// ---- Bin tiles scale from one to four bins without overflowing the card
+// ---- Bin drawings: one to four bins, one row, inside the card
 for (const n of [1, 2, 4]) {
   const cfg = structuredClone(full); cfg.family.bins = full.family.bins.concat([{ entity: 'calendar.bin_black', label: 'Glass', colour: '#3366cc' }]).slice(0, n);
   if (n === 2) cfg.family.bins = cfg.family.bins.slice(0, 2);
   const { page } = await open(cfg); await go(page, 'family');
-  const r = await sr(page, (rt) => { const card = rt.getElementById('fmBins').getBoundingClientRect(), t = [...rt.querySelectorAll('#fmBinRows .bn')].map((x) => x.getBoundingClientRect()); return { n: t.length, inside: t.every((b) => b.bottom <= card.bottom + 1 && b.right <= card.right + 1 && b.left >= card.left - 1), rows: new Set(t.map((b) => Math.round(b.top))).size }; });
-  check(`bins: ${n} bin${n > 1 ? 's' : ''} → ${n} tiles, inside the card` + (n === 4 ? ', two rows' : ', one row'), r.n === n && r.inside && r.rows === (n === 4 ? 2 : 1), JSON.stringify(r));
+  const r = await sr(page, (rt) => { const card = rt.getElementById('fmBins').getBoundingClientRect(), t = [...rt.querySelectorAll('#fmBinArt .bin .dy')].map((x) => x.getBoundingClientRect()); return { n: t.length, inside: t.every((b) => b.bottom <= card.bottom + 1 && b.right <= card.right + 1 && b.left >= card.left - 1), rows: new Set(t.map((b) => Math.round(b.top))).size }; });
+  check(`bins: ${n} bin${n > 1 ? 's' : ''} → ${n} drawn, inside the card, one row`, r.n === n && r.inside && r.rows === 1, JSON.stringify(r));
   await page.close();
 }
 
@@ -113,7 +113,7 @@ for (const n of [1, 2, 4]) {
   cfg.family.bins.push({ entity: 'calendar.glass_collection', label: 'Glass' });
   const { page, errors } = await open(cfg);
   await go(page, 'family');
-  const rem = await sr(page, (r) => r.querySelectorAll('#fmRem .nvRr').length);
+  const rem = await sr(page, (r) => r.querySelectorAll('#fmRemList .nvRr').length);
   check('family: Nova reminders card shows the Nova sensor\'s reminders', rem === 2, 'rows ' + rem);
   await go(page, 'system');
   const dbg = await sr(page, (r) => r.getElementById('syDbgL').textContent);

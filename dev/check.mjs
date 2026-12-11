@@ -11,7 +11,7 @@
    9. the sliding indicator and the card fade (dev/nav-motion.mjs), and auto rotation (dev/auto-rotate.mjs)
    9b. the full screen button hides and shows Home Assistant's header and sidebar in a fake Home Assistant page (dev/fullscreen.mjs)
    10. every theme passes contrast (dev/contrast.mjs), the navigation glass included
-   11. no text outside its box or clipped on Energy, Vacuum and System at five tablet sizes, at normal and 25% larger text (dev/overflow.mjs)
+   11. no text outside its box or clipped on Energy, Vacuum, System, Living room and Household at five tablet sizes, at normal and 25% larger text (dev/overflow.mjs)
    12. a config that still says page_style: scene (retired in 0.8.0) loads the classic pages (dev/no-scene.mjs)
    13. the UX review checks (dev/ux.mjs)
    14. the Home house drawing's geometry (dev/house-geom.mjs) and the drawing on the card (dev/house.mjs) */
@@ -53,6 +53,8 @@ ok('Climate logic checks pass');
 
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
+try { execFileSync(process.execPath, ['dev/family.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household page checks (dev/family.mjs)'); }
+ok('Household page checks pass (dev/family.mjs)');
 try { execFileSync(process.execPath, ['dev/climate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate page checks (dev/climate.mjs)'); }
 try { execFileSync(process.execPath, ['dev/living-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room logic checks (dev/living-data.mjs)'); }
 ok('Living room logic checks pass (dev/living-data.mjs)');
@@ -60,6 +62,8 @@ try { execFileSync(process.execPath, ['dev/living.mjs'], { encoding: 'utf8' }); 
 ok('Living room page checks pass (dev/living.mjs)');
 try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security logic checks (dev/security-data.mjs)'); }
 try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
+try { execFileSync(process.execPath, ['dev/family-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household logic checks (dev/family-data.mjs)'); }
+ok('Household logic checks pass (dev/family-data.mjs)');
 ok('Climate page checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone layout checks'); }
@@ -87,7 +91,7 @@ try { execFileSync(process.execPath, ['dev/contrast.mjs'], { encoding: 'utf8' })
 ok('contrast: every theme passes on every surface, the rail and the phone bar (over any card) included');
 
 try { execFileSync(process.execPath, ['dev/overflow.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('text overflow checks (dev/overflow.mjs)'); }
-ok('no text outside its box or clipped on Energy, Vacuum and System at 1024x768, 1180x820, 1280x800, 1366x1024 and 1920x1200, at normal and 25% larger text');
+ok('no text outside its box or clipped on Energy, Vacuum, System, Living room and Household at 1024x768, 1180x820, 1280x800, 1366x1024 and 1920x1200, at normal and 25% larger text');
 
 try { execFileSync(process.execPath, ['dev/energy-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy logic checks (dev/energy-data.mjs)'); }
 ok('Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting');

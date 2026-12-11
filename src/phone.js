@@ -108,9 +108,9 @@ const PHONE_CSS = `
 #wrap.phone #clDials.n4 .mid{padding-bottom:8%} #wrap.phone #clDials.n4 .mid .clbl{display:block} #wrap.phone #clDials.n4 .mid .ctgt{font-size:44px}
 #wrap.phone #clFoot{flex-wrap:wrap}
 #wrap.phone #clRl{overflow:visible;flex:none}
-/* Family */
-#wrap.phone #fmCal .ch,#wrap.phone #fmCal .cs .none{display:none}
-#wrap.phone #fmBinRows{gap:8px} #wrap.phone #fmBinRows .bn{min-width:0;flex:1 1 0;padding:10px 8px} #wrap.phone #fmBinRows .bn .dy{font-size:17px;overflow-wrap:normal;white-space:nowrap}
+/* Household */
+#wrap.phone #fmBins,#wrap.phone #fmLists{height:auto}
+#wrap.phone #fmBinArt{padding:6px 0 4px}
 /* Living room */
 #wrap.phone #lrScroll{position:static;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:0;overflow:visible;justify-content:flex-start}
 #wrap.phone #lrScroll .lrc,#wrap.phone #lrBand,#wrap.phone #lrBd,#wrap.phone #lrTop{display:contents}
@@ -126,7 +126,8 @@ const PHONE_CSS = `
 #wrap.phone #lrLrow{order:3;flex-direction:column} #wrap.phone #lrLrow.hide{display:none}
 #wrap.phone #lrLgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} #wrap.phone .lt{min-height:56px} #wrap.phone #lrAllOff{min-height:48px;justify-content:center}
 #wrap.phone #lrWatch{order:4;height:auto;padding:14px} #wrap.phone #lrControl{order:5;height:auto;padding:14px}
-#wrap.phone #lrAg{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;flex:none}
+#wrap.phone #lrAg{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:96px;overflow:visible;flex:none}
+#wrap.phone #lrDpad{grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px)} #wrap.phone #lrDpad .round{width:64px;height:64px} #wrap.phone #lrRbtn{grid-auto-rows:auto} #wrap.phone #lrRemote{flex:none} /* the phone keeps its own sizes */
 #wrap.phone .hdmi{flex-wrap:wrap} #wrap.phone .hdmi button{flex:1 1 22%;min-width:64px}
 #wrap.phone #lrNow{gap:10px;padding:8px 10px} #wrap.phone #lrAp{width:44px;height:44px}
 #wrap.phone #lrRemote{flex-direction:column;align-items:center} #wrap.phone #lrRbtn{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))} #wrap.phone #lrSound{margin-top:0}
