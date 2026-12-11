@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
+A new System page, built to check everything is OK at a glance.
+
 ### Changed
 - **System: a new layout, built to check at a glance.** A headline says "All good" or how many things need you, and lists them: updates, stale backups, a connection down or not reporting, the host running high, low batteries, Nova offline. In the middle, a drawing of your server on a ring with lines to each connection, the backups and Nova, green when OK and amber with a cross when not; the lines flow gently and stay still with reduced motion. Tap a thing to open it; Nova opens the Nova page.
 - **System: Nova's details moved to the Nova page**, low batteries to the Tablet card, and the unavailable count to the Home Assistant card, in grey.
