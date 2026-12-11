@@ -172,6 +172,28 @@ const tapThing = (page, name) => sr(page, (r, n) => { const g = [...r.querySelec
   await a.page.close(); await b.page.close();
 }
 
+// ---- phone (390 × 844): one column in order, the drawing fits the width, no sideways scroll
+{
+  const { page, errors } = await open(cfgWith(HUBS), { w: 390, h: 844, states: WELL });
+  const o = await sr(page, (r) => {
+    const ids = ['syHead', 'syArt', 'syHA', 'syHost', 'syTab', 'syDbg'], vis = (e) => !!e && !e.closest('.hide') && e.getClientRects().length > 0;
+    const tops = ids.filter((id) => vis(r.getElementById(id))).map((id) => [id, r.getElementById(id).getBoundingClientRect().top]);
+    const art = r.getElementById('syArt').getBoundingClientRect(), wrap = r.getElementById('wrap');
+    return { phone: wrap.classList.contains('phone'), order: tops.slice().sort((a, b) => a[1] - b[1]).map((x) => x[0]), shown: tops.map((x) => x[0]), artW: art.width, artL: art.left, artR: art.right,
+      scroll: Math.max(document.scrollingElement.scrollWidth, wrap.scrollWidth), tab: r.querySelector('#syTab [data-t="tab"]').textContent };
+  });
+  check('phone: the System cards are one column in order (headline, drawing, Home Assistant, Host, Tablet, Debug)', o.phone && JSON.stringify(o.order) === JSON.stringify(o.shown) && o.shown.length === 6, o);
+  check('phone: the drawing fits the width', o.artW > 300 && o.artL >= 0 && o.artR <= 390.5, o);
+  check('phone: no sideways scroll', o.scroll <= 390, o.scroll);
+  const pills = await sr(page, (r) => [...r.querySelectorAll('#syArt .syThing')].map((g) => { const b = g.querySelector('.syPB').getBoundingClientRect(), t = g.querySelector('.syPill').getBoundingClientRect(); return t.left >= b.left - 0.5 && t.right <= b.right + 0.5; }));
+  check('phone: each pill\'s text fits inside its pill', pills.length > 0 && pills.every(Boolean), pills);
+  const fs = await sr(page, (r) => parseFloat(getComputedStyle(r.getElementById('syHeadT')).fontSize));
+  check('phone: the headline is smaller than on the tablet', fs <= 30, fs);
+  check('phone: the Tablet card is "This device"', o.tab === 'This device', o.tab);
+  check('no page errors (phone)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
 console.log(`${results.length - failed}/${results.length} passed`);

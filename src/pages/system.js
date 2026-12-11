@@ -36,7 +36,7 @@ const CSS = `
 #pgSystem .row>span{color:rgba(var(--oriel-ink),.68);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pgSystem .row>b{font-weight:500;white-space:nowrap}
 #pgSystem .tap{cursor:pointer}
-#pgSystem .cap{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin:14px 0 4px}
+#pgSystem .cap{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin:14px 0 4px}
 #pgSystem .pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:500;background:rgba(var(--oriel-glass),.6);white-space:nowrap}
 #pgSystem .pill.warn{background:rgb(var(--oriel-warn-bg-2));color:rgb(var(--oriel-warn-ink))}
 #pgSystem button.pill{border:0;font-family:inherit;cursor:pointer;position:relative;color:inherit}
@@ -217,15 +217,18 @@ const SystemExt = {
   _syDraw(rows, anyBad) {
     const pal = sysPalette(this._c.general && this._c.general.theme), pts = slots(rows.length), end = { x: CX, y: CY - 70 };
     const lines = rows.map((r, k) => `<g class="syL" data-i="${r.more ? 'm' : r.i}">${lineSvg({ x: pts[k].x, y: pts[k].y - 20 }, end, !r.more && r.bad)}</g>`).join('');
+    /* names and pills under each thing; on a phone the drawing is scaled down, so they are drawn 1.65 times larger (12 px or more at 360 px wide) to stay readable */
+    const k = this._phone ? 1.65 : 1;
     const label = (r, p) => {
-      const w = Math.max(60, String(r.pill).length * 7.2 + 26), y = p.y + 32;
-      return `<text class="syName" x="${p.x}" y="${y}" text-anchor="middle">${xesc(r.name)}</text><rect class="syPB" x="${(p.x - w / 2).toFixed(1)}" y="${y + 8}" width="${w.toFixed(1)}" height="26" rx="13"/>`
-        + `<text class="syPill" x="${p.x}" y="${y + 26}" text-anchor="middle">${xesc(r.pill)}</text>${r.next ? `<text class="syNext" x="${p.x}" y="${y + 50}" text-anchor="middle">${xesc(r.next)}</text>` : ''}`;
+      const w = Math.max(60, String(r.pill).length * 7.2 * k + 26 * k), nw = String(r.name).length * 8 * k, half = Math.max(w, nw) / 2;
+      const x = Math.max(half + 4, Math.min(566 - half, p.x)), y = p.y + 28 + 4 * k, ry = y + 6 * k, rh = 26 * k;
+      return `<text class="syName" x="${x.toFixed(1)}" y="${y}" text-anchor="middle">${xesc(r.name)}</text><rect class="syPB" x="${(x - w / 2).toFixed(1)}" y="${ry}" width="${w.toFixed(1)}" height="${rh}" rx="${rh / 2}"/>`
+        + `<text class="syPill" x="${x.toFixed(1)}" y="${ry + 18 * k}" text-anchor="middle">${xesc(r.pill)}</text>${r.next ? `<text class="syNext" x="${x.toFixed(1)}" y="${ry + rh + 16 * k}" text-anchor="middle">${xesc(r.next)}</text>` : ''}`;
     };
     const things = rows.map((r, k) => `<g class="syThing${!r.more && r.bad ? ' bad' : ''}" ${r.more ? 'data-more=""' : `data-i="${r.i}"`} tabindex="0" role="button" aria-label="${xesc(r.name + ': ' + r.pill)}">`
       + `<g transform="translate(${pts[k].x} ${pts[k].y})">${thingSvg(r.more ? 'other' : r.kind, !r.more && r.bad, pal)}</g>${label(r, pts[k])}</g>`).join('');
     const svg = defsSvg(pal) + lines + ringSvg(anyBad) + towerSvg(anyBad, pal) + things;
-    if (this._sy.sig !== svg) { this._sy.sig = svg; this._sy.$('syArt').innerHTML = svg; }
+    if (this._sy.sig !== svg) { this._sy.sig = svg; const el = this._sy.$('syArt'); el.innerHTML = svg; el.setAttribute('viewBox', this._phone ? '0 0 570 660' : '0 0 570 600'); }
   },
 
   _updateSystem() {
