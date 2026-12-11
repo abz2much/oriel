@@ -290,7 +290,7 @@ export const SECTIONS = [
         ent('backups.last', 'sensor', { dc: 'timestamp', w: ['backup', 'last'] }), ent('backups.next', 'sensor', { dc: 'timestamp', w: ['backup', 'next'] }), ent('backups.stale', 'binary_sensor', { w: ['backup', 'stale'] }),
         num('low_battery_pct', 1, 100), bool('debug_panel'),
       ],
-      lists: [{ key: 'connections', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label'), txt('other_label')] } }],
+      lists: [{ key: 'connections', detect: 'connections', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label'), txt('other_label'), sel('kind', ['auto', 'zigbee', 'zwave', 'remote', 'other'])] } }],
     }],
   },
   {

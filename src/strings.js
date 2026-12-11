@@ -766,7 +766,7 @@ export const ED = {
   'system.updates.core': 'Core update', 'system.updates.os': 'OS update', 'system.updates.supervisor': 'Supervisor update',
   'system.backups.last': 'Last backup', 'system.backups.next': 'Next backup', 'system.backups.stale': 'Backups stale sensor',
   'system.low_battery_pct': 'Low battery below (%)', 'system.debug_panel': 'Show the debug panel (missing and unavailable entities)',
-  'system.connections': 'Connections', 'system.connections.ok_state': 'State that means OK', 'system.connections.ok_label': 'Text when OK', 'system.connections.other_label': 'Text otherwise',
+  'system.connections': 'Connections', 'system.connections.ok_state': 'State that means OK', 'system.connections.ok_label': 'Text when OK', 'system.connections.other_label': 'Text otherwise', 'system.connections.kind': 'Drawn as',
   'add.system.connections': 'Add connection',
 
   // nova
