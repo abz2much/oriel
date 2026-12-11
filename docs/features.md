@@ -4,6 +4,7 @@ This page covers how each part of Oriel behaves. For the list of options, see [C
 
 - [Climate dials](#climate-dials)
 - [Security](#security)
+- [System](#system)
 - [Themes](#themes)
 - [Idle clock](#idle-clock)
 - [Auto rotation](#auto-rotation)
@@ -33,6 +34,18 @@ The Security page puts the cameras first, with the house status on the right. It
 - **The 24-hour strip** shows a dot per event (doors, the doorbell, people seen, alarm changes), shaded where the alarm was on. Close events merge into one dot with a count. Tap a dot to read it underneath; tap that line for the details.
 - **Batteries** show the four lowest as bars, the alarm hubs and any sensors not reporting as chips, and a tamper chip.
 - On a phone, the page is one column: status, the featured camera, the others two across, the strip, the tiles, then the batteries.
+
+## System
+
+The System page answers one question: is everything OK? A headline at the top says "All good" (with the time it last checked) or how many things need you, with the first three listed underneath.
+
+- **What counts as "needs you":** updates waiting, stale backups, a connection that is not OK or not reporting, the host running high (processor at 85% or more, memory or disk at 90% or more), low batteries, and Nova offline when Nova is on. Unavailable entities are not counted; the Home Assistant card lists them in grey as information.
+- **The drawing** in the middle shows your Home Assistant server as a tower on a ring, with lines out to each connection, the backups and Nova. Everything OK is green with a slow flowing line; a problem turns its line and the ring amber, with a cross on the line. With reduced motion on, nothing moves.
+- **Each connection is drawn by kind:** Zigbee and Z-Wave as upright USB sticks, remote access as a cloud, anything else as a small hub. Set `kind` on a connection to choose, or leave it on `auto` to guess from the entity ID. Up to six things are drawn; past that, the last place says "See all" and opens a list.
+- **Tap a thing** to open its entity. Nova opens the Nova page.
+- **Auto-detect.** In the editor, Connections offers what it finds: the Zigbee2MQTT bridge, a Z-Wave controller status sensor that reads "ready", and Home Assistant Cloud remote access. Entities already in the list are skipped.
+- **The side cards** keep the Home Assistant version and updates (the Update chip opens Home Assistant's updates page), the host bars, the tablet controls, low batteries and the optional debug panel.
+- On a phone, the headline comes first, then the drawing, then the cards.
 
 ## Themes
 

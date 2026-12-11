@@ -4,6 +4,16 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Changed
+- **System: a new layout, built to check at a glance.** A headline says "All good" or how many things need you, and lists them: updates, stale backups, a connection down or not reporting, the host running high, low batteries, Nova offline. In the middle, a drawing of your server on a ring with lines to each connection, the backups and Nova, green when OK and amber with a cross when not; the lines flow gently and stay still with reduced motion. Tap a thing to open it; Nova opens the Nova page.
+- **System: Nova's details moved to the Nova page**, low batteries to the Tablet card, and the unavailable count to the Home Assistant card, in grey.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the System page changed, on purpose.
+- `npm test` checks the System page's logic (`dev/system-data.mjs`) and the page as drawn (`dev/system.mjs`).
+
+### Added
+- **Connections: `kind`** chooses how a connection is drawn (Zigbee or Z-Wave stick, remote access cloud, or a hub). `auto`, the default, guesses from the entity ID.
+- **Connections: auto-detect** in the editor offers the Zigbee2MQTT bridge, a Z-Wave controller's status and Home Assistant Cloud remote access.
+
 ## [0.13.0] - 2026-12-11
 
 A new Household page, and the Living room fills wide tablets.

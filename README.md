@@ -22,7 +22,7 @@ A page shows up in the side rail as soon as one of its entities is set.
 | Security | Cameras first (the latest one large, live view on tap), alarm status with a pulsing shield, doors and windows as room tiles with presence, batteries, and a 24-hour event strip. Read-only: it never arms, disarms or unlocks anything. |
 | Vacuum | The robot on its base station, drawn. Pick rooms, choose Sweep or Sweep + mop and start, with a confirm step. Shows where a run is, what needs care soonest, the base station's parts and the next scheduled run. Other robot vacuums get a small card. |
 | Nova | Chat and controls for the separate Nova assistant. Off unless you turn it on. |
-| System | Home Assistant and host status, backups, connections, low batteries, unavailable entities, tablet controls, auto rotation and an optional debug panel. Always shown. |
+| System | A headline that says whether anything needs you, and a drawing of your server with its connections, backups and Nova, each green or amber. Around it: Home Assistant and host status, unavailable entities, tablet controls, low batteries, auto rotation and an optional debug panel. Always shown. |
 
 <table>
 <tr><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/full-living.jpg" alt="Living room page in the Midnight Signal theme"><br><sub>Living room · Midnight Signal</sub></td><td><img src="https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/full-energy.jpg" alt="Energy page in the Ember theme"><br><sub>Energy · Ember</sub></td></tr>
