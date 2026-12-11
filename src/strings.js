@@ -562,7 +562,6 @@ export const S = {
   briefing_started: 'Briefing started',
   nova_could_not_answer: 'Nova could not answer.',
   new_chat_failed: 'Could not start a new chat',
-  new_chat_hello: 'New chat. What can I do?',
   new_chat_started: 'New chat started',
   reminder_need_text: 'Type what to be reminded about',
   reminder_need_time: 'Pick a time',
@@ -605,7 +604,10 @@ export const S = {
   camera_unavailable: 'Camera unavailable',
 
   // Nova chat
-  chat_hello: "Hi, I'm Nova. Ask me anything.",
+  ask_anything: 'Ask me anything',
+  talk_or_type: 'Tap the mic and talk, or type below.',
+  talk_to_nova: 'Talk to Nova',
+  all: 'All',
   chat_placeholder: 'Ask Nova anything…',
   send: 'Send',
   done: 'Done.',

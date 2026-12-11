@@ -1,0 +1,88 @@
+/* Nova page checks (layout A: the conversation and Suggestions side by side, Up next, the Nap / Shush / Lockdown
+   buttons), with the mock hass at tablet size (1280 × 800) and on a phone. Nova's websocket replies are answered here.
+   Usage: node dev/nova.mjs   Exits 1 on any failure. Nothing is sent anywhere. */
+import './freeze-time.mjs';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { mkStates, CALLAPI_SRC } from './mock.mjs';
+
+const bundle = fs.readFileSync('dist/oriel.js', 'utf8');
+const base = JSON.parse(fs.readFileSync('dev/configs/full-nova.json', 'utf8'));
+const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x)]);
+const browser = await chromium.launch();
+const T0 = new Date(2026, 11, 10, 14, 0).getTime();
+const at = (h, m) => new Date(2026, 11, 10, h, m).toISOString();
+const cfgWith = (fn) => { const c = structuredClone(base); fn(c); return c; };
+
+async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null } = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
+  await page.clock.install({ time: T0 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setContent('<!doctype html><html><body style="margin:0;background:#2a2420"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
+  await page.addScriptTag({ content: bundle, type: 'module' });
+  await page.waitForFunction(() => customElements.get('oriel-shell'));
+  const st = mkStates(); Object.entries(states).forEach(([k, v]) => { if (v === null) delete st[k]; else st[k] = { entity_id: k, state: v[0], attributes: v[1] || {}, last_changed: new Date(T0).toISOString(), last_updated: new Date(T0).toISOString() }; });
+  await page.evaluate(({ cfg, st, api, reject }) => {
+    window.__calls = []; window.__msgs = []; window.__acts = []; window.__more = [];
+    const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
+    e.addEventListener('hass-action', (ev) => window.__acts.push(ev.detail));
+    e.addEventListener('hass-more-info', (ev) => window.__more.push(ev.detail.entityId));
+    window.__hass = { states: st, services: { nova: {}, light: {}, script: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
+      callService: (d, s, data) => { window.__calls.push([d, s, data]); return reject ? Promise.reject(reject) : Promise.resolve(); },
+      callWS: (m) => { window.__msgs.push(m);
+        if (m.type === 'nova/chat') return window.__hold ? new Promise(() => {}) : Promise.resolve({ ok: true, reply: 'Reply to ' + m.text });
+        if (m.type === 'nova/chat_new') return Promise.resolve({ ok: true });
+        return Promise.resolve([]); },
+      callApi: eval('(' + api + ')') };
+    e.hass = window.__hass;
+  }, { cfg, st, api: CALLAPI_SRC, reject });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('nova'));
+  await page.waitForTimeout(400);
+  return { page, errors };
+}
+const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 'arg', 'return (' + src + ')(r, arg)')(document.querySelector('oriel-shell').shadowRoot, arg), { src: fn.toString(), arg });
+const shown = (page, sel) => sr(page, (r, s) => { const x = r.querySelector(s); if (!x) return false; const b = x.getBoundingClientRect(); return getComputedStyle(x).display !== 'none' && getComputedStyle(x).visibility !== 'hidden' && b.width > 0 && b.height > 0; }, sel);
+const box = (page, sel) => sr(page, (r, s) => { const x = r.querySelector(s); if (!x) return null; const b = x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); }, sel);
+const click = (page, sel) => sr(page, (r, s) => { const x = r.querySelector(s); if (x) x.click(); return !!x; }, sel);
+const setState = (page, id, state, attrs = {}) => page.evaluate(({ id, state, attrs }) => {
+  const h = window.__hass, st = Object.assign({}, h.states); st[id] = { entity_id: id, state, attributes: attrs, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() };
+  window.__hass = Object.assign({}, h, { states: st }); document.querySelector('oriel-shell').hass = window.__hass; }, { id, state, attrs });
+const send = async (page, text) => { await sr(page, (r, t) => { const i = r.getElementById('nvIn'); i.value = t; r.getElementById('nvForm').requestSubmit(); }, text); await page.waitForTimeout(150); };
+
+// ---- Task 1: the conversation card
+{
+  const { page, errors } = await open();
+  check('idle: orb, "Ask me anything", big mic, no log, no New chat',
+    await shown(page, '#nvIdle') && (await sr(page, (r) => (r.querySelector('#nvIdle h1') || {}).textContent)) === 'Ask me anything'
+    && (await box(page, '#nvMicBig') || [0, 0, 0])[2] >= 88 && !(await shown(page, '#nvLog')) && !(await shown(page, '#nvNew')) && !(await shown(page, '#nvMic')));
+  await click(page, '#nvMicBig');
+  const acts = await page.evaluate(() => window.__acts);
+  check('big mic starts Assist', acts.length === 1 && acts[0].config.tap_action.action === 'assist', acts);
+  const B = { chat: await box(page, '#nvChat'), sug: await box(page, '#nvSug'), next: await box(page, '#nvNext'), ctl: await box(page, '#nvCtl') };
+  const near = (a, b) => a && a.every((v, i) => Math.abs(v - b[i]) <= 1);
+  check("layout: the four cards sit at the spec's places at 1280 × 800",
+    near(B.chat, [100, 84, 620, 692]) && near(B.sug, [736, 84, 520, 392]) && near(B.next, [736, 492, 520, 176]) && near(B.ctl, [736, 684, 520, 92]), B);
+  const chip = await sr(page, (r) => ({ t: (r.querySelector('#nvSt span') || {}).textContent, dot: (r.querySelector('#nvSt i') || {}).className }));
+  check('status chip: Ready with a green dot', chip.t === 'Ready' && chip.dot === 'ok', chip);
+  await send(page, 'Hello there');
+  const c = await sr(page, (r) => ({ me: r.querySelectorAll('#nvLog .m.me').length, all: r.querySelectorAll('#nvLog .m').length, last: (r.querySelector('#nvLog .m:last-child') || {}).textContent }));
+  const msgs = await page.evaluate(() => window.__msgs.filter((m) => m.type.startsWith('nova/')));
+  check('typing sends nova/chat and shows the chat', msgs.some((m) => m.type === 'nova/chat' && m.text === 'Hello there') && !(await shown(page, '#nvIdle'))
+    && c.me === 1 && c.all === 2 && c.last === 'Reply to Hello there' && await shown(page, '#nvNew') && await shown(page, '#nvMic'), { c, msgs });
+  await click(page, '#nvNew'); await page.waitForTimeout(150);
+  check('New chat goes back to idle', (await page.evaluate(() => window.__msgs.some((m) => m.type === 'nova/chat_new'))) && await shown(page, '#nvIdle')
+    && (await sr(page, (r) => r.querySelectorAll('#nvLog .m').length)) === 0);
+  await page.evaluate(() => { window.__hold = true; });
+  await send(page, 'Slow one');
+  check('New chat is disabled while a reply is pending', await sr(page, (r) => r.getElementById('nvNew').disabled === true));
+  check('Task 1: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+
+await browser.close();
+let failed = 0;
+for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, x ? '· ' + x.slice(0, 400) : ''); }
+console.log(failed ? failed + ' failed' : 'all ' + results.length + ' passed');
+process.exit(failed ? 1 : 0);
