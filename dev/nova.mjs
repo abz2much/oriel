@@ -180,7 +180,7 @@ const choose = (page, n) => sr(page, (r, n) => { const b = r.querySelectorAll('#
 
 // ---- Task 4: phone
 {
-  const { page, errors } = await open(cfgWith(ENTS), { w: 390, h: 844, states: SUG3 });
+  const { page, errors } = await open(cfgWith((c) => { ENTS(c); c.general.theme = 'plum-dusk'; }), { w: 390, h: 844, states: SUG3 });
   await page.evaluate(() => document.querySelector('oriel-shell')._setPage('nova')); await page.waitForTimeout(400);
   const o = await sr(page, (r) => { const W = r.host.clientWidth; const q = (id) => r.getElementById(id).getBoundingClientRect();
     const ids = ['nvChat', 'nvSug', 'nvNext', 'nvCtl']; return { tops: ids.map((i) => Math.round(q(i).top)), lefts: ids.map((i) => Math.round(q(i).left)), rights: ids.map((i) => Math.round(q(i).right)), W,
@@ -189,6 +189,8 @@ const choose = (page, n) => sr(page, (r, n) => { const b = r.querySelectorAll('#
     o.tops.every((t, i) => i === 0 || t > o.tops[i - 1]) && new Set(o.lefts).size === 1 && o.rights.every((x) => x <= o.W) && o.wide.length === 0, o);
   await click(page, '#nvNap'); await page.waitForTimeout(120);
   const sh = await sr(page, (r) => { const p = r.querySelector('#nvSheet .pn').getBoundingClientRect(); return { parent: r.getElementById('nvSheet').parentNode.id, bottom: Math.round(innerHeight - p.bottom), w: Math.round(p.width) }; });
+  const sb = await sr(page, (r) => { const b = r.querySelector('#nvShB button'), n = r.getElementById('nvNap'), c = getComputedStyle(b); return { radius: c.borderTopLeftRadius, style: c.borderTopStyle, color: c.color, ink: getComputedStyle(n).color }; });
+  check('phone: the sheet buttons keep the page button look (rounded, thin border, theme ink)', sb.radius === '22px' && sb.style === 'solid' && sb.color === sb.ink, sb);
   check('phone: the Nap sheet is a bottom sheet over the whole screen', sh.parent !== 'nvWrap' && sh.bottom < 120 && sh.w >= 340, sh);
   check('Task 4: no page errors', errors.length === 0, errors);
   await page.close();

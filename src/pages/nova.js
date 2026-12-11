@@ -2,7 +2,7 @@
    assistant); Oriel only talks to it when nova.enabled is true AND the integration is detected (its `nova` services
    exist). Off or not installed: no page, no pill, no websocket calls.
    Backend calls used (from the original Oriel module): websocket nova/chat {text} -> {ok, reply} | {ok:false, error},
-   websocket nova/chat_new, services nova.nap / shush / unshush / lockdown / briefing / add_reminder /
+   websocket nova/chat_new, services nova.nap / shush / unshush / lockdown / briefing /
    suggestion_accept / suggestion_dismiss. */
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
@@ -14,8 +14,8 @@ export const NOVA_DOCS_URL = '';
 const P = {
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', send: 'M5 12h14M13 6l6 6-6 6',
   mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4', play: 'M8 5l11 7-11 7z',
-  plus: 'M12 5v14M5 12h14', lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3', moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z',
-  mute: 'M4 10v4h4l5 4V6L8 10zM17 9l5 6M22 9l-5 6', vup: 'M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 010 6', new: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3', moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z',
+  mute: 'M4 10v4h4l5 4V6L8 10zM17 9l5 6M22 9l-5 6', new: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   bell: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0', bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
@@ -31,11 +31,11 @@ const CSS = `
 #pgNova .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #pgNova .nvHd{display:flex;align-items:center;font-size:15px;font-weight:500;gap:10px}
 #pgNova .nvHd small{margin-left:auto;font-size:12.5px;font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pgNova button{font-family:inherit;cursor:pointer}
+:is(#pgNova,#nvConf,#nvSheet) button{font-family:inherit;cursor:pointer}
 #pgNova button:disabled,#pgNova input:disabled{opacity:.45;cursor:default}
-#pgNova .nvB{height:44px;border-radius:22px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;justify-content:center;gap:7px;font-size:13.5px;color:rgb(var(--oriel-ink));padding:0 16px;white-space:nowrap}
-#pgNova .nvB:active{background:rgb(var(--oriel-raised))}
-#pgNova .nvB .ic{width:17px;height:17px}
+:is(#pgNova,#nvConf,#nvSheet) .nvB{height:44px;border-radius:22px;border:1px solid rgba(var(--oriel-glass),.5);background:rgba(var(--oriel-glass),.34);display:flex;align-items:center;justify-content:center;gap:7px;font-size:13.5px;color:rgb(var(--oriel-ink));padding:0 16px;white-space:nowrap}
+:is(#pgNova,#nvConf,#nvSheet) .nvB:active{background:rgb(var(--oriel-raised))}
+:is(#pgNova,#nvConf,#nvSheet) .nvB .ic{width:17px;height:17px}
 #pgNova .nvIn{height:48px;border-radius:24px;border:0;padding:0 16px;font:inherit;font-size:14.5px;min-width:0}
 #nvChat,#nvSug,#nvNext,#nvCtl{position:absolute}
 #pgNova .nvB{position:relative} #pgNova .nvB::after{content:"";position:absolute;top:min(0px,calc(50% - 23px));bottom:min(0px,calc(50% - 23px));left:min(0px,calc(50% - 23px));right:min(0px,calc(50% - 23px))}
@@ -74,7 +74,6 @@ const CSS = `
 .nvSr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(var(--oriel-ink),.08);font-size:14px;line-height:1.35}
 .nvSr:last-child{border:0}
 .nvSr .tx small{display:block;color:rgb(var(--oriel-bad-ink));font-size:12px;margin-top:2px}
-.nvSr .nvB{padding:0 18px}
 #nvSl .nvSr .nvB.yes{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500;border:0}
 #nvSl .nvEmpty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:14px;color:rgba(var(--oriel-ink),.75)}
 #nvSl .nvEmpty b{font-size:22px;font-weight:300;color:rgb(var(--oriel-ink))}
@@ -88,7 +87,6 @@ const CSS = `
 .nvR>.ic{opacity:.75}
 .nvR .tx span,.nvR .tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nvR .tx small{font-size:12.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));margin-top:2px}
-.nvR .nvB{height:44px;padding:0 14px}
 #nvCtl{left:736px;top:684px;width:520px;height:92px;padding:14px;border-radius:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #nvCtl .nvB{height:64px;border-radius:20px;flex-direction:column;gap:3px;font-size:13px;padding:0 8px}
 #nvCtl .nvB span,#nvCtl .nvB small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
