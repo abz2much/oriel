@@ -148,6 +148,23 @@ export const VAC_DARK = {
     robotFoot: -0.7, robotSide: -0.35, robotTop: 0.08, robotEdge: 0.38, lidarSide: -0.4, lidarTop: -0.15 },
 };
 
+/* The System page (src/pages/system-art.js): the tower, the antennas, the cloud, the drives. Light themes get a warm
+   white tower; dark ones a graphite one tinted by the theme (sysPalette mixes it from SYS_DARK). The glass side, the
+   antenna bases and the Nova orb stay dark in every theme. Status colours are not here: they come from the theme. */
+export const SYS_LIGHT = {
+  shadow: 'rgba(60,45,30,.18)', top0: '#fbf8f4', top1: '#ebe4da', left0: '#cdc2b5', left1: '#b3a698', right0: '#e4dcd2', right1: '#cfc4b7',
+  side0: '#d9d0c5', side1: '#f7f3ee', side2: '#cfc5b9', cap: '#fbf8f4', cloud0: '#ffffff', cloud1: '#e3dbd1', cloudEdge: '#d6ccc0', vent: '#d8cfc4',
+  base0: '#3b3530', base1: '#5a524b', base2: '#342f2a', baseTop: '#5e5650', glass: '#1d1a17', glassEdge: '#2a2521', fan: '#1f1b18', blade: '#4a433d', strip: '#3a332e',
+  orb0: '#5b544d', orb1: '#2b2622', orb2: '#1c1815', star: '#f4efe9', button: '#cfc4b7', buttonEdge: '#b3a698',
+};
+export const SYS_DARK = {
+  grey: '#8c8c8c', toBase: 0.6,
+  fixed: { shadow: 'rgba(0,0,0,.34)', base0: '#2a2622', base1: '#4a443e', base2: '#24201d', baseTop: '#55504a', glass: '#141210', glassEdge: '#1e1b18', fan: '#121010', blade: '#3d3833', strip: '#2c2723',
+    orb0: '#5b544d', orb1: '#2b2622', orb2: '#1c1815', star: '#f4efe9' },
+  tint: { top0: 0.16, top1: 0.06, left0: -0.18, left1: -0.32, right0: -0.02, right1: -0.12, side0: -0.05, side1: 0.24, side2: -0.12, cap: 0.3,
+    cloud0: 0.32, cloud1: 0.1, cloudEdge: 0.4, vent: 0.28, button: 0.1, buttonEdge: -0.05 },
+};
+
 /* The Climate page (src/pages/climate-art.js): the thermostat dials, the small charts under them and the weather icons.
    Heating orange and the cold blue mean the same in every theme; the idle ring uses the theme's accent. */
 export const CLIMATE = {

@@ -64,6 +64,10 @@ try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf
 try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
 try { execFileSync(process.execPath, ['dev/family-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household logic checks (dev/family-data.mjs)'); }
 ok('Household logic checks pass (dev/family-data.mjs)');
+try { execFileSync(process.execPath, ['dev/system-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('System logic checks (dev/system-data.mjs)'); }
+ok('System logic checks pass (dev/system-data.mjs): hub kinds, connection state, host limits, batteries, unavailable counts, what needs you, the headline, places round the tower');
+try { execFileSync(process.execPath, ['dev/system.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('System page checks (dev/system.mjs)'); }
+ok('System page checks pass (dev/system.mjs): headline, drawing, pills, taps, Nova off and missing, more than six, nothing configured, unavailable as plain information, layout');
 ok('Climate page checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone layout checks'); }

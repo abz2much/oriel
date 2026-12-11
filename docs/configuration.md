@@ -174,7 +174,7 @@ Starting, resuming and room cleaning always ask first.
 | `host` | object | `uptime`, `cpu`, `memory`, `disk`, `cpu_temperature`. |
 | `updates` | object | `core`, `os`, `supervisor` (update entities, for the version numbers). Pending updates are counted automatically. While any are waiting, the Update chip opens Home Assistant's updates page (`/config/updates`). Nothing is installed from the card. |
 | `backups` | object | `last`, `next`, `stale`. |
-| `connections` | list | `name`, `entity`, `ok_state`, `ok_label`, `other_label`. |
+| `connections` | list | `name`, `entity`, `ok_state`, `ok_label`, `other_label`, `kind`. `kind` sets how the connection is drawn on the System page: `zigbee`, `zwave`, `remote`, `other`, or `auto` (the default, which guesses from the entity ID). |
 | `low_battery_pct` | number | Default 20. |
 | `debug_panel` | true or false | Lists every configured entity that is missing, unavailable or unknown. |
 

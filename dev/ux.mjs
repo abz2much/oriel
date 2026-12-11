@@ -157,8 +157,10 @@ for (const touch of [true, false]) {
   const sec = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('.scBr')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).filter((s) => /\d%/.test(s)));
   check('Security device health: each battery level says "battery"', sec.length > 0 && sec.every((s) => /battery/i.test(s)), sec.join(' | '));
   await go(page, 'system');
-  const sys = await page.evaluate(() => [...document.querySelector('oriel-shell').shadowRoot.querySelectorAll('#syLow .row')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
-  check('System low batteries: each row says "battery"', sys.length > 0 && sys.every((s) => /battery/i.test(s)), sys.join(' | '));
+  /* System lists low batteries in their own section of the Tablet card: the heading says what the numbers are */
+  const sys = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot, h = r.getElementById('syBatH');
+    return { head: h ? h.innerText.trim() : '', rows: [...r.querySelectorAll('#syBatL .row')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()) }; });
+  check('System low batteries: under a "Low batteries" heading, each row has its level', /batter/i.test(sys.head) && sys.rows.length > 0 && sys.rows.every((s) => /\d%/.test(s)), sys.head + ': ' + sys.rows.join(' | '));
   await page.close();
 }
 

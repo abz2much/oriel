@@ -267,6 +267,28 @@ const swap = await R(() => {
 });
 check('card: a new config switches theme at once; unknown id shows Classic', swap.ember && swap.classic && swap.unknown, JSON.stringify(swap));
 
+
+// ---- System: connections have a "drawn as" kind, and auto-detect offers the hubs
+{
+  const sysSec = SECTIONS.find((x) => x.key === 'system'), conn = sysSec.groups.flatMap((g) => g.lists || []).find((l) => l.key === 'connections');
+  const kind = conn.item.fields.find((f) => f.name === 'kind');
+  check('system: connections have a kind select (auto, zigbee, zwave, remote, other) with a label', !!kind && JSON.stringify(kind.selector.select.options) === JSON.stringify(['auto', 'zigbee', 'zwave', 'remote', 'other']) && !!ED['system.connections.kind'], JSON.stringify(kind && kind.selector));
+  const st = { 'binary_sensor.zigbee2mqtt_bridge_connection_state': { entity_id: 'binary_sensor.zigbee2mqtt_bridge_connection_state', state: 'on', attributes: {} },
+    'sensor.example_zwa_2_status': { entity_id: 'sensor.example_zwa_2_status', state: 'ready', attributes: {} },
+    'binary_sensor.remote_ui': { entity_id: 'binary_sensor.remote_ui', state: 'on', attributes: {} },
+    'sensor.router_status': { entity_id: 'sensor.router_status', state: 'ready', attributes: {} },
+    'sensor.example_zwave_node_status': { entity_id: 'sensor.example_zwave_node_status', state: 'alive', attributes: {} } };
+  const items = ((detect('system', { type: 'custom:oriel-shell' }, { states: st }).find((x) => x.path === 'connections') || {}).items || []);
+  const by = (k) => items.find((i) => i.kind === k) || {};
+  check('system auto-detect: the Zigbee2MQTT bridge', by('zigbee').entity === 'binary_sensor.zigbee2mqtt_bridge_connection_state' && by('zigbee').name === 'Zigbee' && by('zigbee').ok_state === 'on', JSON.stringify(by('zigbee')));
+  check('system auto-detect: the Z-Wave controller (ready)', by('zwave').entity === 'sensor.example_zwa_2_status' && by('zwave').ok_state === 'ready' && by('zwave').ok_label === 'Ready', JSON.stringify(by('zwave')));
+  check('system auto-detect: remote access', by('remote').entity === 'binary_sensor.remote_ui' && by('remote').ok_label === 'Connected' && by('remote').other_label === 'Offline', JSON.stringify(by('remote')));
+  check('system auto-detect: nothing else (no router, no Z-Wave node)', items.length === 3, JSON.stringify(items.map((i) => i.entity)));
+  const have = { type: 'custom:oriel-shell', system: { connections: [{ name: 'Remote', entity: 'binary_sensor.remote_ui' }] } };
+  const items2 = ((detect('system', have, { states: st }).find((x) => x.path === 'connections') || {}).items || []);
+  check('system auto-detect: skips hubs already in the list', items2.length === 2 && !items2.some((i) => i.entity === 'binary_sensor.remote_ui'), JSON.stringify(items2.map((i) => i.entity)));
+  check('system auto-detect: nothing found, nothing offered', !detect('system', { type: 'custom:oriel-shell' }, { states: { 'sensor.x': { entity_id: 'sensor.x', state: '1', attributes: {} } } }).some((x) => x.path === 'connections'));
+}
 results.forEach((r) => console.log(r.join('  ')));
 console.log('errors:', errors.length ? errors : 'none');
 await b.close();

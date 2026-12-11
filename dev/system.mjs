@@ -1,0 +1,240 @@
+/* System page checks (design D: the headline, the tower drawing with the watched things round it, the side columns),
+   with the mock hass at tablet size (1280 × 800): the headline in every state, broken and flowing lines, pills, taps
+   (more-info, the Nova page, the "+N more" list), Nova off and Nova missing, nothing configured, unavailable entities as
+   plain information, the Update button's place, and nothing outside the page or overlapping.
+   Usage: node dev/system.mjs   Exits 1 on any failure. Nothing is sent anywhere. */
+import './freeze-time.mjs';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { mkStates, CALLWS_SRC, CALLAPI_SRC } from './mock.mjs';
+
+const bundle = fs.readFileSync('dist/oriel.js', 'utf8');
+const base = JSON.parse(fs.readFileSync('dev/configs/full-nova.json', 'utf8'));
+const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x)]);
+const browser = await chromium.launch();
+const T0 = new Date(2026, 11, 10, 15, 45).getTime();
+const cfgWith = (fn) => { const c = structuredClone(base); fn(c); return c; };
+const ZB = 'binary_sensor.zigbee2mqtt_bridge_connection_state', ZW = 'sensor.example_zwa_2_status', RU = 'binary_sensor.remote_ui';
+const HUBS = (c) => { c.system.connections = [
+  { name: 'Zigbee', entity: ZB, ok_state: 'on', ok_label: 'Online', other_label: 'Offline' },
+  { name: 'Z-Wave', entity: ZW, ok_state: 'ready', ok_label: 'Ready' },
+  { name: 'Remote access', entity: RU, ok_state: 'on', ok_label: 'Connected', other_label: 'Offline' }]; };
+/* all well: no updates waiting, no low battery, the hubs fine */
+const WELL = { 'update.some_addon': ['off', {}], 'sensor.remote_battery': ['80', { device_class: 'battery', friendly_name: 'TV remote battery' }],
+  [ZB]: ['on', {}], [ZW]: ['ready', {}], [RU]: ['on', {}] };
+
+async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} } } = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
+  await page.clock.install({ time: T0 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setContent('<!doctype html><html><body style="margin:0;background:#2a2420"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
+  await page.addScriptTag({ content: bundle, type: 'module' });
+  await page.waitForFunction(() => customElements.get('oriel-shell'));
+  const st = mkStates(); Object.entries(states).forEach(([k, v]) => { if (v === null) delete st[k]; else st[k] = { entity_id: k, state: v[0], attributes: v[1] || {}, last_changed: new Date(T0).toISOString(), last_updated: new Date(T0).toISOString() }; });
+  await page.evaluate(({ cfg, st, ws, services }) => {
+    window.__calls = []; window.__more = []; window.__msgs = []; window.__ws = []; window.__api = [];
+    const inner = eval('(' + ws + ')');
+    const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
+    e.addEventListener('hass-more-info', (ev) => window.__more.push(ev.detail.entityId));
+    e.hass = { states: st, services, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
+      callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); },
+      callWS: (m) => { window.__msgs.push(m); return inner(m); }, callApi: async () => [] };
+  }, { cfg, st, ws: CALLWS_SRC, services });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('system'));
+  await page.waitForTimeout(500);
+  return { page, errors };
+}
+const sr = (page, fn, arg) => page.evaluate(({ src, arg }) => new Function('r', 'arg', 'return (' + src + ')(r, arg)')(document.querySelector('oriel-shell').shadowRoot, arg), { src: fn.toString(), arg });
+const head = (page) => sr(page, (r) => ({ t: (r.getElementById('syHeadT') || {}).textContent, s: (r.getElementById('syHeadS') || {}).textContent }));
+const things = (page) => sr(page, (r) => [...r.querySelectorAll('#syArt .syThing')].map((g) => ({ i: g.dataset.i, more: g.hasAttribute('data-more'),
+  name: (g.querySelector('.syName') || {}).textContent, pill: (g.querySelector('.syPill') || {}).textContent, next: (g.querySelector('.syNext') || {}).textContent,
+  flow: !!r.querySelector(`#syArt .syL[data-i="${g.dataset.i}"] .flow`), cross: !!r.querySelector(`#syArt .syL[data-i="${g.dataset.i}"] .sy-x`) })));
+const tapThing = (page, name) => sr(page, (r, n) => { const g = [...r.querySelectorAll('#syArt .syThing')].find((x) => (x.querySelector('.syName') || {}).textContent === n); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); return !!g; }, name);
+
+// ---- all well, Nova on
+{
+  const { page, errors } = await open(cfgWith(HUBS), { states: WELL });
+  const hd = await head(page), th = await things(page);
+  check('all well: the headline says All good', hd.t === 'All good' && /^Checked \d\d:\d\d · nothing needs you$/.test(hd.s), hd);
+  check('all well: hubs, Backups, then Nova round the tower', JSON.stringify(th.map((x) => x.name)) === JSON.stringify(['Zigbee', 'Z-Wave', 'Remote access', 'Backups', 'Nova']), th.map((x) => x.name));
+  check('all well: every line flows, none is broken', th.every((x) => x.flow && !x.cross), th);
+  check('all well: no blinking anywhere', await sr(page, (r) => r.querySelectorAll('#syArt .blink').length === 0));
+  check('all well: the ring is the OK colour', await sr(page, (r) => /--sy-ok/.test(((r.querySelector('#syArt .syRing') || {}).innerHTML || ''))));
+  check('pills: each hub shows its ok_label', JSON.stringify(th.slice(0, 3).map((x) => x.pill)) === JSON.stringify(['Online', 'Ready', 'Connected']), th.map((x) => x.pill));
+  const bk = th.find((x) => x.name === 'Backups') || {};
+  check('Backups: the last backup and the next one', /\d\d:\d\d$/.test(bk.pill || '') && /^Next /.test(bk.next || ''), bk);
+  const nv = th.find((x) => x.name === 'Nova') || {}, hp = await page.evaluate(() => document.querySelector('oriel-shell')._nvState().txt);
+  check('Nova: the pill uses the header pill words', nv.pill === hp, [nv.pill, hp]);
+  await tapThing(page, 'Zigbee'); await tapThing(page, 'Backups'); await page.waitForTimeout(100);
+  const more = await page.evaluate(() => window.__more);
+  check('taps: a hub and Backups open more-info for their entities', more.includes(ZB) && more.includes('sensor.backup_last'), more);
+  await tapThing(page, 'Nova'); await page.waitForTimeout(200);
+  check('taps: Nova opens the Nova page', await page.evaluate(() => document.querySelector('oriel-shell')._page) === 'nova');
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('system')); await page.waitForTimeout(200);
+  const lay = await sr(page, (r) => {
+    const q = (id) => r.getElementById(id), box = (e) => e && e.getBoundingClientRect(), vis = (e) => !!e && !e.closest('.hide') && e.getClientRects().length > 0;
+    const pg = q('pgSystem'), out = [...pg.querySelectorAll('*')].filter((e) => vis(e) && !e.closest('#syMoreL') && !e.closest('#syToast') && !e.closest('.bar')).filter((e) => { const b = box(e); return b.width && (b.left < -0.5 || b.top < -0.5 || b.right > 1280.5 || b.bottom > 800.5); }).map((e) => e.id || e.className.baseVal || e.className);
+    const hdB = box(q('syHead')) || { left: 0, right: 0, top: 0, bottom: 0 }, cols = ['syHA', 'syHost', 'syTab'].map((id) => box(q(id))).filter(Boolean), ov = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const labels = [...r.querySelectorAll('#syArt .syName, #syArt .syPill')].map(box);
+    return { out: out.slice(0, 5), headCols: cols.some((c) => ov(hdB, c)), headThings: labels.some((l) => ov(hdB, l)), labelCols: labels.some((l) => cols.some((c) => ov(l, c))),
+      upIn: !!(q('syUpBtn') && q('syHA').contains(q('syUpBtn'))) };
+  });
+  check('layout: nothing outside 1280 × 800', lay.out.length === 0, lay.out);
+  check('layout: the headline overlaps neither the side columns nor the drawing labels', !lay.headCols && !lay.headThings, lay);
+  check('layout: no name or pill under a side card', !lay.labelCols, lay);
+  check('no page errors (all well)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- two problems: Zigbee off, a low battery; and a connection not reporting
+{
+  const { page, errors } = await open(cfgWith(HUBS), { states: Object.assign({}, WELL, { [ZB]: ['off', {}], [ZW]: ['unavailable', {}], 'sensor.remote_battery': ['12', { device_class: 'battery', friendly_name: 'TV remote battery' }] }) });
+  const hd = await head(page), th = await things(page);
+  check('problems: the headline counts them', hd.t === '3 things need you', hd);
+  check('problems: the line under it names them', hd.s === 'Zigbee offline · Z-Wave not reporting · TV remote 12% battery', hd.s);
+  const zb = th.find((x) => x.name === 'Zigbee'), zw = th.find((x) => x.name === 'Z-Wave');
+  check('problems: a failed hub has a broken line with a cross and its other_label', zb && !zb.flow && zb.cross && zb.pill === 'Offline', zb);
+  check('problems: a hub not reporting says so', zw && zw.pill === 'Not reporting' && zw.cross, zw);
+  check('problems: the ring and the tower turn amber and blink', await sr(page, (r) => /--sy-warn/.test(((r.querySelector('#syArt .syRing') || {}).innerHTML || '')) && !!r.querySelector('#syArt .syTower .blink')));
+  check('problems: the battery is listed on the right', await sr(page, (r) => /TV remote/.test((r.getElementById('syBat') || {}).textContent) && /12%/.test((r.getElementById('syBat') || {}).textContent)));
+  check('no page errors (problems)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- updates waiting and stale backups
+{
+  const { page, errors } = await open(cfgWith((c) => { HUBS(c); c.system.backups.stale = 'binary_sensor.backups_stale'; }), { states: Object.assign({}, WELL, { 'update.some_addon': ['on', {}], 'binary_sensor.backups_stale': ['on', {}] }) });
+  const hd = await head(page), bk = (await things(page)).find((x) => x.name === 'Backups') || {};
+  check('updates and stale backups are in the headline', hd.t === '2 things need you' && hd.s === '1 update waiting · Backups are stale', hd);
+  check('stale backups: the pill says Stale and the line breaks', bk.pill === 'Stale' && bk.cross, bk);
+  check('the Update button sits in the Home Assistant card', await sr(page, (r) => !!r.getElementById('syUpBtn') && r.getElementById('syHA').contains(r.getElementById('syUpBtn'))));
+  check('no page errors (updates, stale)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- Nova off; Nova on but missing
+{
+  const { page, errors } = await open(cfgWith((c) => { HUBS(c); c.nova = { enabled: false }; }), { states: WELL });
+  const th = await things(page);
+  check('Nova off: no Nova round the tower', !th.some((x) => x.name === 'Nova'), th.map((x) => x.name));
+  check('Nova off: the Nova nap button is hidden', await sr(page, (r) => !r.getElementById('syBtnN') || r.getElementById('syBtnN').closest('.hide') !== null));
+  check('Nova off: nothing sent to Nova', await page.evaluate(() => !window.__calls.some((c) => c[0] === 'nova') && !window.__msgs.some((m) => /^nova\//.test(m.type))));
+  check('no page errors (Nova off)', errors.length === 0, errors.join(' | '));
+  await page.close();
+  const m = await open(cfgWith(HUBS), { states: Object.assign({}, WELL, { 'sensor.nova_status': null }) });
+  const nv = (await things(m.page)).find((x) => x.name === 'Nova') || {}, hd = await head(m.page);
+  check('Nova missing: drawn offline and in the headline', nv.pill === 'Offline' && nv.cross && /Nova offline/.test(hd.s), [nv, hd]);
+  check('no page errors (Nova missing)', m.errors.length === 0, m.errors.join(' | '));
+  await m.page.close();
+  const n = await open(cfgWith(HUBS), { states: WELL, services: {} });
+  const nn = (await things(n.page)).find((x) => x.name === 'Nova') || {}, hn = await head(n.page);
+  check('Nova not installed: drawn "Not detected", in the headline, no errors', nn.pill === 'Not detected' && nn.cross && /Nova offline/.test(hn.s) && n.errors.length === 0, [nn, hn, n.errors]);
+  await n.page.close();
+}
+
+// ---- eight connections: five drawn and "+N more"
+{
+  const conns = Array.from({ length: 8 }, (_, i) => ({ name: 'Hub ' + (i + 1), entity: 'binary_sensor.hub_' + (i + 1) }));
+  const states = Object.assign({}, WELL); conns.forEach((c) => { states[c.entity] = ['on', {}]; });
+  const { page, errors } = await open(cfgWith((c) => { c.system.connections = conns; c.nova = { enabled: false }; delete c.system.backups; }), { states });
+  const th = await things(page);
+  check('8 things: 5 drawn plus a "+3 more" place', th.length === 6 && th.filter((x) => x.more).length === 1 && /\+3 more/.test(th.find((x) => x.more).name + ' ' + th.find((x) => x.more).pill), th.map((x) => [x.name, x.pill]));
+  await sr(page, (r) => (r.querySelector('#syArt .syThing[data-more]') || document.body).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))); await page.waitForTimeout(200);
+  const list = await sr(page, (r) => { const l = r.getElementById('syMoreL'); return l && !l.classList.contains('hide') ? [...l.querySelectorAll('.row')].map((x) => x.textContent) : null; });
+  check('"+3 more" opens a list of the other 3', !!list && list.length === 3 && /Hub 6/.test(list[0]), list);
+  await sr(page, (r) => (r.querySelector('#syMoreL .row') || document.body).click()); await page.waitForTimeout(100);
+  check('a row in that list opens more-info', (await page.evaluate(() => window.__more)).includes('binary_sensor.hub_6'));
+  check('no page errors (8 things)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- nothing configured
+{
+  const { page, errors } = await open(cfgWith((c) => { c.system = {}; c.nova = { enabled: false }; }), { states: WELL });
+  const r = await sr(page, (r) => ({ n: r.querySelectorAll('#syArt .syThing').length, tower: !!r.querySelector('#syArt .syTower'), ring: !!r.querySelector('#syArt .syRing'),
+    head: (r.getElementById('syHeadT') || {}).textContent, host: !r.getElementById('syHost') || r.getElementById('syHost').classList.contains('hide') }));
+  check('nothing configured: the tower alone on the ring, headline there, Host hidden', r.n === 0 && r.tower && r.ring && !!r.head && r.host, r);
+  check('no page errors (nothing configured)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- unavailable entities are plain information
+{
+  const many = Object.assign({}, WELL); for (let i = 0; i < 200; i++) many['sensor.gone_' + i] = ['unavailable', {}];
+  const a = await open(cfgWith(HUBS), { states: WELL }), b = await open(cfgWith(HUBS), { states: many });
+  const ha = await head(a.page), hb = await head(b.page);
+  check('200 unavailable entities do not change the headline', ha.t === hb.t && hb.t === 'All good', [ha, hb]);
+  const u = await sr(b.page, (r) => { const e = r.getElementById('syUnav'); return e && { pill: !!e.querySelector('.pill'), text: e.textContent, role: e.getAttribute('role'), c: getComputedStyle(e.querySelector('.syUnRows') || e).color, soft: getComputedStyle(r.querySelector('#syHA .row>span') || e).color }; });
+  check('unavailable: a plain count in the HA card, no pill, not a button', !!u && /Unavailable entities · \d+/.test(u.text) && !u.pill && u.role !== 'button', u);
+  check('no page errors (unavailable)', a.errors.length === 0 && b.errors.length === 0, a.errors.concat(b.errors).join(' | '));
+  await a.page.close(); await b.page.close();
+}
+
+// ---- phone (390 × 844): one column in order, the drawing fits the width, no sideways scroll
+{
+  const { page, errors } = await open(cfgWith(HUBS), { w: 390, h: 844, states: WELL });
+  const o = await sr(page, (r) => {
+    const ids = ['syHead', 'syArt', 'syHA', 'syHost', 'syTab', 'syDbg'], vis = (e) => !!e && !e.closest('.hide') && e.getClientRects().length > 0;
+    const tops = ids.filter((id) => vis(r.getElementById(id))).map((id) => [id, r.getElementById(id).getBoundingClientRect().top]);
+    const art = r.getElementById('syArt').getBoundingClientRect(), wrap = r.getElementById('wrap');
+    return { phone: wrap.classList.contains('phone'), order: tops.slice().sort((a, b) => a[1] - b[1]).map((x) => x[0]), shown: tops.map((x) => x[0]), artW: art.width, artL: art.left, artR: art.right,
+      scroll: Math.max(document.scrollingElement.scrollWidth, wrap.scrollWidth), tab: r.querySelector('#syTab [data-t="tab"]').textContent };
+  });
+  check('phone: the System cards are one column in order (headline, drawing, Home Assistant, Host, Tablet, Debug)', o.phone && JSON.stringify(o.order) === JSON.stringify(o.shown) && o.shown.length === 6, o);
+  check('phone: the drawing fits the width', o.artW > 300 && o.artL >= 0 && o.artR <= 390.5, o);
+  check('phone: no sideways scroll', o.scroll <= 390, o.scroll);
+  const pills = await sr(page, (r) => [...r.querySelectorAll('#syArt .syThing')].map((g) => { const b = g.querySelector('.syPB').getBoundingClientRect(), t = g.querySelector('.syPill').getBoundingClientRect(); return t.left >= b.left - 0.5 && t.right <= b.right + 0.5; }));
+  check('phone: each pill\'s text fits inside its pill', pills.length > 0 && pills.every(Boolean), pills);
+  const fs = await sr(page, (r) => parseFloat(getComputedStyle(r.getElementById('syHeadT')).fontSize));
+  check('phone: the headline is smaller than on the tablet', fs <= 30, fs);
+  check('phone: the Tablet card is "This device"', o.tab === 'This device', o.tab);
+  check('no page errors (phone)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---- final review fixes
+{
+  /* a problem among the hidden things shows on the "+N more" place, and the open list survives state updates */
+  const conns = Array.from({ length: 7 }, (_, i) => ({ name: 'Hub ' + (i + 1), entity: 'binary_sensor.hub_' + (i + 1) }));
+  const states = Object.assign({}, WELL); conns.forEach((c, i) => { states[c.entity] = [i === 6 ? 'off' : 'on', {}]; });
+  const { page, errors } = await open(cfgWith((c) => { c.system.connections = conns; c.nova = { enabled: false }; delete c.system.backups; }), { states });
+  const mv = await sr(page, (r) => { const g = r.querySelector('#syArt .syThing[data-more]'); return { bad: !!g && g.classList.contains('bad'), cross: !!r.querySelector('#syArt .syL[data-i="m"] .sy-x'), flow: !!r.querySelector('#syArt .syL[data-i="m"] .flow') }; });
+  check('a hidden hub that is down marks the "+N more" place (amber, cross, no flow)', mv.bad && mv.cross && !mv.flow, mv);
+  await sr(page, (r) => (r.querySelector('#syArt .syThing[data-more]') || document.body).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))); await page.waitForTimeout(150);
+  await sr(page, (r) => { const x = r.querySelector('#syMoreL .row'); if (x) x.__keep = 1; });
+  await page.evaluate(() => { const e = document.querySelector('oriel-shell'), h = e.hass, st = Object.assign({}, h.states);
+    st['sensor.some_other_thing'] = { entity_id: 'sensor.some_other_thing', state: String(Math.random()), attributes: {} }; e.hass = Object.assign({}, h, { states: st }); });
+  await page.waitForTimeout(150);
+  const kept = await sr(page, (r) => { const x = r.querySelector('#syMoreL .row'); return !!x && x.__keep === 1 && !r.getElementById('syMoreL').classList.contains('hide'); });
+  check('the open "+N more" list is not rebuilt by an unrelated state update', kept, kept);
+  check('no page errors (hidden hub down)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+{
+  /* long friendly names: the headline's "+N more" stays in view at 1024 wide */
+  const conns = [1, 2, 3].map((i) => ({ entity: 'binary_sensor.long_bridge_' + i, ok_state: 'on' }));
+  const states = Object.assign({}, WELL, { 'sensor.remote_battery': ['8', { device_class: 'battery', friendly_name: 'TV remote battery' }] });
+  conns.forEach((c, i) => { states[c.entity] = ['off', { friendly_name: 'Zigbee2MQTT Bridge Connection state number ' + (i + 1) }]; });
+  const { page, errors } = await open(cfgWith((c) => { c.system.connections = conns; }), { w: 1024, h: 768, states });
+  const r = await sr(page, (r) => { const s = r.getElementById('syHeadS'), b = s.getBoundingClientRect(), m = [...s.querySelectorAll('*')].find((x) => /^\+\d+ more$/.test(x.textContent.replace(/^[\s·]+/, '').trim()));
+    const q = m && m.getBoundingClientRect(); return { txt: s.textContent, more: m ? m.textContent : null, inside: !!q && q.width > 0 && q.right <= b.right + 0.5 && q.left >= b.left - 0.5 }; });
+  check('headline: "+N more" stays visible when the items are long (1024 wide)', r.inside, r);
+  check('no page errors (long names)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+{
+  /* backups with only the stale sensor, and not stale: says Up to date, as before */
+  const { page, errors } = await open(cfgWith((c) => { c.system.backups = { stale: 'binary_sensor.bk_stale' }; c.nova = { enabled: false }; }), { states: Object.assign({}, WELL, { 'binary_sensor.bk_stale': ['off', {}] }) });
+  const bk = (await things(page)).find((x) => x.name === 'Backups') || {};
+  check('backups with only a stale sensor that is off: pill says Up to date', bk.pill === 'Up to date', bk);
+  check('no page errors (stale only)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+let failed = 0;
+for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
+console.log(`${results.length - failed}/${results.length} passed`);
+await browser.close();
+process.exit(failed ? 1 : 0);

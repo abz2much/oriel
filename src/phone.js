@@ -211,7 +211,10 @@ const PHONE_CSS = `
 #wrap.phone #vcMenu button{height:52px;font-size:16px} #wrap.phone #vcMenu .stp button{height:52px;width:64px} #wrap.phone #vcMenu .mx{margin-top:8px;text-align:center;background:rgba(var(--oriel-ink),.1);border-radius:26px}
 #wrap.phone #vcToast,#wrap.phone #nvToast,#wrap.phone #syToast{position:absolute;left:50%;top:auto;bottom:calc(var(--tb) + 10px);transform:translateX(-50%);z-index:60;max-width:calc(100% - 24px)}
 /* System */
-#wrap.phone #syHA{order:1} #wrap.phone #syAtt{order:2} #wrap.phone #syNova{order:3} #wrap.phone #syHost{order:4} #wrap.phone #syConn{order:5} #wrap.phone #syTab{order:6} #wrap.phone #syDbg{order:7}
+#wrap.phone #syHead{order:1} #wrap.phone #syArt{order:2;width:100%!important;height:auto!important} #wrap.phone #syHA{order:3} #wrap.phone #syHost{order:4} #wrap.phone #syTab{order:5} #wrap.phone #syDbg{order:6}
+#wrap.phone #syHeadT{font-size:30px} #wrap.phone #syHeadI{width:36px;height:36px} #wrap.phone #syHead{text-align:center}
+#wrap.phone #syArt .syName{font-size:24.5px} #wrap.phone #syArt .syPill{font-size:21.5px} #wrap.phone #syArt .syNext{font-size:21.5px}
+#wrap.phone #syMoreL{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--tb,64px) + 12px);width:auto!important;z-index:60}
 #wrap.phone #syWrap>.abs{top:auto!important;left:auto!important;width:auto!important;height:auto!important} /* the page packs its columns with inline styles on the tablet */
 #wrap.phone #pgSystem .card{overflow:visible} #wrap.phone #pgSystem .row{min-height:44px} #wrap.phone #pgSystem .big{min-height:44px}
 #wrap.phone #syDbg{display:flex} #wrap.phone #syDbgL{flex:none;overflow:visible}
