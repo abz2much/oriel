@@ -81,6 +81,53 @@ const send = async (page, text) => { await sr(page, (r, t) => { const i = r.getE
   await page.close();
 }
 
+// ---- Task 2: Suggestions and Up next
+const SUG3 = { 'sensor.nova_suggestions': ['3', { suggestions: [{ id: 'a', text: 'Turn the hall light off at night' }, { id: 'b', text: 'B' }, { id: 'c', text: 'C' }] }] };
+const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
+{
+  const { page, errors } = await open(cfgWith(BRIEF), { states: Object.assign({}, SUG3, { 'sensor.nova_briefing': [at(7, 0), { text: 'Line one.\nLine two.' }] }) });
+  const s = await sr(page, (r) => ({ rows: r.querySelectorAll('#nvSl .nvSr').length, n: r.getElementById('nvSn').textContent, sc: r.getElementById('nvSc').textContent }));
+  await sr(page, (r) => r.querySelector('#nvSl .nvSr .nvB.yes').click()); await page.waitForTimeout(100);
+  const calls = await page.evaluate(() => window.__calls);
+  check('suggestions: three rows with Yes and No, badge 3', s.rows === 3 && s.n === '3' && await shown(page, '#nvSn') && s.sc === 'Nova is waiting for you'
+    && calls.some((c) => c[0] === 'nova' && c[1] === 'suggestion_accept' && c[2].suggestion_id === 'a'), { s, calls });
+  check('energy note at the bottom of Suggestions', await shown(page, '#nvEn') && /Battery will be full/.test(await sr(page, (r) => r.getElementById('nvEn').textContent)));
+  const rem = await sr(page, (r) => ({ t: r.querySelector('#nvRemR .tx span').textContent, s: r.querySelector('#nvRemR .tx small').textContent }));
+  check('next reminder row: label, when, "1 more in 24 h"', rem.t === 'Put the bins out' && /weekly · 1 more in 24 h$/.test(rem.s) && await shown(page, '#nvRall'), rem);
+  await click(page, '#nvRall'); await page.waitForTimeout(80);
+  const sh = await sr(page, (r) => ({ t: r.getElementById('nvShT').textContent, rows: r.querySelectorAll('#nvShB .nvRr').length }));
+  check('All opens the list sheet with 2 rows', await shown(page, '#nvSheet') && sh.t === 'Reminders' && sh.rows === 2, sh);
+  await sr(page, (r) => r.getElementById('nvSheet').click()); await page.waitForTimeout(60);
+  check('sheet closes on the backdrop', !(await shown(page, '#nvSheet')));
+  const br = await sr(page, (r) => ({ t: r.querySelector('#nvBrR .tx span').textContent, s: r.querySelector('#nvBrR .tx small').textContent }));
+  check('briefing row: "Briefing · <when>" and its first line', br.t === 'Briefing · 07:00' && br.s === 'Line one.', br);
+  await sr(page, (r) => r.querySelector('#nvBrR .tx').click()); await page.waitForTimeout(60);
+  const bt = await sr(page, (r) => ({ t: r.getElementById('nvShT').textContent, b: r.getElementById('nvShB').textContent }));
+  check('tapping the briefing opens its full text', await shown(page, '#nvSheet') && bt.t === 'Briefing' && bt.b === 'Line one.\nLine two.', bt);
+  await click(page, '#nvShX'); await page.waitForTimeout(60);
+  check('sheet closes on Close', !(await shown(page, '#nvSheet')));
+  await click(page, '#nvBp'); await page.waitForTimeout(60);
+  check('Play calls nova.briefing', (await page.evaluate(() => window.__calls)).some((c) => c[1] === 'briefing'));
+  check('Task 2: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+{
+  const { page } = await open(base, { states: { 'sensor.nova_suggestions': ['0', { suggestions: [] }], 'sensor.nova_reminders': ['0', { reminders: [] }], 'sensor.nova_energy_note': ['', {}] } });
+  const e = await sr(page, (r) => ({ sl: r.getElementById('nvSl').textContent, rem: r.querySelector('#nvRemR .tx').textContent, br: r.querySelector('#nvBrR .tx').textContent }));
+  check('suggestions: none waiting', /Nothing waiting/.test(e.sl) && !(await shown(page, '#nvSn')), e);
+  check('energy note hidden when empty', !(await shown(page, '#nvEn')));
+  check('no reminders: "Nothing due", no All button', e.rem === 'Nothing dueAsk Nova to remind you' && !(await shown(page, '#nvRall')), e);
+  check('no briefing entity: "No briefing yet", Play still there', e.br === 'No briefing yetTap Play for one now.' && await shown(page, '#nvBp'), e);
+  await page.close();
+}
+{
+  const { page } = await open(base, { states: SUG3, reject: { code: 'unauthorized', message: 'Unauthorized' } });
+  await sr(page, (r) => r.querySelector('#nvSl .nvSr .nvB.yes').click()); await page.waitForTimeout(150);
+  const note = await sr(page, (r) => (r.querySelector('#nvSl .nvSr .tx small') || {}).textContent);
+  check('suggestions: admin-only error shows under the row', note === 'Ask an admin to approve this', note);
+  await page.close();
+}
+
 await browser.close();
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, x ? '· ' + x.slice(0, 400) : ''); }

@@ -20,6 +20,7 @@ const P = {
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 const errText = (e) => (e && (e.message || e.error || (e.body && e.body.message))) || String(e || S.something_wrong);
+const repText = (r) => ({ daily: S.daily_lc, weekly: S.weekly_lc, hourly: S.hourly_lc }[r] || String(r));
 const isAuth = (e) => /unauthori[sz]ed|admin/i.test(((e && e.code) || '') + ' ' + errText(e));
 
 const ORB = `<svg viewBox="-80 -80 160 160" aria-hidden="true"><defs><radialGradient id="nvGO" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#5b544d"/><stop offset=".6" stop-color="#2b2622"/><stop offset="1" stop-color="#1c1815"/></radialGradient><filter id="nvGS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter></defs><circle class="nvGlow" r="70" fill="#c9b8ff" filter="url(#nvGS)"/><circle r="62" fill="url(#nvGO)"/><path transform="scale(3.9) translate(-12 -10)" d="${P.spark}" fill="#f4efe9"/></svg>`;
@@ -118,6 +119,9 @@ const CSS = `
 :is(#nvConf,#nvSheet) b{font-size:22px;font-weight:400}
 #nvConf .r{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 :is(#nvConf,#nvSheet) .nvB{height:48px;font-size:14px;background:rgb(var(--oriel-raised));border-color:rgba(var(--oriel-ink),.12)}
+#nvShB{max-height:440px;overflow-y:auto;font-size:14px;line-height:1.45} #nvShB.brief{white-space:pre-wrap;word-wrap:break-word}
+#nvShB .nvRr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(var(--oriel-ink),.1)} #nvShB .nvRr:first-child{border:0} #nvShB .nvRr small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
+#nvBrR .tx{cursor:pointer}
 #nvConf .nvB.go{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
 `;
 const HTML = () => `<div id="nvWrap">
@@ -185,6 +189,10 @@ const NovaExt = {
     $('nvConf').addEventListener('click', (e) => { if (e.target === $('nvConf')) this._nvConfirmClose(); });
     $('nvBp').addEventListener('click', () => this._nvCall('briefing', {}, S.briefing_started));
     this.tap($('nvEn'), () => this.moreInfo(E.energy_note));
+    $('nvRall').addEventListener('click', () => this._nvSheet('rem'));
+    this.tap($('nvBrR').querySelector('.tx'), () => this._nvSheet('brief'));
+    $('nvShX').addEventListener('click', () => this._nvSheetClose());
+    $('nvSheet').addEventListener('click', (e) => { if (e.target === $('nvSheet')) this._nvSheetClose(); });
   },
 
   /* ---------- helpers ---------- */
@@ -277,7 +285,8 @@ const NovaExt = {
     this._nv.$('nvWrap').classList.toggle('nodetect', !det);
     if (!det) return;
     const run = (name, fn) => { try { fn.call(this); } catch (e) { console.warn('[oriel] nova ' + name, e); } };
-    run('status', this._nvStatus); run('lockdown', this._nvLock); run('suggestions', this._nvSug); run('energy', this._nvEnergy);
+    run('status', this._nvStatus); run('lockdown', this._nvLock); run('briefing', this._nvBrief);
+    run('reminders', this._nvRem); run('suggestions', this._nvSug); run('energy', this._nvEnergy);
   },
   _nvAlways() {
     if (!this._nv) return;
@@ -325,37 +334,51 @@ const NovaExt = {
     $('nvLkT').textContent = bad(v) ? '–' : on ? S.on : S.off;
   },
   _nvBrief() {
-    const s = this.st(this._nvc.entities.briefing), $ = this._nv.$, a = (s && s.attributes) || {};
-    const sig = s ? s.state + '|' + a.text : ''; if (this._nv.sig.brief === sig) return; this._nv.sig.brief = sig;
-    $('nvBw').textContent = s && !bad(s.state) ? t('latest_at', { t: this._nvWhen(s.state) }) : '';
-    $('nvBt').textContent = a.text ? String(a.text) : S.no_briefing;
+    const s = this.st(this._nvc.entities.briefing), $ = this._nv.$, a = (s && s.attributes) || {}, text = a.text ? String(a.text) : '';
+    const sig = s ? s.state + '|' + text : ''; if (this._nv.sig.brief === sig) return; this._nv.sig.brief = sig;
+    const row = $('nvBrR');
+    row.querySelector('span').textContent = text ? (s && !bad(s.state) ? t('briefing_at', { t: this._nvWhen(s.state) }) : S.briefing) : S.no_briefing_yet;
+    row.querySelector('small').textContent = text ? (text.split('\n').map((l) => l.trim()).find((l) => l) || '') : S.tap_play;
+    this._nv.brief = text;
   },
   /* the reminders sensor's list: [{ label, time, repeat }]. Shared with the Family page. */
   _nvRemList() { const s = this.st(this._c.nova.entities.reminders); return s && Array.isArray(s.attributes.reminders) ? s.attributes.reminders : []; },
   _nvRemRows(box, list, empty, when) {
-    const REP = { daily: S.daily_lc, weekly: S.weekly_lc, hourly: S.hourly_lc };
     box.innerHTML = '';
     if (!list.length) { box.innerHTML = `<div class="nvEmpty">${esc(empty)}</div>`; return; }
     list.forEach((r) => {
       const d = document.createElement('div'); d.className = 'nvRr'; d.innerHTML = '<span></span><small></small>';
       d.firstChild.textContent = String(r.label || '');
-      d.lastChild.textContent = (when ? when(r.time) : this._nvWhen(r.time)) + (r.repeat ? ' · ' + (REP[r.repeat] || String(r.repeat)) : '');
+      d.lastChild.textContent = (when ? when(r.time) : this._nvWhen(r.time)) + (r.repeat ? ' · ' + repText(r.repeat) : '');
       box.appendChild(d);
     });
   },
   _nvRem() {
-    const $ = this._nv.$, list = this._nvRemList();
+    const $ = this._nv.$, list = this._nvRemList(), row = $('nvRemR');
     const sig = JSON.stringify(list); if (this._nv.sig.rem === sig) return; this._nv.sig.rem = sig;
-    $('nvRc').textContent = list.length ? t('n_in_24h', { n: list.length }) : S.next_24h;
-    this._nvRemRows($('nvRl'), list, S.nothing_due);
+    const r = list[0];
+    row.querySelector('span').textContent = r ? String(r.label || '') : S.nothing_due_now;
+    row.querySelector('small').textContent = r ? [this._nvWhen(r.time), r.repeat ? repText(r.repeat) : '', list.length > 1 ? t('n_more_24h', { n: list.length - 1 }) : ''].filter(Boolean).join(' · ') : S.ask_to_remind;
+    $('nvRall').style.display = r ? '' : 'none';
   },
+  /* ---------- the sheet: all reminders, the briefing's text (and, in the controls, the Nap and Shush choices) ---------- */
+  _nvSheet(kind) {
+    const N = this._nv, $ = N.$, body = $('nvShB');
+    if (N.off) return;
+    body.className = kind; body.innerHTML = '';
+    if (kind === 'rem') { $('nvShT').textContent = S.reminders; this._nvRemRows(body, this._nvRemList(), S.nothing_due); }
+    else if (kind === 'brief') { if (!N.brief) return; $('nvShT').textContent = S.briefing; body.textContent = N.brief; }
+    N.sheet = kind; $('nvSheet').classList.add('show');
+  },
+  _nvSheetClose() { this._nv.sheet = null; this._nv.$('nvSheet').classList.remove('show'); },
   _nvSug() {
     const N = this._nv, s = this.st(this._nvc.entities.suggestions), $ = N.$, list = (s && Array.isArray(s.attributes.suggestions)) ? s.attributes.suggestions : [];
     const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off + (s ? s.state : ""); if (N.sig.sug === sig) return; N.sig.sug = sig;
     const count = Math.max(list.length, parseInt(s && s.state, 10) || 0); /* Nova lists at most ten; its state is how many are waiting */
-    $('nvSc').textContent = count ? t('n_waiting', { n: count }) : '';
+    $('nvSn').textContent = count > 99 ? '99+' : String(count); $('nvSn').classList.toggle('on', count > 0);
+    $('nvSc').textContent = count ? S.waiting_for_you : '';
     const box = $('nvSl'); box.innerHTML = '';
-    if (!list.length) { box.innerHTML = `<div class="nvEmpty">${esc(S.no_suggestions)}</div>`; return; }
+    if (!list.length) { box.innerHTML = `<div class="nvEmpty"><b>${esc(S.nothing_waiting)}</b>${esc(S.nothing_waiting_text)}</div>`; return; }
     list.forEach((x) => {
       const d = document.createElement('div'); d.className = 'nvSr';
       d.innerHTML = `<div class="tx"><span></span><small></small></div><button type="button" class="nvB yes">${esc(S.yes)}</button><button type="button" class="nvB">${esc(S.no)}</button>`;
