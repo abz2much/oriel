@@ -103,7 +103,7 @@ const aligned = async (page, nav) => { const o = await run(page, ALIGN.replace('
   /* the fade only adds and removes its own class: Nova's chat input is class nvIn, and a page change must leave it alone */
   await run(page, "e._setPage('nova');"); await page.waitForTimeout(1500); await run(page, "e._setPage('home');"); await page.waitForTimeout(100); await run(page, "e._setPage('nova');"); await page.waitForTimeout(1500);
   const nv = await run(page, "const i = r.getElementById('nvIn'), c = r.getElementById('nvChat'); return { cls: i && i.className, h: i && Math.round(i.getBoundingClientRect().height), card: c && Math.round(c.getBoundingClientRect().height) };");
-  check("page change: Nova's own classes are untouched (the chat input keeps nvIn and 44 px, the card keeps its height)", nv.cls === 'nvIn' && nv.h === 44 && nv.card > 400, JSON.stringify(nv));
+  check("page change: Nova's own classes are untouched (the chat input keeps nvIn and 48 px, the card keeps its height)", nv.cls === 'nvIn' && nv.h === 48 && nv.card > 400, JSON.stringify(nv));
   check('rail: no page errors', errors.length === 0, errors.join(' | '));
   await page.context().close();
 }

@@ -99,7 +99,7 @@ const SMALL = {
   home: '#room .hr .round.sm',
   living: '.tune, #lrTvP, .hdmi button, #lrAllOff',
   family: '.lnk',
-  nova: '#nvNew, #nvBp, #nvRadd, #pgNova .nvB',
+  nova: '#nvNew, #nvBp, #nvRall, #nvNap, #nvShh, #nvLk, #nvMicBig, #pgNova .nvB',
   system: '#syUpBtn',
 };
 for (const [w, h] of [[1280, 800], [390, 844]]) {

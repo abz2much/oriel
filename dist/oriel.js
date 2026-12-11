@@ -1270,7 +1270,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 .nvSr:last-child{border:0}
 .nvSr .tx small{display:block;color:rgb(var(--oriel-bad-ink));font-size:12px;margin-top:2px}
 .nvSr .nvB{padding:0 18px}
-.nvSr .nvB.yes{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500;border:0}
+#nvSl .nvSr .nvB.yes{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));color:rgb(var(--oriel-on-accent));font-weight:500;border:0}
 #nvSl .nvEmpty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:14px;color:rgba(var(--oriel-ink),.75)}
 #nvSl .nvEmpty b{font-size:22px;font-weight:300;color:rgb(var(--oriel-ink))}
 #nvEn{border-top:1px solid rgba(var(--oriel-ink),.09);padding-top:10px;font-size:13px;line-height:1.35;display:none;gap:8px;align-items:flex-start;cursor:pointer}

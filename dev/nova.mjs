@@ -91,6 +91,8 @@ const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
   const calls = await page.evaluate(() => window.__calls);
   check('suggestions: three rows with Yes and No, badge 3', s.rows === 3 && s.n === '3' && await shown(page, '#nvSn') && s.sc === 'Nova is waiting for you'
     && calls.some((c) => c[0] === 'nova' && c[1] === 'suggestion_accept' && c[2].suggestion_id === 'a'), { s, calls });
+  const yn = await sr(page, (r) => { const [y, n] = r.querySelectorAll('#nvSl .nvSr .nvB'); return [getComputedStyle(y).backgroundImage, getComputedStyle(n).backgroundImage]; });
+  check('suggestions: Yes is the accent button, No is plain', /gradient/.test(yn[0]) && !/gradient/.test(yn[1]), yn);
   check('energy note at the bottom of Suggestions', await shown(page, '#nvEn') && /Battery will be full/.test(await sr(page, (r) => r.getElementById('nvEn').textContent)));
   const rem = await sr(page, (r) => ({ t: r.querySelector('#nvRemR .tx span').textContent, s: r.querySelector('#nvRemR .tx small').textContent }));
   check('next reminder row: label, when, "1 more in 24 h"', rem.t === 'Put the bins out' && /weekly · 1 more in 24 h$/.test(rem.s) && await shown(page, '#nvRall'), rem);

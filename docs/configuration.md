@@ -194,7 +194,7 @@ Oriel only uses Nova when `nova.enabled` is `true` and Nova is found in Home Ass
 
 ![Nova page when Nova is turned on but not installed](https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/nova-not-installed-nova.jpg)
 
-From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.add_reminder`, `nova.suggestion_accept` and `nova.suggestion_dismiss`; and the sensors you list under `nova.entities`.
+From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.suggestion_accept` and `nova.suggestion_dismiss`; and the sensors you list under `nova.entities`.
 
 ## The house
 
