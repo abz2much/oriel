@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-11
+
+A new Household page, and the Living room fills wide tablets.
+
 ### Changed
 - **Household: a new layout, today first.** A Today card with the date, a countdown to the next event ("Football practice in 2 h 15 min") and today's events as a timeline with a "now" line. Under it, your bins drawn as wheelie bins in their colours; the next one out is lifted with a bell, and a banner says "Black bin out tonight". In the middle, Coming up for the next seven days. On the right, the shopping list, then To do and Nova's reminders as two tabs when you have both. The page fits a 1280 × 800 tablet; on a phone it is one column.
 - **Household: calendar colours.** Each event has its calendar's colour (the same as Coming up on Home), with a key on the Today card.
