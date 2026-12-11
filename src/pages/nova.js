@@ -48,13 +48,13 @@ const CSS = `
 #nvSt i.ok{background:rgb(var(--oriel-good-mark))} #nvSt i.amb{background:rgb(var(--oriel-warn-mark))} #nvSt i.red{background:rgb(var(--oriel-bad-dot))}
 #nvChat #nvNew{margin-left:auto;height:34px;font-size:12.5px;padding:0 12px;display:none}
 #nvIdle{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
-#nvIdle svg{width:184px;height:184px;flex:none}
+#nvIdle>svg{width:184px;height:184px;flex:none}
 #nvIdle .nvGlow{opacity:.32;animation:nvBreathe 5s ease-in-out infinite}
 @keyframes nvBreathe{50%{opacity:.5}}
 @media (prefers-reduced-motion: reduce){#nvIdle .nvGlow{animation:none}}
 #nvIdle h1{margin:4px 0 0;font-size:32px;font-weight:200}
 #nvIdle p{margin:0;font-size:14px;opacity:.7}
-#nvMicBig{margin-top:22px;width:92px;height:92px;border-radius:50%;border:0;padding:0;background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent));display:grid;place-items:center;box-shadow:0 0 0 10px rgba(var(--oriel-accent-fill),.18)}
+#nvMicBig{margin-top:22px;width:92px;height:92px;border-radius:50%;border:0;padding:0;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));display:grid;place-items:center;box-shadow:0 0 0 10px rgba(var(--oriel-ink-fill),.14)}
 #nvMicBig .ic{width:36px;height:36px;stroke-width:1.8}
 #nvLog{flex:1;min-height:0;overflow-y:auto;display:none;flex-direction:column;gap:9px;padding:2px}
 #nvLog>:first-child{margin-top:auto}
@@ -65,7 +65,7 @@ const CSS = `
 #nvForm{display:flex;gap:8px;align-items:center;margin:0}
 #nvForm input{flex:1;color:rgb(var(--oriel-on-nova));background:rgba(var(--oriel-nova-glass),.6)}
 #nvForm .round{width:48px;height:48px;background:rgba(var(--oriel-nova-glass),.6);color:rgb(var(--oriel-on-nova))}
-#nvForm .mic{display:none;background:rgb(var(--oriel-accent-fill));color:rgb(var(--oriel-ink-on-accent))}
+#nvForm .mic{display:none;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
 #nvWrap.chatting #nvForm .mic{display:grid}
 #nvSug{left:736px;top:84px;width:520px;height:392px;padding:18px;border-radius:28px;display:flex;flex-direction:column;gap:6px}
 #nvSn{min-width:24px;height:24px;border-radius:12px;padding:0 7px;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:12.5px;font-weight:600;display:none;place-items:center}
@@ -92,10 +92,10 @@ const CSS = `
 #nvCtl{left:736px;top:684px;width:520px;height:92px;padding:14px;border-radius:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #nvCtl .nvB{height:64px;border-radius:20px;flex-direction:column;gap:3px;font-size:13px;padding:0 8px}
 #nvCtl .nvB span,#nvCtl .nvB small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-#nvCtl .nvB small{font-size:11.5px;opacity:.75}
+#nvCtl .nvB small{font-size:12px;opacity:.75}
 #nvCtl .nvB.act{background:rgba(var(--oriel-warn-mark),.28);border-color:rgba(var(--oriel-warn-mark),.6)}
-#nvLk{background:rgba(var(--oriel-ink-fill),.85);color:rgb(var(--oriel-on-dark));border:0}
-#nvLk.on{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad-ink));box-shadow:0 0 0 2px rgb(var(--oriel-bad-strong)),0 0 22px 3px rgba(var(--oriel-bad-strong),.55)}
+#nvCtl #nvLk{background:rgba(var(--oriel-ink-fill),.85);color:rgb(var(--oriel-on-dark));border:0}
+#nvCtl #nvLk.on{background:rgb(var(--oriel-bad-bg));color:rgb(var(--oriel-bad-ink));box-shadow:0 0 0 2px rgb(var(--oriel-bad-strong)),0 0 22px 3px rgba(var(--oriel-bad-strong),.55)}
 #nvOff{left:100px;top:84px;width:1156px;height:692px;border-radius:28px;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(var(--oriel-scrim),.35);color:rgb(var(--oriel-on-dark));font-size:22px;font-weight:300;pointer-events:none}
 #nvWrap.offline #nvOff{display:flex}
 #nvNo{left:100px;top:84px;width:1156px;height:692px;border-radius:28px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:6;text-align:center;padding:40px}
@@ -121,7 +121,7 @@ const CSS = `
 :is(#nvConf,#nvSheet) .nvB{height:48px;font-size:14px;background:rgb(var(--oriel-raised));border-color:rgba(var(--oriel-ink),.12)}
 #nvShB{max-height:440px;overflow-y:auto;font-size:14px;line-height:1.45} #nvShB.brief{white-space:pre-wrap;word-wrap:break-word} :is(#nvShB.nap,#nvShB.shush){display:grid;gap:10px}
 #nvShB .nvRr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(var(--oriel-ink),.1)} #nvShB .nvRr:first-child{border:0} #nvShB .nvRr small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
-#nvBrR .tx{cursor:pointer}
+#nvBrR .tx{cursor:pointer;min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #nvConf .nvB.go{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
 `;
 const HTML = () => `<div id="nvWrap">

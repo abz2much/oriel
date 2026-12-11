@@ -176,6 +176,22 @@ const choose = (page, n) => sr(page, (r, n) => { const b = r.querySelectorAll('#
   await page.close();
 }
 
+// ---- Task 4: phone
+{
+  const { page, errors } = await open(cfgWith(ENTS), { w: 390, h: 844, states: SUG3 });
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('nova')); await page.waitForTimeout(400);
+  const o = await sr(page, (r) => { const W = r.host.clientWidth; const q = (id) => r.getElementById(id).getBoundingClientRect();
+    const ids = ['nvChat', 'nvSug', 'nvNext', 'nvCtl']; return { tops: ids.map((i) => Math.round(q(i).top)), lefts: ids.map((i) => Math.round(q(i).left)), rights: ids.map((i) => Math.round(q(i).right)), W,
+      wide: [...r.querySelectorAll('#nvWrap *')].filter((x) => { const b = x.getBoundingClientRect(); return b.width && b.right > W + 1; }).map((x) => x.id || x.className).slice(0, 5) }; });
+  check('phone 390 × 844: one column in order chat, suggestions, next, controls, nothing wider than the screen',
+    o.tops.every((t, i) => i === 0 || t > o.tops[i - 1]) && new Set(o.lefts).size === 1 && o.rights.every((x) => x <= o.W) && o.wide.length === 0, o);
+  await click(page, '#nvNap'); await page.waitForTimeout(120);
+  const sh = await sr(page, (r) => { const p = r.querySelector('#nvSheet .pn').getBoundingClientRect(); return { parent: r.getElementById('nvSheet').parentNode.id, bottom: Math.round(innerHeight - p.bottom), w: Math.round(p.width) }; });
+  check('phone: the Nap sheet is a bottom sheet over the whole screen', sh.parent !== 'nvWrap' && sh.bottom < 120 && sh.w >= 340, sh);
+  check('Task 4: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+
 await browser.close();
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, x ? '· ' + x.slice(0, 400) : ''); }
