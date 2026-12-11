@@ -5,6 +5,7 @@
 import {
   hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings,
 } from '../src/pages/system-data.js';
+import { sysPalette, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS } from '../src/pages/system-art.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,6 +71,25 @@ for (let n = 0; n <= 6; n++) {
 check('slots: more than 6 asks for 6', slots(9).length === 6);
 check('layoutThings: 6 are all drawn', layoutThings([1, 2, 3, 4, 5, 6]).more.length === 0 && layoutThings([1, 2, 3, 4, 5, 6]).drawn.length === 6);
 check('layoutThings: 8 → 5 drawn and 3 more', eq([layoutThings([1, 2, 3, 4, 5, 6, 7, 8]).drawn.length, layoutThings([1, 2, 3, 4, 5, 6, 7, 8]).more], [5, [6, 7, 8]]));
+
+// ---- the drawing
+const P = sysPalette(), A = { x: 0, y: 0 }, Z = { x: 100, y: 100 };
+const ys = (svg) => [...svg.matchAll(/(?:cy|y|y1|y2)="(-?[\d.]+)"|[ ,](-?[\d.]+)(?=[ "z])/g)].map((m) => parseFloat(m[1] || m[2])).filter((v) => !isNaN(v));
+const h = (svg) => { const v = ys(svg); return Math.max(...v) - Math.min(...v); };
+check('lineSvg: an OK line flows', /class="flow"/.test(lineSvg(A, Z, false)));
+check('lineSvg: a bad line does not flow and has the cross', !/class="flow"/.test(lineSvg(A, Z, true)) && /sy-x/.test(lineSvg(A, Z, true)));
+check('towerSvg: fans spin; the power light blinks only when something needs you', /class="spin"/.test(towerSvg(false, P)) && !/blink/.test(towerSvg(false, P)) && /blink/.test(towerSvg(true, P)));
+check('thingSvg: the Z-Wave antenna is taller than the Zigbee one', h(thingSvg('zwave', false, P)) > h(thingSvg('zigbee', false, P)), [h(thingSvg('zwave', false, P)), h(thingSvg('zigbee', false, P))]);
+check('thingSvg: every kind draws something', ['zigbee', 'zwave', 'remote', 'other', 'backups', 'nova'].every((k) => thingSvg(k, false, P).length > 50));
+check('thingSvg: an unknown kind draws the generic hub', thingSvg('banana', false, P) === thingSvg('other', false, P));
+check('thingSvg: a bad thing blinks, an OK one glows', /blink/.test(thingSvg('zigbee', true, P)) && !/blink/.test(thingSvg('zigbee', false, P)) && /glow/.test(thingSvg('zigbee', false, P)));
+const all = ringSvg(true) + ringSvg(false) + lineSvg(A, Z, true) + lineSvg(A, Z, false) + towerSvg(true, P) + thingSvg('zigbee', true, P);
+check('status colours are theme variables, not fixed hex', !/#e0a|#e8a|#6f9a5c|#7fae63|#8fc27a/i.test(all) && /var\(--sy-warn\)/.test(ringSvg(true)) && /var\(--sy-ok\)/.test(ringSvg(false)));
+check('ART_CSS: reduced motion stops all four animations', /prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.flow[^}]*\.glow[^}]*\.blink[^}]*\.spin[^}]*animation:\s*none/.test(ART_CSS), ART_CSS.slice(-220));
+check('ART_CSS: the status colours come from the theme', /--sy-ok:\s*rgb\(var\(--oriel-good-bar\)\)/.test(ART_CSS) && /--sy-warn:\s*rgb\(var\(--oriel-warn-mark\)\)/.test(ART_CSS));
+check('sysPalette: a dark theme differs from light', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette()));
+check('sysPalette: dark themes differ from each other', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette('cocoa-bark')));
+check('the drawing has nothing active inside', !/<script|\son[a-z]+=/i.test(all + thingSvg('nova', false, P)));
 
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
