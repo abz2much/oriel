@@ -119,7 +119,7 @@ const CSS = `
 :is(#nvConf,#nvSheet) b{font-size:22px;font-weight:400}
 #nvConf .r{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 :is(#nvConf,#nvSheet) .nvB{height:48px;font-size:14px;background:rgb(var(--oriel-raised));border-color:rgba(var(--oriel-ink),.12)}
-#nvShB{max-height:440px;overflow-y:auto;font-size:14px;line-height:1.45} #nvShB.brief{white-space:pre-wrap;word-wrap:break-word}
+#nvShB{max-height:440px;overflow-y:auto;font-size:14px;line-height:1.45} #nvShB.brief{white-space:pre-wrap;word-wrap:break-word} :is(#nvShB.nap,#nvShB.shush){display:grid;gap:10px}
 #nvShB .nvRr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(var(--oriel-ink),.1)} #nvShB .nvRr:first-child{border:0} #nvShB .nvRr small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
 #nvBrR .tx{cursor:pointer}
 #nvConf .nvB.go{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
@@ -187,6 +187,8 @@ const NovaExt = {
       this._nvCall('lockdown', { state: on ? 'on' : 'off' }, on ? S.lockdown_on : S.lockdown_off);
     });
     $('nvConf').addEventListener('click', (e) => { if (e.target === $('nvConf')) this._nvConfirmClose(); });
+    $('nvNap').addEventListener('click', () => this._nvSheet('nap'));
+    $('nvShh').addEventListener('click', () => { if (this._nv.quiet) this._nvCall('unshush', {}, S.can_talk_again); else this._nvSheet('shush'); });
     $('nvBp').addEventListener('click', () => this._nvCall('briefing', {}, S.briefing_started));
     this.tap($('nvEn'), () => this.moreInfo(E.energy_note));
     $('nvRall').addEventListener('click', () => this._nvSheet('rem'));
@@ -285,7 +287,7 @@ const NovaExt = {
     this._nv.$('nvWrap').classList.toggle('nodetect', !det);
     if (!det) return;
     const run = (name, fn) => { try { fn.call(this); } catch (e) { console.warn('[oriel] nova ' + name, e); } };
-    run('status', this._nvStatus); run('lockdown', this._nvLock); run('briefing', this._nvBrief);
+    run('status', this._nvStatus); run('controls', this._nvCtl); run('lockdown', this._nvLock); run('briefing', this._nvBrief);
     run('reminders', this._nvRem); run('suggestions', this._nvSug); run('energy', this._nvEnergy);
   },
   _nvAlways() {
@@ -297,7 +299,7 @@ const NovaExt = {
     if (off !== N.off) {
       N.off = off; $('nvWrap').classList.toggle('offline', off);
       $('nvWrap').querySelectorAll('button,input,select').forEach((b) => { if (b.id !== 'nvCx') b.disabled = off; });
-      if (off) this._nvConfirmClose();
+      if (off) { this._nvConfirmClose(); this._nvSheetClose(); }
       this._nvBusy();
     }
     const st = this._nvState();
@@ -368,7 +370,26 @@ const NovaExt = {
     body.className = kind; body.innerHTML = '';
     if (kind === 'rem') { $('nvShT').textContent = S.reminders; this._nvRemRows(body, this._nvRemList(), S.nothing_due); }
     else if (kind === 'brief') { if (!N.brief) return; $('nvShT').textContent = S.briefing; body.textContent = N.brief; }
+    else {
+      const opts = kind === 'nap'
+        ? [[S.min_30, 'nap', { duration_minutes: 30 }, S.napping_30], [S.min_60, 'nap', { duration_minutes: 60 }, S.napping_60]]
+        : [[S.hour_1, 'shush', { all: true, minutes: 60 }, S.quiet_1h], [S.until_i_say, 'shush', { all: true }, S.quiet_until_unshush]];
+      $('nvShT').textContent = kind === 'nap' ? S.nap_q : S.shush_q;
+      opts.forEach(([tx, svc, data, ok]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'nvB'; b.textContent = tx;
+        b.addEventListener('click', () => { this._nvSheetClose(); this._nvCall(svc, data, ok); }); body.appendChild(b);
+      });
+    }
     N.sheet = kind; $('nvSheet').classList.add('show');
+  },
+  /* Nap, Shush and Lockdown. Nova has no service to end a nap, so while napping Nap offers a fresh nap from now. */
+  _nvCtl() {
+    const E = this._nvc.entities, $ = this._nv.$, s = this.sv(E.status), q = this.st(E.quiet), qa = (q && q.attributes) || {};
+    const set = (id, a, b, act) => { const el = $(id); el.querySelector('span').textContent = a; el.querySelector('small').textContent = b; el.classList.toggle('act', act); };
+    const napping = s === 'napping', nap = this._nvWhen(this.sv(E.nap_ends)), quiet = s === 'quiet' || (q && q.state === 'on');
+    set('nvNap', napping ? S.napping : S.nap, napping ? (nap ? t('until_t', { t: nap }) : '') : S.nap_choices, napping);
+    set('nvShh', quiet ? S.unshush : S.shush, quiet ? (qa.until ? t('quiet_until_t', { t: this._nvWhen(qa.until) }) : S.quiet_until_unshush) : S.shush_choices, !!quiet);
+    this._nv.quiet = !!quiet;
   },
   _nvSheetClose() { this._nv.sheet = null; this._nv.$('nvSheet').classList.remove('show'); },
   _nvSug() {

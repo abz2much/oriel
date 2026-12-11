@@ -128,6 +128,54 @@ const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
   await page.close();
 }
 
+// ---- Task 3: Nap, Shush and Lockdown
+const ENTS = (c) => Object.assign(c.nova.entities, { nap_ends: 'sensor.nova_nap_ends', quiet: 'binary_sensor.nova_quiet', lockdown: 'binary_sensor.nova_lockdown' });
+const txt = (page, id) => sr(page, (r, i) => ({ t: r.querySelector('#' + i + ' span').textContent, s: r.querySelector('#' + i + ' small').textContent, act: r.getElementById(i).classList.contains('act'), on: r.getElementById(i).classList.contains('on') }), id);
+const choose = (page, n) => sr(page, (r, n) => { const b = r.querySelectorAll('#nvShB button')[n]; if (b) b.click(); return b ? b.textContent : null; }, n);
+{
+  const { page, errors } = await open(cfgWith(ENTS), { states: { 'binary_sensor.nova_quiet': ['off', { until: null }], 'binary_sensor.nova_lockdown': ['off', {}] } });
+  const n0 = await txt(page, 'nvNap'), s0 = await txt(page, 'nvShh'), l0 = await txt(page, 'nvLk');
+  check('controls at rest: Nap "30 · 60 min", Shush "1 hour · until I say", Lockdown Off', n0.t === 'Nap' && n0.s === '30 · 60 min' && !n0.act && s0.t === 'Shush' && s0.s === '1 hour · until I say' && l0.s === 'Off', { n0, s0, l0 });
+  await click(page, '#nvNap'); await page.waitForTimeout(60);
+  const nb = await sr(page, (r) => ({ t: r.getElementById('nvShT').textContent, b: [...r.querySelectorAll('#nvShB button')].map((x) => x.textContent) }));
+  const c30 = await choose(page, 0); await page.waitForTimeout(80);
+  let calls = await page.evaluate(() => window.__calls);
+  check('Nap opens 30 and 60; 30 calls nova.nap {duration_minutes:30} and the sheet closes', nb.t === 'Nap for how long?' && nb.b.join('|') === '30 minutes|60 minutes' && c30
+    && calls.some((c) => c[1] === 'nap' && c[2].duration_minutes === 30) && !(await shown(page, '#nvSheet')), { nb, calls });
+  await click(page, '#nvShh'); await page.waitForTimeout(60);
+  const sb = await sr(page, (r) => [...r.querySelectorAll('#nvShB button')].map((x) => x.textContent));
+  await choose(page, 0); await page.waitForTimeout(60); await click(page, '#nvShh'); await page.waitForTimeout(60); await choose(page, 1); await page.waitForTimeout(60);
+  calls = (await page.evaluate(() => window.__calls)).filter((c) => c[1] === 'shush');
+  check('Shush opens 1 hour and Until I say; calls shush {all:true,minutes:60} / {all:true}', sb.join('|') === '1 hour|Until I say'
+    && calls.length === 2 && calls[0][2].all === true && calls[0][2].minutes === 60 && calls[1][2].all === true && calls[1][2].minutes === undefined, { sb, calls });
+  await click(page, '#nvLk'); await page.waitForTimeout(60); await page.waitForTimeout(450); await click(page, '#nvCok'); await page.waitForTimeout(60);
+  check('Lockdown: tap opens the confirm; Confirm calls lockdown {state:on}', (await page.evaluate(() => window.__calls)).some((c) => c[1] === 'lockdown' && c[2].state === 'on'));
+  await setState(page, 'binary_sensor.nova_lockdown', 'on'); await page.waitForTimeout(60);
+  const l1 = await txt(page, 'nvLk');
+  check('lockdown on: button red, small text On', l1.on && l1.s === 'On', l1);
+  await setState(page, 'sensor.nova_status', 'napping'); await setState(page, 'sensor.nova_nap_ends', at(15, 30)); await page.waitForTimeout(60);
+  const n1 = await txt(page, 'nvNap');
+  check('napping: Nap reads "Napping" and "until 15:30", amber', n1.t === 'Napping' && n1.s === 'until 15:30' && n1.act, n1);
+  await click(page, '#nvNap'); await page.waitForTimeout(60);
+  check('napping: a tap opens the same choice', await shown(page, '#nvSheet') && (await sr(page, (r) => r.querySelectorAll('#nvShB button').length)) === 2);
+  await setState(page, 'sensor.nova_status', 'unavailable'); await page.waitForTimeout(80);
+  const off = await sr(page, (r) => ['nvNap', 'nvShh', 'nvLk', 'nvBp', 'nvRall'].map((i) => r.getElementById(i).disabled));
+  check('offline while a sheet is open: the sheet closes, every control disabled, cover shown', !(await shown(page, '#nvSheet')) && off.every(Boolean) && await shown(page, '#nvOff'), off);
+  check('Task 3: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+{
+  const { page } = await open(cfgWith(ENTS), { states: { 'sensor.nova_status': ['napping', {}], 'sensor.nova_nap_ends': null, 'binary_sensor.nova_quiet': ['on', { until: at(15, 0) }], 'binary_sensor.nova_lockdown': null } });
+  const n = await txt(page, 'nvNap'), q = await txt(page, 'nvShh'), l = await txt(page, 'nvLk');
+  check('napping with nap_ends missing: "Napping", no time, no "Invalid"', n.t === 'Napping' && n.s === '' , n);
+  check('quiet on: Shush reads "Unshush" with "quiet until 15:00", amber', q.t === 'Unshush' && q.s === 'quiet until 15:00' && q.act, q);
+  check('no lockdown entity: small text "–"', l.s === '–', l);
+  await click(page, '#nvShh'); await page.waitForTimeout(60);
+  const calls = await page.evaluate(() => window.__calls);
+  check('quiet on: one tap calls nova.unshush {}', calls.length === 1 && calls[0][1] === 'unshush' && Object.keys(calls[0][2]).length === 0 && !(await shown(page, '#nvSheet')), calls);
+  await page.close();
+}
+
 await browser.close();
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, x ? '· ' + x.slice(0, 400) : ''); }
