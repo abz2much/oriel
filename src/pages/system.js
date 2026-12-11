@@ -61,7 +61,9 @@ const CSS = `
 #syHeadI.warn{background:rgb(var(--oriel-warn-bg-2));color:rgb(var(--oriel-warn-ink))}
 #syHeadI .ic{width:24px;height:24px;stroke-width:2}
 #syHeadT{font-size:40px;font-weight:300;line-height:1.1;white-space:nowrap}
-#syHeadS{font-size:14.5px;margin-top:4px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#syHeadS{font-size:14.5px;margin-top:4px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap;overflow:hidden;display:flex;justify-content:center}
+#syHeadS .it{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#syHeadS .mo{flex:none;white-space:pre}
 #syArt{left:418px;top:170px;width:570px;height:606px;overflow:visible}
 #syArt .syThing{cursor:pointer;outline:none}
 #syArt .syThing:focus-visible .syPB{stroke:rgb(var(--oriel-ink));stroke-width:2}
@@ -86,7 +88,7 @@ const HTML = () => `<div id="syWrap">
     <div class="row" id="syUpdR"><span>${esc(S.updates_waiting)}</span><b>-</b></div>
     <div id="syUnav"><div class="cap" id="syUnH"></div><div id="syUnRows" class="syUnRows"></div></div></div>
   <div id="syHost" class="abs glass mid card"><div class="hd"><span>${esc(S.host)}</span></div><div id="syHostRows"></div></div>
-  <div id="syHead" class="abs" aria-live="polite"><div id="syHeadL"><div id="syHeadI">${ic('tick')}</div><div id="syHeadT">-</div></div><div id="syHeadS"></div></div>
+  <div id="syHead" class="abs" aria-live="polite"><div id="syHeadL"><div id="syHeadI">${ic('tick')}</div><div id="syHeadT">-</div></div><div id="syHeadS"><span class="it"></span><span class="mo"></span></div></div>
   <svg id="syArt" class="abs" viewBox="0 0 570 600" role="group" aria-label="${esc(S.page_system)}"></svg>
   <div id="syMoreL" class="abs glass mid card hide" role="dialog"></div>
   <div id="syTab" class="abs glass mid card"><div class="hd"><span data-t="tab">${esc(S.tablet)}</span></div><div style="height:10px"></div>
@@ -168,7 +170,9 @@ const SystemExt = {
     const m = this._sy.$('syMoreL'), on = show === undefined ? m.classList.contains('hide') : show;
     m.classList.toggle('hide', !on);
     if (!on) return;
-    const more = this._sy.more || [];
+    const more = this._sy.more || [], sig = JSON.stringify(more.map((x) => [x.i, x.name, x.pill]));
+    if (m.dataset.s === sig && m.firstChild) return;
+    m.dataset.s = sig;
     m.innerHTML = `<div class="hd"><span></span></div>` + more.map((x, k) => `<div class="row tap${k ? '' : ' nb'}" data-i="${x.i}" role="button" tabindex="0"><span></span><b></b></div>`).join('');
     m.querySelector('.hd span').textContent = t('sy_more', { n: more.length });
     m.querySelectorAll('.row').forEach((r, k) => {
@@ -206,7 +210,7 @@ const SystemExt = {
     }
     if (it.type === 'backups') {
       const B = this._syc.backups || {}, stale = st(B.stale) === 'on', last = st(B.last), next = st(B.next);
-      return { name: S.sy_backups, bad: stale, pill: stale ? S.stale : bad(last) ? '-' : this._syWhen(last), next: bad(next) ? '' : t('sy_next', { x: this._syWhen(next) }) };
+      return { name: S.sy_backups, bad: stale, pill: stale ? S.stale : !bad(last) ? this._syWhen(last) : st(B.stale) === 'off' ? S.up_to_date : '-', next: bad(next) ? '' : t('sy_next', { x: this._syWhen(next) }) };
     }
     this._nvc = this._nvc || this._c.nova; /* the Nova page sets this; the System page can draw before it does */
     const E = (this._c.nova && this._c.nova.entities) || {}, off = !this._nvDetected() || bad(st(E.status));
@@ -216,7 +220,7 @@ const SystemExt = {
   /* the drawing: lines, the ring, the tower and each thing with its name and pill. Redrawn only when it changes. */
   _syDraw(rows, anyBad) {
     const pal = sysPalette(this._c.general && this._c.general.theme), pts = slots(rows.length), end = { x: CX, y: CY - 70 };
-    const lines = rows.map((r, k) => `<g class="syL" data-i="${r.more ? 'm' : r.i}">${lineSvg({ x: pts[k].x, y: pts[k].y - 20 }, end, !r.more && r.bad)}</g>`).join('');
+    const lines = rows.map((r, k) => `<g class="syL" data-i="${r.more ? 'm' : r.i}">${lineSvg({ x: pts[k].x, y: pts[k].y - 20 }, end, !!r.bad)}</g>`).join('');
     /* names and pills under each thing; on a phone the drawing is scaled down, so they are drawn 1.65 times larger (12 px or more at 360 px wide) to stay readable */
     const k = this._phone ? 1.65 : 1;
     const label = (r, p) => {
@@ -225,8 +229,8 @@ const SystemExt = {
       return `<text class="syName" x="${x.toFixed(1)}" y="${y}" text-anchor="middle">${xesc(r.name)}</text><rect class="syPB" x="${(x - w / 2).toFixed(1)}" y="${ry}" width="${w.toFixed(1)}" height="${rh}" rx="${rh / 2}"/>`
         + `<text class="syPill" x="${x.toFixed(1)}" y="${ry + 18 * k}" text-anchor="middle">${xesc(r.pill)}</text>${r.next ? `<text class="syNext" x="${x.toFixed(1)}" y="${ry + rh + 16 * k}" text-anchor="middle">${xesc(r.next)}</text>` : ''}`;
     };
-    const things = rows.map((r, k) => `<g class="syThing${!r.more && r.bad ? ' bad' : ''}" ${r.more ? 'data-more=""' : `data-i="${r.i}"`} tabindex="0" role="button" aria-label="${xesc(r.name + ': ' + r.pill)}">`
-      + `<g transform="translate(${pts[k].x} ${pts[k].y})">${thingSvg(r.more ? 'other' : r.kind, !r.more && r.bad, pal)}</g>${label(r, pts[k])}</g>`).join('');
+    const things = rows.map((r, k) => `<g class="syThing${r.bad ? ' bad' : ''}" ${r.more ? 'data-more=""' : `data-i="${r.i}"`} tabindex="0" role="button" aria-label="${xesc(r.name + ': ' + r.pill)}">`
+      + `<g transform="translate(${pts[k].x} ${pts[k].y})">${thingSvg(r.more ? 'other' : r.kind, !!r.bad, pal)}</g>${label(r, pts[k])}</g>`).join('');
     const svg = defsSvg(pal) + lines + ringSvg(anyBad) + towerSvg(anyBad, pal) + things;
     if (this._sy.sig !== svg) { this._sy.sig = svg; const el = this._sy.$('syArt'); el.innerHTML = svg; el.setAttribute('viewBox', this._phone ? '0 0 570 660' : '0 0 570 600'); }
   },
@@ -275,12 +279,15 @@ const SystemExt = {
     const nv = items.find((x) => x.type === 'nova');
     const list = needs({ updates: allUpd, stale: st(B.stale) === 'on', conns, high: hostHigh(hv), low: low.map((x) => [x[0], x[1]]), nova: nv ? { bad: nv.bad } : null });
     const now = new Date(), hd = headline(list, pad(now.getHours()) + ':' + pad(now.getMinutes()));
-    set('syHeadT', hd.head); set('syHeadS', hd.sub);
+    set('syHeadT', hd.head);
+    /* "+N more" sits in its own span, so a long first item is cut, never the count of the rest */
+    const moTx = list.length > 3 ? ' · ' + t('sy_more', { n: list.length - 3 }) : '', hs = $('syHeadS'), itTx = moTx ? hd.sub.slice(0, hd.sub.length - moTx.length) : hd.sub;
+    if (hs.firstChild.textContent !== itTx) hs.firstChild.textContent = itTx; if (hs.lastChild.textContent !== moTx) hs.lastChild.textContent = moTx;
     const hi = $('syHeadI'), isig = hd.ok ? 'ok' : 'warn';
     if (hi.dataset.s !== isig) { hi.dataset.s = isig; hi.className = hd.ok ? '' : 'warn'; hi.innerHTML = ic(hd.ok ? 'tick' : 'warn'); }
     const { drawn, more } = layoutThings(items);
     this._sy.more = more;
-    this._syDraw(more.length ? drawn.concat([{ more: true, name: t('sy_more', { n: more.length }), pill: S.sy_see_all }]) : drawn, !hd.ok);
+    this._syDraw(more.length ? drawn.concat([{ more: true, name: t('sy_more', { n: more.length }), pill: S.sy_see_all, bad: more.some((x) => x.bad) }]) : drawn, !hd.ok);
     if (!$('syMoreL').classList.contains('hide')) this._syMore(true);
     if (c.debug_panel) this._syDebug();
   },

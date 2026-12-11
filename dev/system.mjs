@@ -194,6 +194,45 @@ const tapThing = (page, name) => sr(page, (r, n) => { const g = [...r.querySelec
   await page.close();
 }
 
+// ---- final review fixes
+{
+  /* a problem among the hidden things shows on the "+N more" place, and the open list survives state updates */
+  const conns = Array.from({ length: 7 }, (_, i) => ({ name: 'Hub ' + (i + 1), entity: 'binary_sensor.hub_' + (i + 1) }));
+  const states = Object.assign({}, WELL); conns.forEach((c, i) => { states[c.entity] = [i === 6 ? 'off' : 'on', {}]; });
+  const { page, errors } = await open(cfgWith((c) => { c.system.connections = conns; c.nova = { enabled: false }; delete c.system.backups; }), { states });
+  const mv = await sr(page, (r) => { const g = r.querySelector('#syArt .syThing[data-more]'); return { bad: !!g && g.classList.contains('bad'), cross: !!r.querySelector('#syArt .syL[data-i="m"] .sy-x'), flow: !!r.querySelector('#syArt .syL[data-i="m"] .flow') }; });
+  check('a hidden hub that is down marks the "+N more" place (amber, cross, no flow)', mv.bad && mv.cross && !mv.flow, mv);
+  await sr(page, (r) => (r.querySelector('#syArt .syThing[data-more]') || document.body).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }))); await page.waitForTimeout(150);
+  await sr(page, (r) => { const x = r.querySelector('#syMoreL .row'); if (x) x.__keep = 1; });
+  await page.evaluate(() => { const e = document.querySelector('oriel-shell'), h = e.hass, st = Object.assign({}, h.states);
+    st['sensor.some_other_thing'] = { entity_id: 'sensor.some_other_thing', state: String(Math.random()), attributes: {} }; e.hass = Object.assign({}, h, { states: st }); });
+  await page.waitForTimeout(150);
+  const kept = await sr(page, (r) => { const x = r.querySelector('#syMoreL .row'); return !!x && x.__keep === 1 && !r.getElementById('syMoreL').classList.contains('hide'); });
+  check('the open "+N more" list is not rebuilt by an unrelated state update', kept, kept);
+  check('no page errors (hidden hub down)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+{
+  /* long friendly names: the headline's "+N more" stays in view at 1024 wide */
+  const conns = [1, 2, 3].map((i) => ({ entity: 'binary_sensor.long_bridge_' + i, ok_state: 'on' }));
+  const states = Object.assign({}, WELL, { 'sensor.remote_battery': ['8', { device_class: 'battery', friendly_name: 'TV remote battery' }] });
+  conns.forEach((c, i) => { states[c.entity] = ['off', { friendly_name: 'Zigbee2MQTT Bridge Connection state number ' + (i + 1) }]; });
+  const { page, errors } = await open(cfgWith((c) => { c.system.connections = conns; }), { w: 1024, h: 768, states });
+  const r = await sr(page, (r) => { const s = r.getElementById('syHeadS'), b = s.getBoundingClientRect(), m = [...s.querySelectorAll('*')].find((x) => /^\+\d+ more$/.test(x.textContent.replace(/^[\s·]+/, '').trim()));
+    const q = m && m.getBoundingClientRect(); return { txt: s.textContent, more: m ? m.textContent : null, inside: !!q && q.width > 0 && q.right <= b.right + 0.5 && q.left >= b.left - 0.5 }; });
+  check('headline: "+N more" stays visible when the items are long (1024 wide)', r.inside, r);
+  check('no page errors (long names)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+{
+  /* backups with only the stale sensor, and not stale: says Up to date, as before */
+  const { page, errors } = await open(cfgWith((c) => { c.system.backups = { stale: 'binary_sensor.bk_stale' }; c.nova = { enabled: false }; }), { states: Object.assign({}, WELL, { 'binary_sensor.bk_stale': ['off', {}] }) });
+  const bk = (await things(page)).find((x) => x.name === 'Backups') || {};
+  check('backups with only a stale sensor that is off: pill says Up to date', bk.pill === 'Up to date', bk);
+  check('no page errors (stale only)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
 console.log(`${results.length - failed}/${results.length} passed`);
