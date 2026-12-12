@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.15.0] - 2026-12-12
 
 ### Changed
 - **Nova: a new layout for talking and suggestions.** The conversation fills the left, with the Nova orb, "Ask me anything" and a large mic button until you start. Suggestions sit top right with a count. The next reminder and the latest briefing are two rows; tap the briefing to read it all. Nap, Shush and Lockdown are one row of buttons: Nap and Shush ask how long, Shush becomes Unshush while Nova is quiet. Nova's status shows once, next to its name.
