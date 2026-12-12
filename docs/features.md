@@ -5,6 +5,7 @@ This page covers how each part of Oriel behaves. For the list of options, see [C
 - [Climate dials](#climate-dials)
 - [Security](#security)
 - [System](#system)
+- [Nova](#nova)
 - [Themes](#themes)
 - [Idle clock](#idle-clock)
 - [Auto rotation](#auto-rotation)
@@ -46,6 +47,15 @@ The System page answers one question: is everything OK? A headline at the top sa
 - **Auto-detect.** In the editor, Connections offers what it finds: the Zigbee2MQTT bridge, a Z-Wave controller status sensor that reads "ready", and Home Assistant Cloud remote access. Entities already in the list are skipped.
 - **The side cards** keep the Home Assistant version and updates (the Update chip opens Home Assistant's updates page), the host bars, the tablet controls, low batteries and the optional debug panel.
 - On a phone, the headline comes first, then the drawing, then the cards.
+
+## Nova
+
+The Nova page is for the two things people come to it for: talking to Nova and answering its suggestions. It only shows when `nova.enabled` is on and Nova is installed.
+
+- **The conversation** fills the left. Before you say anything it shows the Nova orb, "Ask me anything" and a large mic button, which opens Home Assistant's voice assistant (the pipeline in `nova.assist_pipeline`, if set). Type below it to chat; New chat clears the conversation and brings the orb back. Nova's status sits next to its name: Ready, quiet, napping, lockdown or offline.
+- **Suggestions** sit top right, with a count and Yes and No on each. Accepting installs the automation Nova suggests, so only admin users can; anyone else sees "Ask an admin to approve this" under the suggestion. Nova's energy note, when it has one, is at the bottom of this card.
+- **Up next** shows the next reminder (All lists every reminder in the next 24 hours) and the latest briefing. Tap the briefing to read all of it, or Play to have Nova give one now. To add a reminder, ask Nova.
+- **Nap, Shush and Lockdown** sit along the bottom. Nap asks for 30 or 60 minutes; while Nova naps it shows when the nap ends, and choosing again starts a fresh nap from now (Nova has no way to end a nap early). Shush asks for 1 hour or until you say; while Nova is quiet the button turns into Unshush. Lockdown asks you to confirm first.
 
 ## Themes
 

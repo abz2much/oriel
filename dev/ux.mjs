@@ -99,7 +99,7 @@ const SMALL = {
   home: '#room .hr .round.sm',
   living: '.tune, #lrTvP, .hdmi button, #lrAllOff',
   family: '.lnk',
-  nova: '#nvNew, #nvBp, #nvRadd, #pgNova .nvB',
+  nova: '#nvNew, #nvBp, #nvRall, #nvNap, #nvShh, #nvLk, #nvMicBig, #pgNova .nvB',
   system: '#syUpBtn',
 };
 for (const [w, h] of [[1280, 800], [390, 844]]) {
@@ -193,8 +193,8 @@ for (const touch of [true, false]) {
   const list = Array.from({ length: 10 }, (_, i) => ({ id: 's' + i, text: 'Suggestion ' + (i + 1) }));
   const { page } = await open(base, { extra: { 'sensor.nova_suggestions': { entity_id: 'sensor.nova_suggestions', state: '12', attributes: { suggestions: list } } } });
   await go(page, 'nova');
-  const r = await page.evaluate(() => { const s = document.querySelector('oriel-shell').shadowRoot; return { sc: s.getElementById('nvSc').textContent, rows: s.querySelectorAll('#nvSl .nvSr').length }; });
-  check('Nova: Suggestions card says 12 waiting when Nova counts 12 and lists 10', /12/.test(r.sc) && r.rows === 10, JSON.stringify(r));
+  const r = await page.evaluate(() => { const s = document.querySelector('oriel-shell').shadowRoot; return { n: s.getElementById('nvSn').textContent, rows: s.querySelectorAll('#nvSl .nvSr').length }; });
+  check('Nova: Suggestions badge says 12 when Nova counts 12 and lists 10', r.n === '12' && r.rows === 10, JSON.stringify(r));
   await page.close();
 }
 

@@ -12,7 +12,7 @@ const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the 
 const PHONE_PAD = 12; /* drawing units around the house on the phone */
 const LABEL_PX = 12.4; /* the smallest label text on the phone, in screen pixels */
 /* Pop-ups that live inside a page on the tablet; the phone moves them to the screen level so they are sheets over the whole screen. */
-const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvToast', 'syToast'];
+const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvSheet', 'nvToast', 'syToast'];
 /* Every pop-up on the phone: its element, the part that moves with a swipe down, where a swipe may start, and how to close it. */
 const SHEETS = [
   { id: 'more', panel: '.pn', close: (s) => s._phoneMore(false), own: true },
@@ -21,6 +21,7 @@ const SHEETS = [
   { id: 'vcConf', panel: '.pn', handle: '.pn', close: (s) => s._vcClose() },
   { id: 'vcMenu', panel: null, handle: null, close: (s) => s._vcMenuClose() },
   { id: 'nvConf', panel: '.pn', handle: '.pn', close: (s) => s._nvConfirmClose() },
+  { id: 'nvSheet', panel: '.pn', handle: '.pn', close: (s) => s._nvSheetClose() },
   { id: 'lrPanel', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrPanel', false) },
   { id: 'lrDoors', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrDoors', false) },
   { id: 'lrBlindsPop', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrBlindsPop', false) },
@@ -137,7 +138,7 @@ const PHONE_CSS = `
 #wrap.phone #lrNpT{font-size:28px} #wrap.phone #lrNp .ctl{flex-wrap:wrap;justify-content:center;margin-top:6px} #wrap.phone #lrNpVol{margin-left:0} #wrap.phone #lrNp .bot .sp{display:none}
 /* Energy, Security, Vacuum, Nova, System: the fixed 1280 x 800 blocks become one column of full-width cards */
 #wrap.phone :is(#enWrap,#scWrap,#vcWrap,#nvWrap,#syWrap){position:static;left:auto;width:auto;height:auto;pointer-events:auto;display:flex;flex-direction:column;gap:12px}
-#wrap.phone :is(#enWrap,#scWrap,#vcWrap,#syWrap)>.abs,#wrap.phone #nvWrap>:is(#nvChat,#nvQuiet,#nvLock,#nvBrief,#nvRem,#nvSug){position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
+#wrap.phone :is(#enWrap,#scWrap,#vcWrap,#syWrap)>.abs,#wrap.phone #nvWrap>:is(#nvChat,#nvSug,#nvNext,#nvCtl){position:relative;left:auto;top:auto;right:auto;bottom:auto;width:auto;height:auto;margin:0;z-index:auto}
 /* Security on a phone: one column — status, the featured camera, thumbnails two across, the strip, tiles, batteries */
 #wrap.phone #scHero{order:1;height:auto;padding:16px 18px} #wrap.phone #scFeat{order:2;height:auto;aspect-ratio:16/10}
 #wrap.phone #scThumbs{order:3;height:auto;grid-template-columns:1fr 1fr!important} #wrap.phone .scTh{aspect-ratio:16/10;min-height:44px}
@@ -171,7 +172,6 @@ const PHONE_CSS = `
 /* invisible tap areas that reached into the next control: Home's heating rows meet halfway (their rows are 42 px apart);
    the Security header chips and Nova's status chip keep their 46 px area, moved up clear of the row below */
 #wrap.phone #heat .l::after{top:-4px;bottom:-4px}
-#wrap.phone #nvQs::after{top:calc(min(0px,calc(50% - 23px)) - 3px);bottom:calc(min(0px,calc(50% - 23px)) + 3px)}
 #wrap.phone #enFc .ch{flex-wrap:wrap}
 #wrap.phone #enHealth{height:auto;flex-wrap:wrap;padding:10px 12px;border-radius:24px;gap:8px} #wrap.phone #enHealth .sp{display:none}
 /* Security */
@@ -189,17 +189,17 @@ const PHONE_CSS = `
 #wrap.phone #vcMode{flex:1 1 100%;height:50px} #wrap.phone #vcMode button{flex:1;height:44px} #wrap.phone #vcBar .vcB{flex:1;justify-content:center}
 #wrap.phone .vcF1 .row{min-height:44px} #wrap.phone .vcF1 .f1c .vcB{width:100%;justify-content:center}
 /* Nova */
-#wrap.phone #nvWrap>#nvChat{order:1;height:460px;height:min(460px,60dvh)} #wrap.phone #nvQuiet{order:2;height:auto} #wrap.phone #nvLock{order:3;height:auto;padding-bottom:16px}
-#wrap.phone #nvBrief{order:4;height:auto} #wrap.phone #nvRem{order:5;height:auto} #wrap.phone #nvSug{order:6;height:auto}
-#wrap.phone #nvBt,#wrap.phone #nvRl,#wrap.phone #nvSl{flex:none;overflow:visible}
-#wrap.phone #nvRf{grid-template-columns:1fr auto} #wrap.phone #nvRf .round{width:44px;height:44px}
+#wrap.phone #nvWrap>#nvChat{order:1;height:460px;height:min(460px,60dvh)} #wrap.phone #nvSug{order:2;height:auto} #wrap.phone #nvNext{order:3;height:auto} #wrap.phone #nvCtl{order:4;height:auto}
+#wrap.phone #nvSl{flex:none;overflow:visible} #wrap.phone #nvSl .nvEmpty{padding:18px 0}
+#wrap.phone #nvIdle>svg{width:120px;height:120px} #wrap.phone #nvIdle h1{font-size:26px} #wrap.phone #nvMicBig{margin-top:12px;width:80px;height:80px}
+#wrap.phone .nvSr{grid-template-columns:1fr auto auto}
 #wrap.phone #nvNo{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:420px;padding:32px 24px}
 #wrap.phone #nvOff{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:120px}
 /* Pop-ups: every one is a sheet from the bottom edge (safe-area aware, above the tab bar), the page behind does not scroll */
 #wrap.phone.sheet #pages{overflow:hidden}
-#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
-#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
-#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone .ph{touch-action:none}
+#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone #nvSheet,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
+#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .ph{touch-action:none}
 #wrap.phone #shop li{min-height:48px} #wrap.phone #shop .clr{height:48px;min-height:48px} #wrap.phone #shop input{height:48px}
 #wrap.phone #bell .cam{width:100%;border-radius:28px;max-height:100%;overflow-y:auto;padding-top:16px} #wrap.phone #bell .feed{height:auto;aspect-ratio:16/9;max-height:56vh;margin:0 16px;border-radius:20px;overflow:hidden} #wrap.phone #bell .feed.msg{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 20px;font-size:14px} /* inset like the other sheets, so a name drawn at the corner is not cut by the rounded edge */ #wrap.phone #bell .cap{padding:12px 18px;gap:10px} #wrap.phone #bell .cap button{height:44px}
 /* confirm steps: Cancel, then a large Confirm button set well apart from it */

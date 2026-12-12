@@ -2,7 +2,18 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.15.0] - 2026-12-12
+
+### Changed
+- **Nova: a new layout for talking and suggestions.** The conversation fills the left, with the Nova orb, "Ask me anything" and a large mic button until you start. Suggestions sit top right with a count. The next reminder and the latest briefing are two rows; tap the briefing to read it all. Nap, Shush and Lockdown are one row of buttons: Nap and Shush ask how long, Shush becomes Unshush while Nova is quiet. Nova's status shows once, next to its name.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): the Nova page changed, on purpose.
+- `npm test` checks the Nova page (`dev/nova.mjs`).
+
+### Removed
+- **Nova: the reminder form.** Ask Nova to remind you instead. Oriel no longer calls `nova.add_reminder`.
+
+### Fixed
+- **Nova: the mic button's label** for screen readers read "undefined"; it now says "Talk to Nova".
 
 ## [0.14.0] - 2026-12-11
 
