@@ -2,6 +2,15 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.15.2] - 2026-12-12
+
+### Fixed
+- **Nova: New chat waits for Nova.** Send and New chat stay off until Nova has cleared the conversation, so a message typed meanwhile is no longer lost.
+- **Nova: open sheets keep up.** The reminders list and the briefing update while open; the briefing sheet closes if the briefing goes.
+- **Nova: keyboard and screen readers.** The sheet takes focus on Close, is announced by its title and gives focus back to the button that opened it. The briefing row is a button only when there is a briefing.
+- `dev/nova.mjs` checks that a long briefing scrolls with a finger on a phone.
+- **Tablet baseline replaced** (`dev/baseline/oriel-0.6.4.js` now holds this bundle): with no briefing, the briefing row is no longer a button, so the layout check no longer measures it. Nothing moved.
+
 ## [0.15.1] - 2026-12-12
 
 ### Fixed

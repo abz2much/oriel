@@ -119,7 +119,7 @@ const CSS = `
 :is(#nvConf,#nvSheet) .nvB{height:48px;font-size:14px;background:rgb(var(--oriel-raised));border-color:rgba(var(--oriel-ink),.12)}
 #nvShB{max-height:440px;overflow-y:auto;font-size:14px;line-height:1.45} #nvShB.brief{white-space:pre-wrap;word-wrap:break-word} :is(#nvShB.nap,#nvShB.shush){display:grid;gap:10px}
 #nvShB .nvRr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(var(--oriel-ink),.1)} #nvShB .nvRr:first-child{border:0} #nvShB .nvRr small{color:rgba(var(--oriel-ink),var(--oriel-soft,.62));white-space:nowrap}
-#nvBrR .tx{cursor:pointer;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#nvBrR .tx[role]{cursor:pointer} #nvBrR .tx{min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #nvConf .nvB.go{background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark))}
 `;
 const HTML = () => `<div id="nvWrap">
@@ -143,7 +143,7 @@ const HTML = () => `<div id="nvWrap">
   <div id="nvNo" class="abs glass mid"><b>${esc(S.nova_not_detected)}</b><p>${esc(S.nova_not_detected_text)}</p><p id="nvDocs"></p></div>
   <div id="nvToast" class="abs" role="status"></div>
   <div id="nvConf" class="abs"><div class="pn" role="dialog" aria-modal="true"><b id="nvCq">–</b><div class="r"><button type="button" class="nvB" id="nvCx">${esc(S.cancel)}</button><button type="button" class="nvB go" id="nvCok">${esc(S.confirm)}</button></div></div></div>
-  <div id="nvSheet" class="abs"><div class="pn" role="dialog" aria-modal="true"><b id="nvShT">–</b><div id="nvShB"></div><button type="button" class="nvB" id="nvShX">${esc(S.close)}</button></div></div>
+  <div id="nvSheet" class="abs"><div class="pn" role="dialog" aria-modal="true" aria-labelledby="nvShT"><b id="nvShT">–</b><div id="nvShB"></div><button type="button" class="nvB" id="nvShX">${esc(S.close)}</button></div></div>
 </div>`;
 
 const NovaExt = {
@@ -185,12 +185,12 @@ const NovaExt = {
       this._nvCall('lockdown', { state: on ? 'on' : 'off' }, on ? S.lockdown_on : S.lockdown_off);
     });
     $('nvConf').addEventListener('click', (e) => { if (e.target === $('nvConf')) this._nvConfirmClose(); });
-    $('nvNap').addEventListener('click', () => this._nvSheet('nap'));
-    $('nvShh').addEventListener('click', () => { if (this._nv.quiet) this._nvCall('unshush', {}, S.can_talk_again); else this._nvSheet('shush'); });
+    $('nvNap').addEventListener('click', () => this._nvSheet('nap', $('nvNap')));
+    $('nvShh').addEventListener('click', () => { if (this._nv.quiet) this._nvCall('unshush', {}, S.can_talk_again); else this._nvSheet('shush', $('nvShh')); });
     $('nvBp').addEventListener('click', () => this._nvCall('briefing', {}, S.briefing_started));
     this.tap($('nvEn'), () => this.moreInfo(E.energy_note));
-    $('nvRall').addEventListener('click', () => this._nvSheet('rem'));
-    this.tap($('nvBrR').querySelector('.tx'), () => this._nvSheet('brief'));
+    $('nvRall').addEventListener('click', () => this._nvSheet('rem', $('nvRall')));
+    this.tap($('nvBrR').querySelector('.tx'), () => this._nvSheet('brief', $('nvBrR').querySelector('.tx')));
     $('nvShX').addEventListener('click', () => this._nvSheetClose());
     $('nvSheet').addEventListener('click', (e) => { if (e.target === $('nvSheet')) this._nvSheetClose(); });
   },
@@ -246,11 +246,13 @@ const NovaExt = {
   },
   async _nvNewChat() {
     const N = this._nv; if (N.busy || N.off || !this._h || !this._nvDetected()) return;
+    N.busy = true; this._nvBusy();
     try {
       const r = await this._h.callWS({ type: 'nova/chat_new' });
-      if (r && r.ok === false) { this._nvToast(String(r.error || S.new_chat_failed), true); return; }
-      N.log = []; this._nvDrawLog(); this._nvIdle(false); this._nvToast(S.new_chat_started);
+      if (r && r.ok === false) this._nvToast(String(r.error || S.new_chat_failed), true);
+      else { N.log = []; this._nvDrawLog(); this._nvIdle(false); this._nvToast(S.new_chat_started); }
     } catch (e) { console.warn('[oriel] nova chat_new', e); this._nvToast(errText(e), true); }
+    N.busy = false; this._nvBusy();
   },
   _nvIdle(chatting) { this._nv.chatting = chatting; this._nv.$('nvWrap').classList.toggle('chatting', chatting); },
   _nvBusy() { const N = this._nv; N.$('nvSend').disabled = N.busy || !!N.off; N.$('nvNew').disabled = N.busy || !!N.off; },
@@ -340,6 +342,8 @@ const NovaExt = {
     row.querySelector('span').textContent = text ? (s && !bad(s.state) ? t('briefing_at', { t: this._nvWhen(s.state) }) : S.briefing) : S.no_briefing_yet;
     row.querySelector('small').textContent = text ? (text.split('\n').map((l) => l.trim()).find((l) => l) || '') : S.tap_play;
     this._nv.brief = text;
+    const tx = row.querySelector('.tx'); if (text) { tx.setAttribute('role', 'button'); tx.setAttribute('tabindex', '0'); } else { tx.removeAttribute('role'); tx.removeAttribute('tabindex'); }
+    if (this._nv.sheet === 'brief') { if (text) this._nvSheet('brief'); else this._nvSheetClose(); }
   },
   /* the reminders sensor's list: [{ label, time, repeat }]. Shared with the Family page. */
   _nvRemList() { const s = this.st(this._c.nova.entities.reminders); return s && Array.isArray(s.attributes.reminders) ? s.attributes.reminders : []; },
@@ -360,11 +364,13 @@ const NovaExt = {
     row.querySelector('span').textContent = r ? String(r.label || '') : S.nothing_due_now;
     row.querySelector('small').textContent = r ? [this._nvWhen(r.time), r.repeat ? repText(r.repeat) : '', list.length > 1 ? t('n_more_24h', { n: list.length - 1 }) : ''].filter(Boolean).join(' · ') : S.ask_to_remind;
     $('nvRall').style.display = r ? '' : 'none';
+    if (this._nv.sheet === 'rem') this._nvSheet('rem');
   },
   /* ---------- the sheet: all reminders, the briefing's text (and, in the controls, the Nap and Shush choices) ---------- */
-  _nvSheet(kind) {
+  _nvSheet(kind, from) {
     const N = this._nv, $ = N.$, body = $('nvShB');
     if (N.off) return;
+    if (kind === 'brief' && !N.brief) return;
     body.className = kind; body.innerHTML = '';
     if (kind === 'rem') { $('nvShT').textContent = S.reminders; this._nvRemRows(body, this._nvRemList(), S.nothing_due); }
     else if (kind === 'brief') { if (!N.brief) return; $('nvShT').textContent = S.briefing; body.textContent = N.brief; }
@@ -378,7 +384,8 @@ const NovaExt = {
         b.addEventListener('click', () => { this._nvSheetClose(); this._nvCall(svc, data, ok); }); body.appendChild(b);
       });
     }
-    N.sheet = kind; $('nvSheet').classList.add('show');
+    const opening = !N.sheet; N.sheet = kind; $('nvSheet').classList.add('show');
+    if (opening) { N.from = from || null; setTimeout(() => { try { $('nvShX').focus({ preventScroll: true }); } catch (e) { /* not shown */ } }, 30); }
   },
   /* Nap, Shush and Lockdown. Nova has no service to end a nap, so while napping Nap offers a fresh nap from now. */
   _nvCtl() {
@@ -389,7 +396,10 @@ const NovaExt = {
     set('nvShh', quiet ? S.unshush : S.shush, quiet ? (qa.until ? t('quiet_until_t', { t: this._nvWhen(qa.until) }) : S.quiet_until_unshush) : S.shush_choices, !!quiet);
     this._nv.quiet = !!quiet;
   },
-  _nvSheetClose() { this._nv.sheet = null; this._nv.$('nvSheet').classList.remove('show'); },
+  _nvSheetClose() {
+    const N = this._nv, was = N.sheet, from = N.from; N.sheet = null; N.from = null; N.$('nvSheet').classList.remove('show');
+    if (was && from && from.isConnected) { try { from.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  },
   _nvSug() {
     const N = this._nv, s = this.st(this._nvc.entities.suggestions), $ = N.$, list = (s && Array.isArray(s.attributes.suggestions)) ? s.attributes.suggestions : [];
     const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off + (s ? s.state : ""); if (N.sig.sug === sig) return; N.sig.sug = sig;

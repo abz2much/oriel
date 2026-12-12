@@ -14,8 +14,8 @@ const T0 = new Date(2026, 11, 10, 14, 0).getTime();
 const at = (h, m) => new Date(2026, 11, 10, h, m).toISOString();
 const cfgWith = (fn) => { const c = structuredClone(base); fn(c); return c; };
 
-async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null } = {}) {
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
+async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null, touch = false } = {}) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: touch });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -32,7 +32,7 @@ async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null 
       callService: (d, s, data) => { window.__calls.push([d, s, data]); return reject ? Promise.reject(reject) : Promise.resolve(); },
       callWS: (m) => { window.__msgs.push(m);
         if (m.type === 'nova/chat') return window.__hold ? new Promise(() => {}) : Promise.resolve({ ok: true, reply: 'Reply to ' + m.text });
-        if (m.type === 'nova/chat_new') return Promise.resolve({ ok: true });
+        if (m.type === 'nova/chat_new') return window.__holdNew ? new Promise((res) => { window.__newDone = () => res({ ok: true }); }) : Promise.resolve({ ok: true });
         return Promise.resolve([]); },
       callApi: eval('(' + api + ')') };
     e.hass = window.__hass;
@@ -193,6 +193,68 @@ const choose = (page, n) => sr(page, (r, n) => { const b = r.querySelectorAll('#
   check('phone: the sheet buttons keep the page button look (rounded, thin border, theme ink)', sb.radius === '22px' && sb.style === 'solid' && sb.color === sb.ink, sb);
   check('phone: the Nap sheet is a bottom sheet over the whole screen', sh.parent !== 'nvWrap' && sh.bottom < 120 && sh.w >= 340, sh);
   check('Task 4: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+
+// ---- deferred minors (0.15.2)
+{
+  const { page, errors } = await open(cfgWith(BRIEF), { states: { 'sensor.nova_briefing': [at(7, 0), { text: 'Line one.\nLine two.' }] } });
+  // 1. New chat is busy until Nova answers: nothing can be sent into the conversation it is about to clear
+  await send(page, 'hello');
+  await page.evaluate(() => { window.__holdNew = true; });
+  await click(page, '#nvNew'); await page.waitForTimeout(80);
+  const dis = await sr(page, (r) => [r.getElementById('nvSend').disabled, r.getElementById('nvNew').disabled]);
+  await send(page, 'lost?');
+  const sentDuring = await page.evaluate(() => window.__msgs.filter((m) => m.type === 'nova/chat').length);
+  await page.evaluate(() => window.__newDone()); await page.waitForTimeout(80);
+  const after = await sr(page, (r) => [r.getElementById('nvSend').disabled, r.getElementById('nvNew').disabled]);
+  check('New chat: Send and New chat stay disabled until Nova answers, and nothing is sent meanwhile', dis.every(Boolean) && sentDuring === 1 && after.every((x) => !x), { dis, sentDuring, after });
+  // 2. an open sheet follows the sensors
+  const R = (n) => ({ reminders: Array.from({ length: n }, (_, i) => ({ label: 'R' + i, time: at(15 + i, 0) })) });
+  await setState(page, 'sensor.nova_reminders', String(2), R(2)); await page.waitForTimeout(80);
+  await click(page, '#nvRall'); await page.waitForTimeout(80);
+  const focusRem = await sr(page, (r) => (r.activeElement || {}).id);
+  const dlg = await sr(page, (r) => { const d = r.querySelector('#nvSheet .pn'); return { lab: d.getAttribute('aria-labelledby'), t: r.getElementById(d.getAttribute('aria-labelledby') || 'x') ? r.getElementById(d.getAttribute('aria-labelledby')).textContent : null }; });
+  await setState(page, 'sensor.nova_reminders', String(3), R(3)); await page.waitForTimeout(80);
+  check('open reminders sheet: a new reminder shows without reopening', (await sr(page, (r) => r.querySelectorAll('#nvShB .nvRr').length)) === 3);
+  // 3. the sheet takes focus, is named by its title, and gives focus back
+  check('sheet: focus moves to Close, and the dialog is named by its title', focusRem === 'nvShX' && dlg.lab === 'nvShT' && dlg.t === 'Reminders', { focusRem, dlg });
+  await click(page, '#nvShX'); await page.waitForTimeout(80);
+  check('sheet: closing gives focus back to the button that opened it', (await sr(page, (r) => (r.activeElement || {}).id)) === 'nvRall');
+  await sr(page, (r) => r.querySelector('#nvBrR .tx').click()); await page.waitForTimeout(80);
+  await setState(page, 'sensor.nova_briefing', at(8, 0), { text: 'New briefing.' }); await page.waitForTimeout(80);
+  check('open briefing sheet: a new briefing replaces the text', (await sr(page, (r) => r.getElementById('nvShB').textContent)) === 'New briefing.');
+  await setState(page, 'sensor.nova_briefing', at(8, 0), { text: '' }); await page.waitForTimeout(80);
+  check('open briefing sheet: it closes when the briefing goes', !(await shown(page, '#nvSheet')));
+  const noBr = await sr(page, (r) => { const x = r.querySelector('#nvBrR .tx'); return { tab: x.getAttribute('tabindex'), role: x.getAttribute('role'), cur: getComputedStyle(x).cursor }; });
+  check('briefing row with no briefing: not a button, not in the tab order, no pointer', noBr.tab === null && noBr.role === null && noBr.cur !== 'pointer', noBr);
+  await setState(page, 'sensor.nova_briefing', at(9, 0), { text: 'Back.' }); await page.waitForTimeout(80);
+  const yesBr = await sr(page, (r) => { const x = r.querySelector('#nvBrR .tx'); return { tab: x.getAttribute('tabindex'), role: x.getAttribute('role'), cur: getComputedStyle(x).cursor }; });
+  check('briefing row with a briefing: a button in the tab order, with a pointer', yesBr.tab === '0' && yesBr.role === 'button' && yesBr.cur === 'pointer', yesBr);
+  await sr(page, (r) => r.querySelector('#nvBrR .tx').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))); await page.waitForTimeout(80);
+  check('briefing row: Enter opens the briefing', await shown(page, '#nvSheet') && (await sr(page, (r) => r.getElementById('nvShB').textContent)) === 'Back.');
+  check('minors: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+// 4. phone: a long briefing scrolls with a finger, and the sheet stays open
+{
+  const long = Array.from({ length: 80 }, (_, i) => 'Briefing line ' + (i + 1) + '.').join('\n');
+  const { page, errors } = await open(cfgWith(BRIEF), { w: 390, h: 844, touch: true, states: { 'sensor.nova_briefing': [at(7, 0), { text: long }] } });
+  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('nova')); await page.waitForTimeout(400);
+  await sr(page, (r) => r.querySelector('#nvBrR .tx').click()); await page.waitForTimeout(200);
+  const b = await box(page, '#nvShB');
+  const scr = () => sr(page, (r) => Math.max(r.getElementById('nvShB').scrollTop, r.querySelector('#nvSheet .pn').scrollTop));
+  const cdp = await page.context().newCDPSession(page), x = b[0] + b[2] / 2, y0 = b[1] + b[3] - 30;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+  for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - i * 25 }] }); await page.waitForTimeout(16); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
+  const up = await scr();
+  check('phone: a swipe up on a long briefing scrolls it', up > 50, { up });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: b[1] + 30 }] });
+  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: b[1] + 30 + i * 25 }] }); await page.waitForTimeout(16); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
+  check('phone: a swipe down inside a scrolled briefing scrolls back, and the sheet stays open', await shown(page, '#nvSheet') && (await scr()) < up, { up, now: await scr() });
+  check('phone minors: no page errors', errors.length === 0, errors);
   await page.close();
 }
 
