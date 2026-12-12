@@ -69,6 +69,7 @@ for (let n = 0; n <= 6; n++) {
     && s.every((p, i) => s.every((q, j) => i === j || Math.abs(p.x - q.x) >= 130 || Math.abs(p.y - q.y) >= 90)), s);
 }
 check('slots: more than 6 asks for 6', slots(9).length === 6);
+check('slots(2): the pair sits above the ring, in the same places as the top pair of 3', eq(slots(2), slots(3).slice(0, 2)) && slots(2).every((p) => p.y < 330 - 100), slots(2));
 check('layoutThings: 6 are all drawn', layoutThings([1, 2, 3, 4, 5, 6]).more.length === 0 && layoutThings([1, 2, 3, 4, 5, 6]).drawn.length === 6);
 check('layoutThings: 8 → 5 drawn and 3 more', eq([layoutThings([1, 2, 3, 4, 5, 6, 7, 8]).drawn.length, layoutThings([1, 2, 3, 4, 5, 6, 7, 8]).more], [5, [6, 7, 8]]));
 

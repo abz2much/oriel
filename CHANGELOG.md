@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.15.1] - 2026-12-12
+
+### Fixed
+- **System: two watched things now sit above the drawing.** With exactly two (say Zigbee and Z-Wave), they stood level with the ring and their lines ran flat behind it. They now take the top-left and top-right places, as the top pair does with three.
+
 ## [0.15.0] - 2026-12-12
 
 ### Changed

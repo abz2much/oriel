@@ -73,7 +73,7 @@ export function headline(items, time) {
    pills sit under each point, so points keep clear of the tower, the side cards and each other. */
 const TL = { x: 112, y: 142 }, TR = { x: 458, y: 142 }, ML = { x: 60, y: 330 }, MR = { x: 510, y: 330 };
 const LL = { x: 60, y: 434 }, LR = { x: 510, y: 434 }, BL = { x: 150, y: 515 }, BR = { x: 420, y: 515 }, B = { x: 285, y: 515 };
-const SLOTS = [[], [B], [ML, MR], [TL, TR, B], [TL, TR, LL, LR], [TL, TR, LL, LR, B], [TL, TR, ML, MR, BL, BR]];
+const SLOTS = [[], [B], [TL, TR], [TL, TR, B], [TL, TR, LL, LR], [TL, TR, LL, LR, B], [TL, TR, ML, MR, BL, BR]];
 export function slots(n) { return SLOTS[Math.max(0, Math.min(6, n | 0))].map((p) => ({ x: p.x, y: p.y })); }
 
 /** Up to 6 things are drawn; with more, 5 are drawn and the sixth place is "+N more" holding the rest. */
