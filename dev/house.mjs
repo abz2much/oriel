@@ -137,10 +137,10 @@ const FIVE = (show) => ({ show_basement: show, plot: { back_garden: 3, front_gar
   { name: 'Basement', below_ground: true, rooms: [{ name: 'Store', type: 'other', rect: [0, 0, 10, 6], presence: 'binary_sensor.basement_motion' }] },
   ...[0, 1, 2, 3].map((n) => ({ name: 'Floor ' + n, rooms: [{ name: 'Room ' + n, type: 'other', rect: [0, 0, 10, 6] }] }))] });
 const fiveLook = (page) => inStage(page, (st) => ({ slabs: st.querySelectorAll('[data-part="slab"]').length,
-  store: [...st.querySelectorAll('.pill')].filter((g) => g.style.display !== 'none' && g.querySelector('text').textContent.startsWith('Store')).length,
+  store: [...st.querySelectorAll('.pill')].filter((g) => g.getAttribute('visibility') !== 'hidden' && g.querySelector('text').textContent.startsWith('Store')).length,
   glow4: !!st.querySelector('#hsGlow-4-0'), over: document.documentElement.scrollWidth > window.innerWidth }));
 {
-  const on = { 'binary_sensor.basement_motion': 'on' };
+  const on = { 'binary_sensor.basement_motion': ['on'] };
   let { page, errors } = await open(withHouse(FIVE(true)), { states: on });
   let o = await fiveLook(page);
   check('card: five floors draw', o.slabs === 5 && errors.length === 0, [o, errors]);
