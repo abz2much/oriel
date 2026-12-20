@@ -13,7 +13,7 @@ user's own plan, set in the editor. Nothing in it is specific to one house.
 
 - Up to five floors in the plan, drawn all at once, so presence shows anywhere in the house at a glance.
 - An optional basement: a "Below ground" tick on the first floor of the list.
-- A "Show basement on the tablet" option that appears in the editor only once a basement is set. On by default.
+- A "Show basement in the house drawing" option that appears in the editor only once a basement is set. On by default.
 - Doors and windows on outside walls, and the older furniture boxes, can be placed on any floor.
 
 ## Non-goals
@@ -49,12 +49,17 @@ Of three mockups (same gap and everything smaller; floors closer together; floor
 picture stays about today's size inside the same box on the tablet.
 
 - With two levels the gap between floors is today's (`GAP` = 10.2 units). It shrinks only from three levels up.
-  At five levels it is about 4.6 units (the spacing of the approved mockup). The exact rule in between is the
-  builder's; it must give today's value at two levels and never make the picture taller than today's two-floor picture
-  at the same plan size.
+  At five levels it is about 4.6 units, the spacing of the approved mockup. The picture is then taller than today's
+  two-floor picture, so `fitBox` draws everything about a quarter smaller: accepted, it is what the owner saw and
+  chose. The exact rule between three and five levels is the builder's; it must give 10.2 at two levels and about
+  4.6 at five, and shrink steadily in between.
+- The approved mockup is `2026-12-20-oriel-more-floors-mockups.png` next to this file: left today, middle "same
+  gap" (rejected), right "closer floors" (chosen), all drawn with Oriel's real art and the editor's example house plus
+  made-up floors. The mockup moved floors closer by changing each floor's `z`; nothing else in the art changed.
 - Closer floors cover the back rooms of the floor below. Accepted: room labels are drawn on top of the whole picture
   (`src/house.js`, `_buildHouse`), so a room with someone in it still shows its name.
-- The basement is drawn below the garden, pulled apart like every other floor (as in the mockup).
+- The basement is drawn below the garden, pulled apart like every other floor, and painted after the garden (as in
+  the mockup): it stays visible and covers part of the front garden and driveway. Floors are still painted bottom up.
 - The roof floats above the top floor, as today.
 
 ## Settings (decided)
@@ -68,6 +73,8 @@ In `home.house`:
 - `show_basement`: default `true`. When `false`, the basement is left out of the drawing entirely, as if it were not
   in the plan: the other floors keep their levels, and the basement's rooms get no glow and no label. In the editor it
   appears only while `floors[0].below_ground` is true.
+  It affects only the house drawing on Home (owner's decision). Other pages that read the plan's rooms, such as
+  Climate when `climate.rooms` is empty (`src/pages/climate.js`), keep showing basement rooms. Its editor help says so.
 - `openings[].floor` and `furniture[].floor`: the level the item is on: -1 basement, 0 ground, 1 first, up to 4.
   The editor's number field for openings allows -1 to 4, and its label explains the numbers.
 
@@ -84,6 +91,8 @@ Levels: with a basement, levels are -1, 0, 1, 2, 3 (basement plus up to four abo
 - Stairs: on a floor above ground they draw as a stairwell (as today for the first floor); in the basement and on the
   ground floor they draw as steps. `furnitureFor(room, unit, upper)` already takes `upper`; `upper` means level > 0.
 - An opening or furniture box whose `floor` names a level that is not in the plan is not drawn, and does not throw.
+  Today any `floor` other than 1 draws on the ground floor, so an undocumented `floor: 2` on a two-floor home stops
+  drawing. Accepted (my call, not the owner's): the editor only ever offered 0 and 1.
 - Bad values (`floor: "x"`, `below_ground: "yes"`, more than five floors) never throw: non-numbers count as ground,
   non-`true` counts as not below ground, floors past the fifth are ignored.
 - The empty plan (no floors set) stays the plain two-floor outline it is today.
@@ -95,8 +104,11 @@ Levels: with a basement, levels are -1, 0, 1, 2, 3 (basement plus up to four abo
   `src/house-art.js`, labels and updates in `src/house.js`.
 - No personal data in code, tests, docs or screenshots: use the editor's generic example house and made-up rooms.
 - Strings go in `src/strings.js`; the editor schema in `src/editor/schema.js`.
-- `node dev/check.mjs` (`npm test`) must pass, including "tablet layout matches the 0.6.4 bundle". That check is the
-  proof that two-floor homes did not change.
+- `node dev/check.mjs` (`npm test`) must pass. "tablet layout matches the 0.6.4 bundle" does not look inside the
+  drawing, so it is not the proof that two-floor homes did not change. The proof is a new check: today's `houseSvg`
+  output saved before any change for several one- and two-floor plans (empty plan, example house, mirror, back view,
+  party walls, kit on each side, gardens and driveway, roof off, openings, older furniture boxes), compared byte for
+  byte after the change.
 - Docs: `docs/configuration.md` (house section, now "two floors" in several places) and the changelog at release.
 
 ## Left to the builder
