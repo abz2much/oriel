@@ -6,6 +6,7 @@ import { S, t } from './strings.js';
 import { normalise, hasEntities } from './config.js';
 import { clamp, cap, tidy, hm, hhmm, bad, isEnt, esc, el, icon, parseHistory, energySummary } from './util.js';
 import fontUrl from './fonts/Outfit-VariableFont_wght.ttf';
+import { createLiveCard } from './live-card.js';
 import { ENERGY, LIGHT, CAM, STATE_ON_DARK, STATE_ON_CLASSIC } from './theme/fixed.js';
 import { themeStyle, isDarkTheme, isClassicTheme } from './theme/themes.js';
 
@@ -140,6 +141,8 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 #bell.show{display:flex}
 #bell .cam{width:620px;border-radius:28px;overflow:hidden;background:rgb(var(--oriel-black));color:rgb(var(--oriel-on-dark));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5)}
 #bell .feed{height:349px;background:${CAM.feed};overflow:hidden} #bell .feed > *{display:block;width:100%;height:100%}
+/* a chosen live card sets the frame's height (at least 16:9); _camFit narrows the pop-up when it would pass the screen */
+#bell .feed.fit{height:auto;aspect-ratio:16/9;overflow:clip} #bell .feed.fit > *{height:auto;min-height:100%}
 #bell .cap{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;font-size:18px;font-weight:300}
 #bell .cap button{border:0;height:40px;padding:0 20px;border-radius:20px;font-size:14px;cursor:pointer;background:rgb(var(--oriel-raised));color:rgb(var(--oriel-ink))}
 `;
@@ -731,18 +734,31 @@ export class OrielShell extends HTMLElement {
     this._showCam(act);
   }
   async _showCam(a) {
+    const tok = this._camTok = (this._camTok || 0) + 1;
     this._camKey = a.flag; this.$('bellT').textContent = a.title || this.name(a.camera);
-    const feed = this.$('feed'); feed.innerHTML = ''; feed.classList.remove('msg');
-    try {
-      const helpers = await window.loadCardHelpers();
-      const type = customElements.get('webrtc-camera') ? 'custom:webrtc-camera' : 'picture-entity';
-      const cfg = type === 'picture-entity' ? { type, entity: a.camera, camera_view: 'live', show_name: false, show_state: false } : { type, entity: a.camera };
-      const card = await helpers.createCardElement(cfg);
-      card.hass = this._h; feed.appendChild(card); this._camCard = card;
-    } catch (e) { console.warn('[oriel] camera card failed', e); feed.textContent = S.camera_unavailable; feed.classList.add('msg'); }
+    const feed = this.$('feed'); feed.innerHTML = ''; feed.classList.remove('msg', 'fit'); feed.textContent = S.starting;
     this.$('bell').classList.add('show');
+    try {
+      const { card, chosen } = await createLiveCard(a.camera, a, this._c.general);
+      if (tok !== this._camTok) return; /* closed, or another pop-up opened, while the card was loading */
+      feed.textContent = ''; feed.classList.toggle('fit', chosen);
+      card.hass = this._h; feed.appendChild(card); this._camCard = card;
+      if (chosen) { this._camRO = new ResizeObserver(() => this._camFit()); this._camRO.observe(card); }
+    } catch (e) { if (tok !== this._camTok) return; console.warn('[oriel] camera card failed', e); feed.textContent = S.camera_unavailable; feed.classList.add('msg'); }
   }
-  _hideCam() { this.$('bell').classList.remove('show'); this._camKey = null; this._camCard = null; this.$('feed').innerHTML = ''; }
+  /* a chosen card taller than the room for it: narrow the frame so the card keeps its shape (tablet: the whole pop-up, phone: the frame) */
+  _camFit() {
+    const card = this._camCard, feed = this.$('feed'); if (!card || !card.isConnected) return;
+    const cam = feed.parentElement, h = card.offsetHeight, w = feed.clientWidth; if (!h || !w) return;
+    const room = this._phone ? 0.56 * window.innerHeight : this.$('bell').clientHeight - 48 - (cam.offsetHeight - feed.offsetHeight);
+    const full = this._phone ? cam.clientWidth - 32 : 620, want = Math.min(full, Math.floor(w * room / h));
+    if (Math.abs(want - w) > 1) (this._phone ? feed : cam).style.width = want + 'px';
+  }
+  _hideCam() {
+    this._camTok = (this._camTok || 0) + 1; if (this._camRO) { this._camRO.disconnect(); this._camRO = null; }
+    this.$('bell').classList.remove('show'); this._camKey = null; this._camCard = null;
+    const feed = this.$('feed'); feed.innerHTML = ''; feed.classList.remove('fit'); feed.style.width = ''; feed.parentElement.style.width = '';
+  }
 
   /* ---------- update ---------- */
   _update() {
