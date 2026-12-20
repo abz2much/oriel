@@ -297,7 +297,7 @@ const SecurityExt = {
   _scStopLive() {
     const S0 = this._sc; if (!S0) return;
     S0.tok++; clearTimeout(S0.liveTimer); S0.liveTimer = null;
-    if (S0.ro) { S0.ro.disconnect(); S0.ro = null; }
+    if (S0.ro) { S0.ro.disconnect(); S0.ro = null; } S0.last = null; S0.fixed = false;
     const F = S0.F;
     if (F && F.el.classList.contains('live')) { F.el.classList.remove('live', 'chosen'); F.live.textContent = ''; F.btn.innerHTML = ic('play'); F.btn.setAttribute('aria-label', S.play); }
     S0.live = null;
@@ -305,7 +305,9 @@ const SecurityExt = {
   /* a chosen card taller than the featured box: narrow it so it keeps its shape (centred, never cropped) */
   _scFit() {
     const S0 = this._sc, card = S0 && S0.live && S0.live.card; if (!card || !card.isConnected) return;
-    const box = S0.F.live, h = card.offsetHeight, w = card.offsetWidth; if (!h || !w) return;
+    const box = S0.F.live, h = card.offsetHeight, w = card.offsetWidth; if (!h || !w || S0.fixed) return;
+    const last = S0.last; S0.last = { w, h };
+    if (last && w < last.w - 1 && h >= last.h - 1) { S0.fixed = true; card.style.width = ''; return; } /* its height does not follow its width: leave it at full width */
     const want = Math.min(box.clientWidth, Math.floor(w * box.clientHeight / h));
     if (Math.abs(want - w) > 1) card.style.width = want + 'px';
   },

@@ -52,7 +52,7 @@ general:
 - The pop-up takes the card's own shape: a portrait camera makes a taller, narrower pop-up, capped to the screen. A card that just fills its box gets 16:9.
 - On the Security page the card fits inside the large camera without cropping. Oriel's Stop button moves to the top right, so the card's own controls along the bottom stay clear.
 - A card you choose runs its own timer; `security.live_seconds` is for the default card.
-- If the card cannot load, the pop-up shows "Camera unavailable" and the Security page "Live view unavailable".
+- If a custom card is not loaded within 5 seconds (not installed, or its resource is missing), the pop-up shows "Camera unavailable" and the Security page "Live view unavailable". A config Home Assistant cannot build shows Home Assistant's own error card.
 
 ## System
 

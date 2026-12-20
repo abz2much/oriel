@@ -16,10 +16,12 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 /* fake cards, by type: custom:fake-portrait has its own shape (1024 x 1408), custom:fake-fill fills whatever box it gets */
 const FAKES = () => {
   window.__cfgs = []; window.__mode = 'ok';
+  ['fake-portrait', 'fake-fill', 'fake-tall'].forEach((t) => customElements.define(t, class extends HTMLElement {})); /* HA waits for a custom card to be defined */
   const make = (cfg) => {
     const d = document.createElement('div');
     if (cfg.type === 'custom:fake-portrait') d.style.cssText = 'width:100%;aspect-ratio:1024/1408;background:#345';
     else if (cfg.type === 'custom:fake-fill') d.style.cssText = 'width:100%;height:100%;background:#543';
+    else if (cfg.type === 'custom:fake-tall') d.style.cssText = 'width:100%;height:' + (innerWidth > 700 ? 900 : 600) + 'px;background:#453'; /* a fixed height, taller than the room: it does not shrink with its width */
     else d.textContent = 'camera';
     d.className = 'fakecard'; return d;
   };
@@ -46,13 +48,13 @@ async function open(cfg, { w = 1280, h = 800, mode = 'ok', webrtc = false } = {}
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.hass = { states: st, services: { light: {}, climate: {}, script: {}, nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: [] },
       callService: () => Promise.resolve(), callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
-  }, { cfg, st: Object.assign(mkStates(), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC, mode });
+  }, { cfg, st: Object.assign(mkStates(), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} }, 'input_boolean.gate_cam': { entity_id: 'input_boolean.gate_cam', state: 'off', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC, mode });
   await page.waitForTimeout(600);
   await page.evaluate(() => document.querySelector('oriel-shell')._setPage('home'));
   await page.waitForTimeout(300);
   return { page, errors };
 }
-const flag = async (page, state) => { await page.evaluate((state) => { const e = document.querySelector('oriel-shell'); e.hass = Object.assign({}, e.hass, { states: Object.assign({}, e.hass.states, { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state, attributes: {} } }) }); }, state); await page.waitForTimeout(400); };
+const flag = async (page, state, id = 'input_boolean.door_cam') => { await page.evaluate(({ state, id }) => { const e = document.querySelector('oriel-shell'); e.hass = Object.assign({}, e.hass, { states: Object.assign({}, e.hass.states, { [id]: { entity_id: id, state, attributes: {} } }) }); }, { state, id }); await page.waitForTimeout(400); };
 const geo = (page) => page.evaluate(() => {
   const r = document.querySelector('oriel-shell').shadowRoot, box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
   return { shown: r.getElementById('bell').classList.contains('show'), cam: box(r.querySelector('#bell .cam')), feed: box(r.getElementById('feed')), card: box(r.querySelector('#feed .fakecard')),
@@ -140,6 +142,39 @@ const done = async (page, errors, name) => { check(name + ': no page or console 
   check('phone: the card lies inside the frame', g.card && g.card.l >= g.feed.l - 1 && g.card.r <= g.feed.r + 1 && g.card.t >= g.feed.t - 1 && g.card.b <= g.feed.b + 1, [g.card, g.feed]);
   check('phone: no sideways scroll', g.scrollW <= 360, g.scrollW);
   await done(page, errors, 'phone');
+}
+
+// ---- review fixes: a fixed-height card does not shrink the frame to nothing; switching pop-ups resets the frame;
+// a custom card that never gets defined shows the message instead of HA's error card
+{
+  const { page, errors } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-tall' }; }), { w: 360, h: 740 });
+  await flag(page, 'on'); await page.waitForTimeout(400);
+  const g = await geo(page);
+  check('fixed height: the phone frame keeps a usable width', g.feed && g.feed.w >= 200, g.feed);
+  await done(page, errors, 'fixed height phone');
+}
+{
+  const { page, errors } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-tall' }; }));
+  await flag(page, 'on'); await page.waitForTimeout(400);
+  const g = await geo(page);
+  check('fixed height: the tablet pop-up keeps a usable width', g.cam && g.cam.w >= 300, g.cam);
+  await done(page, errors, 'fixed height tablet');
+}
+{
+  const { page, errors } = await open(cfgWith((c) => { c.home.camera_popups[0].live_card = { type: 'custom:fake-portrait' }; c.home.camera_popups.push({ flag: 'input_boolean.gate_cam', camera: 'camera.gate', title: 'Gate' }); }));
+  await flag(page, 'on'); await flag(page, 'on', 'input_boolean.gate_cam'); await flag(page, 'off');
+  const g = await geo(page);
+  check('switch: the next pop-up gets the default frame back (620 x 349)', g.shown && g.cam && Math.abs(g.cam.w - 620) <= 1 && g.feed && Math.abs(g.feed.h - 349) <= 1, [g.cam, g.feed]);
+  const inl = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot; return [r.querySelector('#bell .cam').style.width, r.getElementById('feed').style.width]; });
+  check('switch: no width is left over from the last pop-up', inl[0] === '' && inl[1] === '', inl);
+  await done(page, errors, 'switch');
+}
+{
+  const { page } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:never-defined' }; }));
+  await flag(page, 'on'); await page.waitForTimeout(5600);
+  const g = await geo(page), cfgs = await page.evaluate(() => window.__cfgs);
+  check('undefined card: after waiting, the message shows and HA is never asked to build it', g.text === 'Camera unavailable' && cfgs.length === 0, [g.text, cfgs]);
+  await page.close();
 }
 
 const fails = results.filter((r) => r[0] === 'FAIL');
