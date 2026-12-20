@@ -21,7 +21,7 @@ export const DEFAULT_CONFIG = {
     },
     camera_popups: [],
     house: {
-      view: 'front', mirror: false, floors: [], roof: true, solar_panels: 'auto', energy_kit: 'auto', furniture: [],
+      view: 'front', mirror: false, floors: [], roof: true, show_basement: true, solar_panels: 'auto', energy_kit: 'auto', furniture: [],
       walls: { left: 'wall', right: 'wall' }, openings: [], plot: { back_garden: 0, front_garden: 0, driveway: 'none' }, kit: { side: 'back', at: null },
     },
   },

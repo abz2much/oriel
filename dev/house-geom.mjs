@@ -1,6 +1,6 @@
 /* Checks the Home house drawing's pure parts: the plan from settings (src/house-geom.js) and the markup built from it
    (src/house-art.js). Usage: node dev/house-geom.mjs. Exits 1 on a failure. */
-import { normalisePlan, wallPieces, furnitureFor, project, fitBox, WALL_H, TYPES } from '../src/house-geom.js';
+import { normalisePlan, wallPieces, furnitureFor, project, fitBox, floorGap, WALL_H, GAP, TYPES } from '../src/house-geom.js';
 import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
 import { houseSvg } from '../src/house-art.js';
 import { HOUSE_ART, ENERGY } from '../src/theme/fixed.js';
@@ -232,6 +232,32 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
   const col = (c) => houseSvg(normalisePlan({ floors: [{ rooms: [{ name: 'K', type: 'kitchen', rect: [0, 0, 10, 6], colour: c }] }] }, CTX), { x: -300, y: -280, w: 760, h: 800 }).svg;
   check('room colour: a real colour is used', col('#a1b2c3').includes('fill="#a1b2c3"') && col('rgb(10, 20, 30)').includes('fill="rgb(10, 20, 30)"'));
   check('room colour: anything else is ignored, nothing added to the markup', !col('red" onload="x').includes('onload') && !col('url(javascript:x)').includes('javascript'));
+}
+
+// ---- more floors and a basement (issue #49): levels from list order and below_ground, show_basement, spacing, the ground anchor
+{
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const F = (n) => ({ name: 'Floor ' + n, rooms: [{ name: 'Room ' + n, type: 'other', rect: [0, 0, 10, 6] }] });
+  check('floorGap: 10.2 at two, 4.6 at five, linear between', floorGap(1) === GAP && floorGap(2) === GAP && Math.abs(floorGap(3) - 8.3333) < 1e-3 && Math.abs(floorGap(4) - 6.4667) < 1e-3 && floorGap(5) === 4.6 && floorGap(9) === 4.6);
+  const five = normalisePlan({ floors: [{ ...F(0), below_ground: true }, F(1), F(2), F(3), F(4)] }, CTX);
+  check('basement plus four: levels -1..3', eq(five.floors.map((f) => f.level), [-1, 0, 1, 2, 3]), five.floors.map((f) => f.level));
+  check('five levels: z uses floorGap(5)', Math.abs(five.floors[0].z + 4.6 * five.unit) < 1e-6 && Math.abs(five.floors[4].z - 3 * 4.6 * five.unit) < 1e-6, five.floors.map((f) => f.z));
+  check('anchor is the ground floor', five.anchor === 1, five.anchor);
+  check('no basement: five floors are levels 0..4', eq(normalisePlan({ floors: [F(0), F(1), F(2), F(3), F(4)] }, CTX).floors.map((f) => f.level), [0, 1, 2, 3, 4]));
+  check('past five floors ignored', normalisePlan({ floors: [F(0), F(1), F(2), F(3), F(4), F(5), F(6)] }, CTX).floors.length === 5);
+  check('below_ground only on the first floor', eq(normalisePlan({ floors: [F(0), { ...F(1), below_ground: true }] }, CTX).floors.map((f) => f.level), [0, 1]));
+  check('below_ground must be true', eq(normalisePlan({ floors: [{ ...F(0), below_ground: 'yes' }, F(1)] }, CTX).floors.map((f) => f.level), [0, 1]));
+  const lone = normalisePlan({ floors: [{ ...F(0), below_ground: true }, { rooms: [] }] }, CTX);
+  check('lone below-ground floor is the ground', lone.floors.length === 1 && lone.floors[0].level === 0 && lone.floors[0].z === 0 && lone.anchor === 0, lone.floors.map((f) => [f.level, f.z]));
+  const hidden = normalisePlan({ floors: [{ ...F(0), below_ground: true }, F(1), F(2)], show_basement: false }, CTX);
+  check('show_basement false: basement left out, others keep their levels', eq(hidden.floors.map((f) => f.level), [0, 1]) && hidden.anchor === 0, hidden.floors.map((f) => f.level));
+  check('show_basement false: two floors left space like today', Math.abs(hidden.floors[1].z - GAP * hidden.unit) < 1e-6);
+  const lv = normalisePlan({ floors: [{ ...F(0), below_ground: true }, F(1), F(2), F(3)], openings: [{ floor: -1, side: 'front', from: 1, to: 2 }, { floor: 2, side: 'back', from: 1, to: 2, type: 'window' }, { floor: 'x', side: 'left', from: 1, to: 2 }] }, CTX);
+  check('openings keep their level; non-number counts as ground', eq(lv.openings.map((o) => o.floor), [-1, 2, 0]), lv.openings.map((o) => o.floor));
+  check('furniture keeps its level', normalisePlan({ floors: [F(0), F(1), F(2)], furniture: [{ floor: 2, rect: [0, 0, 1, 1] }] }, CTX).furniture[0].floor === 2);
+  const wide = normalisePlan({ floors: [{ name: 'B', below_ground: true, rooms: [{ rect: [-5, 0, 20, 6] }] }, F(1)], kit: { side: 'back', at: -4 } }, CTX);
+  check('kit clamps to the ground floor with a basement', wide.kit && wide.kit.at >= wide.floors[wide.anchor].outline.x0 - 1e-9, wide.kit && [wide.kit.at, wide.floors[wide.anchor].outline.x0]);
+  check('show_basement defaults to true', DEFAULTS.home.house.show_basement === true);
 }
 
 // ---- the old glass house's theme colours are gone (nothing draws with them any more)

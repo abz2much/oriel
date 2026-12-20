@@ -18,7 +18,12 @@ const rectOk = (r) => Array.isArray(r) && r.length === 4 && r.every(fin) && num(
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* a room colour must look like a colour: it goes into the drawing's markup */
 const colourOk = (v) => typeof v === 'string' && /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\(\s*[\d.,%\s/]+\)|[a-z]{3,20})$/i.test(v.trim());
+const lvl = (v) => (fin(v) ? clamp(Math.round(num(v)), -1, 4) : 0); /* an opening's or furniture box's floor: -1 basement .. 4 */
 const flipSide = (s, fx, fy) => (fx && s === 'left' ? 'right' : fx && s === 'right' ? 'left' : fy && s === 'front' ? 'back' : fy && s === 'back' ? 'front' : s);
+
+/* how far each floor is lifted off the one below, by how many levels the drawing spans: today's GAP up to two,
+   4.6 at five (the approved closer-floors layout), evenly between */
+export function floorGap(span) { return span <= 2 ? GAP : span >= 5 ? 4.6 : GAP + (4.6 - GAP) * (span - 2) / 3; }
 
 /* home.house -> the plan the drawing uses. ctx: { hasSolar, hasBatt, packs } from the energy settings. */
 export function normalisePlan(house, ctx) {
@@ -28,18 +33,24 @@ export function normalisePlan(house, ctx) {
     x: num(r.rect[0]), y: num(r.rect[1]), w: num(r.rect[2]), d: num(r.rect[3]),
     temperature: r.temperature, presence: r.presence, pill: r.pill, pill_offset: r.pill_offset, colour: colourOk(r.colour) ? r.colour.trim() : undefined,
   });
-  /* up to two floors; each keeps its level (0 ground, 1 first) even when the other has no valid room yet */
-  let levels = (Array.isArray(h.floors) ? h.floors : []).filter((f) => f && typeof f === 'object' && Array.isArray(f.rooms)).slice(0, 2)
-    .map((f) => f.rooms.filter((r) => r && typeof r === 'object' && rectOk(r.rect)).map(roomOf));
-  let floors = levels.filter((rs) => rs.length);
-  levels = levels.map((rs, i) => (rs.length ? i : -1)).filter((i) => i >= 0);
+  /* up to five floors, bottom first; each keeps its level (0 ground, 1 first...) even when another has no valid room yet.
+     below_ground on the first floor makes it the basement (level -1), unless it is the only floor with rooms;
+     show_basement: false leaves the basement out as if it were not in the plan */
+  const entries = (Array.isArray(h.floors) ? h.floors : []).filter((f) => f && typeof f === 'object' && Array.isArray(f.rooms)).slice(0, 5);
+  const lists = entries.map((f) => f.rooms.filter((r) => r && typeof r === 'object' && rectOk(r.rect)).map(roomOf));
+  const below = entries.length > 0 && entries[0].below_ground === true && lists.slice(1).some((rs) => rs.length) ? 1 : 0;
+  const kept = lists.map((rs, i) => ({ rs, lv: i - below })).filter((x) => x.rs.length && !(x.lv < 0 && h.show_basement === false));
+  let floors = kept.map((x) => x.rs), levels = kept.map((x) => x.lv);
   const empty = !floors.length;
   if (empty) { floors = [0, 1].map(() => [{ name: '', type: 'other', x: 0, y: 0, w: 10, d: 6 }]); levels = [0, 1]; }
   const all = floors.flat();
   const X0 = Math.min(...all.map((r) => r.x)), Y0 = Math.min(...all.map((r) => r.y));
   const W = Math.max(...all.map((r) => r.x + r.w)), D = Math.max(...all.map((r) => r.y + r.d));
   const unit = Math.max(W - X0, D - Y0) / 10;
-  const g0 = { x0: Math.min(...floors[0].map((r) => r.x)), x1: Math.max(...floors[0].map((r) => r.x + r.w)), y0: Math.min(...floors[0].map((r) => r.y)), y1: Math.max(...floors[0].map((r) => r.y + r.d)) }; /* the lowest floor, before any flip */
+  /* the ground floor anchors the garden and kit: level 0, else the lowest floor above ground, else the lowest floor */
+  const g = levels.indexOf(0), up = levels.findIndex((lv) => lv > 0), anchor = g >= 0 ? g : up >= 0 ? up : 0;
+  const gap = floorGap(Math.max(...levels) - Math.min(...levels) + 1);
+  const gf = floors[anchor], g0 = { x0: Math.min(...gf.map((r) => r.x)), x1: Math.max(...gf.map((r) => r.x + r.w)), y0: Math.min(...gf.map((r) => r.y)), y1: Math.max(...gf.map((r) => r.y + r.d)) }; /* the anchor floor, before any flip */
   const back = h.view === 'back', fx = !!h.mirror !== back, fy = back; /* mirror flips left-right; the back view turns the house round */
   const tx = (x, w) => (fx ? X0 + W - x - w : x), ty = (y, d) => (fy ? Y0 + D - y - d : y);
   floors.forEach((rs) => rs.forEach((r) => { r.x = tx(r.x, r.w); r.y = ty(r.y, r.d); }));
@@ -52,7 +63,7 @@ export function normalisePlan(house, ctx) {
     let from = num(o.from), to = num(o.to); const along = o.side === 'front' || o.side === 'back' ? 'x' : 'y';
     if (along === 'x' && fx) [from, to] = [X0 + W - to, X0 + W - from];
     if (along === 'y' && fy) [from, to] = [Y0 + D - to, Y0 + D - from];
-    return { floor: num(o.floor) === 1 ? 1 : 0, side: flipSide(o.side, fx, fy), from, to, type: o.type === 'window' ? 'window' : 'door' };
+    return { floor: lvl(o.floor), side: flipSide(o.side, fx, fy), from, to, type: o.type === 'window' ? 'window' : 'door' };
   });
   // roof panels
   let panels = null;
@@ -84,14 +95,14 @@ export function normalisePlan(house, ctx) {
   // older furniture boxes and stairs (their height was in drawing pixels, 52 = a wall)
   const furniture = empty ? [] : (Array.isArray(h.furniture) ? h.furniture : []).filter((f) => f && rectOk(f.rect)).map((f) => {
     const w = num(f.rect[2]), d = num(f.rect[3]);
-    return { floor: num(f.floor) === 1 ? 1 : 0, x: tx(num(f.rect[0]), w), y: ty(num(f.rect[1]), d), w, d, stairs: f.type === 'stairs',
+    return { floor: lvl(f.floor), x: tx(num(f.rect[0]), w), y: ty(num(f.rect[1]), d), w, d, stairs: f.type === 'stairs',
       steps: Math.max(1, Math.round(num(f.steps)) || 7), h: (fin(f.height) ? num(f.height) : 10) / 52 * WALL_H * unit };
   });
   return {
-    W, D, X0, Y0, unit, empty, walls, openings, panels, kit, plot, furniture, roof: h.roof !== false,
+    W, D, X0, Y0, unit, empty, anchor, walls, openings, panels, kit, plot, furniture, roof: h.roof !== false,
     grid: { columns: clamp(Math.round(num(c.grid && c.grid.columns)) || 5, 1, 12), rows: clamp(Math.round(num(c.grid && c.grid.rows)) || 3, 1, 6) },
     flip: { x: fx, y: fy },
-    floors: floors.map((rooms, i) => ({ level: levels[i], z: levels[i] * GAP * unit, rooms, outline: { x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)), x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.d)) } })),
+    floors: floors.map((rooms, i) => ({ level: levels[i], z: levels[i] * gap * unit, rooms, outline: { x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)), x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.d)) } })),
   };
 }
 
