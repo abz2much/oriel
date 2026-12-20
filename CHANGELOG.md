@@ -2,6 +2,19 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.17.0] - 2026-12-20
+
+### Added
+- **More floors.** The house on Home draws up to five floors, listed from the bottom up. The floors sit closer together as more are added, so the drawing still fits.
+- **Basement.** Tick "Below ground" on the first floor in the list to make it a basement, drawn below the ground floor. A house with a basement is drawn without its garden and driveway. Room labels on the basement sit on its floor.
+- **Show basement** (`house.show_basement`, default on) hides the basement from the drawing only; Climate still lists its rooms. The switch shows in the editor only when there is a basement.
+- Openings take a floor from -1 (basement) to 4.
+
+### Fixed
+- **Editor: switches that default on show as on** (roof, show basement, clock, calendar and others) when they have never been saved. The default is not written into the config.
+- **Editor: plan sizes have no top limit.** Room sizes, opening positions and the kit position accept any units, as the drawing always did.
+- **Editor: a floor with no rooms** now says it is not drawn until a room is added.
+
 ## [0.16.0] - 2026-12-20
 
 ### Added
