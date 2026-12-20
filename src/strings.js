@@ -699,7 +699,7 @@ export const ED = {
   'opt.room.kitchen': 'Kitchen', 'opt.room.living': 'Living room', 'opt.room.dining': 'Dining room', 'opt.room.bedroom': 'Bedroom', 'opt.room.bathroom': 'Bathroom', 'opt.room.toilet': 'Toilet',
   'opt.room.hall': 'Hall', 'opt.room.landing': 'Landing', 'opt.room.stairs': 'Stairs', 'opt.room.utility': 'Utility', 'opt.room.office': 'Office', 'opt.room.storage': 'Storage', 'opt.room.other': 'Other',
   'home.house.floors': 'Floors (up to 5, bottom first)', 'home.house.floors.below_ground': 'Below ground (basement)',
-  'help.home.house.floors.below_ground': 'Only on the first floor in the list: it becomes the basement, drawn under the garden.', 'home.house.floors.rooms': 'Rooms', 'home.house.floors.rooms.temperature': 'Temperature sensor', 'home.house.floors.rooms.humidity': 'Humidity sensor (shown on Climate)', 'home.house.floors.rooms.presence': 'Presence sensor',
+  'help.home.house.floors.below_ground': 'Only on the first floor in the list: it becomes the basement, drawn below the ground floor. A house with a basement is drawn without its garden and driveway.', 'home.house.floors.rooms': 'Rooms', 'home.house.floors.rooms.temperature': 'Temperature sensor', 'home.house.floors.rooms.humidity': 'Humidity sensor (shown on Climate)', 'home.house.floors.rooms.presence': 'Presence sensor',
   'add.home.today': 'Add tile', 'add.home.quick_actions': 'Add action', 'add.home.room_panel.lights': 'Add light', 'add.home.room_panel.heating': 'Add heating zone',
   'add.home.room_panel.appliances': 'Add appliance', 'add.home.camera_popups': 'Add pop-up', 'add.home.house.floors': 'Add floor', 'add.home.rooms': 'Add room',
 

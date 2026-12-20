@@ -142,7 +142,7 @@ check('editor: show basement goes again', !(await q1(SB)));
 const opF = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.openings').item.fields.find((f) => f.name === 'floor').selector.number;
 check('editor: openings floor runs -1 to 4', opF.min === -1 && opF.max === 4, JSON.stringify(opF));
 const want5 = { 'home.house.floors': 'Floors (up to 5, bottom first)', 'home.house.floors.below_ground': 'Below ground (basement)',
-  'help.home.house.floors.below_ground': 'Only on the first floor in the list: it becomes the basement, drawn under the garden.',
+  'help.home.house.floors.below_ground': 'Only on the first floor in the list: it becomes the basement, drawn below the ground floor. A house with a basement is drawn without its garden and driveway.',
   'home.house.show_basement': 'Show basement in the house drawing', 'help.home.house.show_basement': 'Only changes the drawing on Home. Climate still lists basement rooms.',
   'home.house.openings.floor': 'Floor (-1: basement, 0: ground, 1: first, up to 4)' };
 check('editor: labels', Object.entries(want5).every(([k, v]) => ED[k] === v) && lb[0] === want5['home.house.floors.below_ground'] && lb[1] === want5['home.house.show_basement'], JSON.stringify(lb));

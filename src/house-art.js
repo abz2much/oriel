@@ -44,6 +44,7 @@ function draw(plan, q, k) {
   const fence = (x0, y0, x1, y1) => { let s = ''; const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / (.5 * u))); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; s += box(x - .04 * u, y - .04 * u, x + .04 * u, y + .04 * u, -.28 * u, .3 * u, [A.fence, A.fenceL, A.fenceR]); } return s; };
 
   const g0 = plan.floors[plan.anchor].outline, top = plan.floors[plan.floors.length - 1], P0 = plan.plot;
+  const yard = !plan.floors.some((f) => f.level < 0); /* a basement would sit over the front garden on screen: no garden, driveway or trees */
   const xL = g0.x0 - (P0.driveway === 'left' ? 3.4 * u : .6 * u), xR = g0.x1 + (P0.driveway === 'right' ? 3.4 * u : .6 * u);
   const yB = g0.y0 - (P0.back > 0 ? P0.back : .6 * u), yF = g0.y1 + (P0.front > 0 ? P0.front : .6 * u);
   let s = `<defs><radialGradient id="hsLightG"><stop offset="0" stop-color="${A.glow}" stop-opacity=".95"/><stop offset="1" stop-color="${A.glow}" stop-opacity="0"/></radialGradient>`
@@ -51,6 +52,7 @@ function draw(plan, q, k) {
   s += ell((xL + xR) / 2, (yB + yF) / 2, -1.4 * u, (xR - xL + yF - yB) * .55, (xR - xL + yF - yB) * .22, 'fill="url(#hsShadowG)"');
 
   // the plot: soil, lawn, patio, path, flower bed, fences
+  if (yard) {
   s += '<g data-part="plot">' + box(xL, yB, xR, yF, -.62 * u, -.42 * u, [A.soil, A.soilL, A.soilR]) + box(xL, yB, xR, yF, -.42 * u, -.28 * u, [A.grass, A.grassL, A.grassR]);
   if (P0.back > 0) {
     const pd = Math.min(1.8 * u, P0.back * .4);
@@ -73,6 +75,7 @@ function draw(plan, q, k) {
     s += '</g>';
   }
   if (P0.back >= 3 * u) s += tree(g0.x0 + 1.2 * u, yB + 1.8 * u, 1) + tree(xR - .3 * u, yB + .8 * u, .85);
+  }
 
   // inverter and batteries
   let kit = null, kitSvg = '', hits = ''; /* tap areas go last, above everything drawn */
@@ -123,7 +126,8 @@ function draw(plan, q, k) {
       const id = `hsGlow-${fi}-${ri}`;
       s += ell(r.x + r.w / 2, r.y + r.d / 2, z + .01 * u, (r.w + r.d) * .31, (r.w + r.d) * .17, `id="${id}" fill="url(#hsLightG)" opacity="0" pointer-events="none"`);
       const c = q(r.x + r.w / 2, r.y + r.d / 2, z + 1.2 * u);
-      const l = q(r.x + r.w / 2, r.y, z + (WALL_H + .55) * u); /* the label point: raised above the room's back wall */
+      /* the label point: raised above the room's back wall; in the basement, on its own floor (raised, it would land on the ground floor) */
+      const l = fl.level < 0 ? q(r.x + r.w / 2, r.y + r.d / 2, z) : q(r.x + r.w / 2, r.y, z + (WALL_H + .55) * u);
       rooms.push({ floor: fi, index: ri, cx: c[0], cy: c[1], lx: l[0], ly: l[1], glowId: id, room: r });
     });
     // walls, furniture and older furniture boxes, back to front
@@ -181,6 +185,6 @@ function draw(plan, q, k) {
     if (plan.panels === 'front') s += cells(frontS);
     s += poly([[o.x1 + e, o.y0 - e, zr], [o.x1 + e, o.y1 + e, zr], [o.x1 + e, ym, zr + rise]], `fill="${A.roofFill}" ${edge}`) + '</g>';
   }
-  if (P0.front >= 1 * u || P0.back > 0) s += tree(xR - .3 * u, yF - .5 * u, .75);
+  if (yard && (P0.front >= 1 * u || P0.back > 0)) s += tree(xR - .3 * u, yF - .5 * u, .75);
   return { svg: s + hits, pts, rooms, kit, panels };
 }

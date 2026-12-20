@@ -58,8 +58,10 @@ picture stays about today's size inside the same box on the tablet.
   made-up floors. The mockup moved floors closer by changing each floor's `z`; nothing else in the art changed.
 - Closer floors cover the back rooms of the floor below. Accepted: room labels are drawn on top of the whole picture
   (`src/house.js`, `_buildHouse`), so a room with someone in it still shows its name.
-- The basement is drawn below the garden, pulled apart like every other floor, and painted after the garden (as in
-  the mockup): it stays visible and covers part of the front garden and driveway. Floors are still painted bottom up.
+- The basement is drawn below the ground floor, pulled apart like every other floor. A house with a basement is drawn
+  without its garden, driveway and trees (owner's decision after seeing the build: in this view the basement overlaps the
+  front garden). With `show_basement: false` the garden comes back. A basement room's label sits on its own floor, not
+  above its back wall. Floors are still painted bottom up.
 - The roof floats above the top floor, as today.
 
 ## Settings (decided)
