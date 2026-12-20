@@ -5,7 +5,7 @@
 import { SECTIONS, EXAMPLE_HOUSE } from './schema.js';
 import { validate, detect, getPath, setPath } from './detect.js';
 import { ED, t } from '../strings.js';
-import { normalise, entitiesIn } from '../config.js';
+import { normalise, entitiesIn, DEFAULT_CONFIG } from '../config.js';
 import { PAGES } from '../core.js';
 import { esc } from '../util.js';
 import { HA } from '../theme/fixed.js';
@@ -321,8 +321,10 @@ export class OrielShellEditor extends HTMLElement {
         if (!ok) yaml.push(f.name);
         return ok;
       });
+      /* an unset switch shows its default (roof and show basement default on); the default is never written back */
+      const dflt = (f) => (path.length === 1 && f.selector.boolean ? getPath(DEFAULT_CONFIG[sec] || {}, f.name) : undefined);
       const data = {};
-      fields.forEach((f) => { const v = getPath(obj, f.name); if (v !== undefined) data[f.name] = f.csv && Array.isArray(v) ? v.join(', ') : v; });
+      fields.forEach((f) => { const v = getPath(obj, f.name); if (v !== undefined) data[f.name] = f.csv && Array.isArray(v) ? v.join(', ') : v; else if (dflt(f) !== undefined) data[f.name] = dflt(f); });
       const form = document.createElement('ha-form');
       form.hass = this._hass;
       form.computeLabel = (sc) => this._label(sec, ctx, sc.name);
@@ -339,6 +341,7 @@ export class OrielShellEditor extends HTMLElement {
           let nv = v[f.name];
           if (f.csv && typeof nv === 'string') nv = nv.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (/^\d+$/.test(x) && /weekdays/.test(f.name) ? Number(x) : x));
           if (Array.isArray(nv) && !nv.length) nv = undefined;
+          if (nv !== undefined && nv === dflt(f) && getPath(target, f.name) === undefined) nv = undefined;
           setPath(target, f.name, nv);
         });
         form.data = v;
@@ -350,6 +353,8 @@ export class OrielShellEditor extends HTMLElement {
       const notes = document.createElement('div'); notes.className = 'notes'; host.appendChild(notes);
       this._notes.push({ el: notes, where: path.join('.'), sec, ctx, names: new Set(fields.map((f) => f.name)) });
     }
+    const note = node.note && node.note(obj);
+    if (note) host.insertAdjacentHTML('beforeend', `<div class="hint">${esc(note)}</div>`);
     (node.lists || []).forEach((l) => host.appendChild(this._list(sec, l, path, ctx, objOf)));
   }
 

@@ -199,7 +199,7 @@ From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; th
 
 ## The house
 
-The house on Home is drawn from `home.house`: a cut-away house with its floors pulled apart, the roof lifted above with its solar panels, the gardens and driveway around it, and the inverter and batteries on an outside wall. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front, as seen from the front. Up to five floors are drawn, listed from the bottom up. The plan is scaled to fit, so any unit works (metres, feet, squares on paper).
+The house on Home is drawn from `home.house`: a cut-away house with its floors pulled apart, the roof lifted above with its solar panels, the gardens and driveway around it, and the inverter and batteries on an outside wall. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front, as seen from the front. Up to five floors are drawn, listed from the bottom up; a floor with no rooms is left out. The plan is scaled to fit, so any unit works (metres, feet, squares on paper).
 
 ```yaml
 home:

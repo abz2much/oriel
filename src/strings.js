@@ -684,6 +684,7 @@ export const ED = {
   'home.room_panel.appliances.burners': 'Hob burner level sensors', 'home.room_panel.appliances.tap_script': 'Script to run on tap (else details open)',
   'home.camera_popups': 'Pop-ups', 'home.camera_popups.flag': 'Show while this is on', 'home.camera_popups.camera': 'Camera', 'home.camera_popups.live_card': 'Live video card for this pop-up (YAML)',
   'home.house.mirror': 'Mirror left to right', 'home.house.roof': 'Draw the roof',
+  floor_empty: 'No rooms yet, so this floor is not drawn. Add a room to show it.',
   'home.house.show_basement': 'Show basement in the house drawing', 'help.home.house.show_basement': 'Only changes the drawing on Home. Climate still lists basement rooms.',
   'home.house.view': 'Drawn from', 'home.house.walls.left': 'Left side wall', 'home.house.walls.right': 'Right side wall', 'home.house.solar_panels': 'Solar panels on the roof',
   'home.house.plot.back_garden': 'Back garden depth (plan units, 0: none)', 'home.house.plot.front_garden': 'Front garden depth (plan units, 0: none)', 'home.house.plot.driveway': 'Driveway',
