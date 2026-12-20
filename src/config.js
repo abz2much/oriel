@@ -9,6 +9,7 @@ export const DEFAULT_CONFIG = {
     settings_path: '/config', pages_order: null,
     theme: 'classic', accent: '', idle_clock: { presence: '', minutes: 5 }, layout: 'auto',
     auto_rotate: { enabled: false, idle_seconds: 60, after_touch_seconds: 300 },
+    live_card: {}, /* the card for live camera video; empty: automatic (src/live-card.js) */
   },
   home: {
     energy_card: { solar_power: '', house_power: '', battery_soc: '' },
