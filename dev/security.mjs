@@ -301,6 +301,66 @@ for (const [W, Hh] of [[390, 844], [360, 800]]) {
   await page.close();
 }
 
+// ---- 13. a chosen live card (general.live_card): fitted inside the box without cropping, Stop at the top right, time and
+// tag hidden, its own timer (live_seconds is only for the default card); the default card keeps today's overlays
+const FAKE = (type) => ({ createCardElement: (cfg) => { window.__cfgs = (window.__cfgs || []).concat([cfg]); const d = document.createElement('div'); d.className = 'fakecard';
+  d.style.cssText = cfg.type === 'custom:fake-portrait' ? 'width:100%;aspect-ratio:1024/1408;background:#345' : cfg.type === 'custom:fake-fill' ? 'width:100%;height:100%;background:#543' : cfg.type === 'custom:fake-tall' ? 'width:100%;height:600px;background:#453' : ''; return Promise.resolve(d); } });
+const useFake = (page) => page.evaluate((src) => { ['fake-portrait', 'fake-fill', 'fake-tall'].forEach((t) => customElements.get(t) || customElements.define(t, class extends HTMLElement {})); const f = eval('(' + src + ')'); window.loadCardHelpers = () => Promise.resolve(f()); }, FAKE.toString());
+const liveGeo = (page) => sr(page, (r) => { const b = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+  const vis = (s) => { const e = r.querySelector(s); return !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'; };
+  return { box: b(r.getElementById('scFeat')), card: b(r.querySelector('#scFeat .fakecard')), bt: b(r.querySelector('#scFeat .scBt')), live: r.getElementById('scFeat').classList.contains('live'),
+    tm: vis('#scFeat .scTm'), tag: vis('#scFeat .scTag'), name: vis('#scFeat .scL') }; });
+const inside = (c, b) => !!c && !!b && c.l >= b.l - 1 && c.r <= b.r + 1 && c.t >= b.t - 1 && c.b <= b.b + 1;
+{
+  const { page, errors } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-portrait' }; }));
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(400);
+  const g = await liveGeo(page);
+  check('live card: the portrait card lies inside the box', inside(g.card, g.box), g);
+  check('live card: it is centred', g.card && Math.abs((g.card.l + g.card.r) / 2 - (g.box.l + g.box.r) / 2) <= 2, g);
+  check('live card: the box keeps 760 x 410', g.box && Math.abs(g.box.w - 760) <= 1 && Math.abs(g.box.h - 410) <= 1, g.box);
+  check('live card: time and tag hidden, name shown', !g.tm && !g.tag && g.name, g);
+  check('live card: Stop sits at the top right', g.bt && g.bt.t - g.box.t <= 20 && g.box.r - g.bt.r <= 20, [g.bt, g.box]);
+  check('live card: no page errors', errors.length === 0, errors);
+  await page.close();
+}
+{
+  const { page } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-fill' }; }));
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(400);
+  const g = await liveGeo(page);
+  check('live card: a card that fills its box fills it', g.card && Math.abs(g.card.w - g.box.w) <= 1 && Math.abs(g.card.h - g.box.h) <= 1, g);
+  await page.close();
+}
+{
+  const { page } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-portrait' }; c.security.live_seconds = 1; }));
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(1600);
+  check('live card: a chosen card runs its own timer (still live after live_seconds)', (await liveGeo(page)).live === true);
+  await page.close();
+}
+{
+  const { page } = await open(cfgWith((c) => { c.security.live_seconds = 1; }));
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(300);
+  const g = await liveGeo(page);
+  check('live card: the default card keeps time, tag and Stop at the bottom right', g.tm && g.box.b - g.bt.b <= 20, g);
+  await page.waitForTimeout(1300);
+  check('live card: the default card still stops after live_seconds', (await liveGeo(page)).live === false);
+  await page.close();
+}
+{
+  const { page } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-portrait' }; }), null, { w: 360, h: 740 });
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(400);
+  const g = await liveGeo(page);
+  check('live card: phone, the card lies inside the box', inside(g.card, g.box), g);
+  await page.close();
+}
+
+{
+  const { page } = await open(cfgWith((c) => { c.general.live_card = { type: 'custom:fake-tall' }; }));
+  await useFake(page); await click(page, '#scFeat .scBt'); await page.waitForTimeout(500);
+  const g = await liveGeo(page);
+  check('live card: a fixed-height card keeps a usable width', g.card && g.card.w >= 300, g.card);
+  await page.close();
+}
+
 await browser.close();
 const fails = results.filter((r) => r[0] === 'FAIL');
 results.forEach((r) => (r[0] === 'FAIL' ? console.log(r.join('  ')) : null));

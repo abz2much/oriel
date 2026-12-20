@@ -36,6 +36,24 @@ The Security page puts the cameras first, with the house status on the right. It
 - **Batteries** show the four lowest as bars, the alarm hubs and any sensors not reporting as chips, and a tamper chip.
 - On a phone, the page is one column: status, the featured camera, the others two across, the strip, the tiles, then the batteries.
 
+## Live camera video
+
+Oriel shows live video in the camera pop-ups and on the Security page. By default it uses the WebRTC card if it is installed, started muted, otherwise Home Assistant's picture card.
+
+To use another card, set `general.live_card` to its config. Oriel fills in the camera. A pop-up or a Security camera can have its own `live_card`.
+
+```yaml
+general:
+  live_card:
+    type: custom:example-camera-card   # any card that takes `entity`
+    # turn off the card's own name or header if it has that option: the pop-up already shows the title
+```
+
+- The pop-up takes the card's own shape: a portrait camera makes a taller, narrower pop-up, capped to the screen. A card that just fills its box gets 16:9.
+- On the Security page the card fits inside the large camera without cropping. Oriel's Stop button moves to the top right, so the card's own controls along the bottom stay clear.
+- A card you choose runs its own timer; `security.live_seconds` is for the default card.
+- If a custom card is not loaded within 5 seconds (not installed, or its resource is missing), the pop-up shows "Camera unavailable" and the Security page "Live view unavailable". A config Home Assistant cannot build shows Home Assistant's own error card.
+
 ## System
 
 The System page answers one question: is everything OK? A headline at the top says "All good" (with the time it last checked) or how many things need you, with the first three listed underneath.
@@ -193,7 +211,7 @@ The round full screen button at the right of Oriel's header (tablet layout only)
 | An update does not show | Reset the frontend cache in the Companion app, or hard-refresh the browser. With a manual install, also raise the `?v=` number on the resource. |
 | The visual editor says its form components did not load | Use Show code editor. Every option is listed in [Configuration](configuration.md). |
 | The Nova page says "Nova not detected" | Install the Nova integration, or turn `nova.enabled` off. |
-| The live camera view does not start | Oriel uses `webrtc-camera` if it is installed, otherwise Home Assistant's own live view. Check the camera works in Home Assistant first. |
+| The live camera view does not start | Oriel uses the card in `live_card` if set, else `webrtc-camera` if it is installed, otherwise Home Assistant's own live view. Check the camera works in Home Assistant first. |
 | The house pills overlap | Nudge them with `pill_offset`. |
 | A phone shows the tablet layout, or the other way round | `auto` goes by the card's own width: under 700 px is the phone layout. Set `general.layout` to `phone` or `tablet` to force one. |
 

@@ -37,6 +37,7 @@ A page appears in the side rail once at least one of its entities is set. System
 | `layout` | `auto`, `tablet` or `phone` | `auto` | `auto` uses the phone layout when the card is narrower than 700 px (the card's own width, not the screen's). `tablet` or `phone` forces one. See [Phone layout](features.md#phone-layout). |
 | `idle_clock` | object | off | `presence` (the sensor; empty means no idle clock) and `minutes` (how long the sensor must be off first, default 5, from 1 to 60). See [Idle clock](features.md#idle-clock). |
 | `auto_rotate` | object | off | `enabled` (default `false`), `idle_seconds` (default 60) and `after_touch_seconds` (default 300). See [Auto rotation](features.md#auto-rotation). |
+| `live_card` | object | empty | The card that shows live camera video in the camera pop-ups and on the Security page: any card config, in YAML. Oriel fills in the camera (`entity`). Empty: the WebRTC card, muted, if installed, else Home Assistant's picture card. See [Live camera video](features.md#live-camera-video). |
 | `pages_order` | list | home, living, energy, climate, family, security, vacuum, nova | Order of pages in the rail (YAML only). System always comes last. |
 
 ## home
@@ -58,7 +59,7 @@ A page appears in the side rail once at least one of its entities is set. System
 | `room_panel.boost` | object | Heating boost button: `start` and `cancel` (scripts), `timer` (timer), `switch`, `label`. |
 | `room_panel.appliances` | list | `name`, `icon`, `colour`, `kind` (`machine` or `cooktop`), `state`, `finish` (timestamp sensor), `run_states`, `pause_states`, `door`, `temperature`, `setpoint`, `burners` (cooktop), `tap_script`. An appliance glows in its colour while it runs. |
 | `room_panel.fridge` | object | `door`, `fridge_temp`, `freezer_temp`. |
-| `camera_popups` | list | `flag` (input_boolean or binary_sensor), `camera`, `title`. When the flag turns on, a live view pops up. |
+| `camera_popups` | list | `flag` (input_boolean or binary_sensor), `camera`, `title`, `live_card` (this pop-up's own card, else `general.live_card`). When the flag turns on, a live view pops up; it closes when the flag turns off or on Dismiss. |
 | `house` | object | The house drawing, see [The house](#the-house). |
 
 The Coming up card lists the next three events from `family.calendars`, soonest first, leaving out the ones that have finished. Each row has a coloured bar for its calendar, the title, the day (Today, Tomorrow or the weekday) and the time. If nothing is planned in the next 7 days it says "Nothing coming up" and gives the date of the next event within 14 days, if there is one. Tapping it opens the Household page. The card is hidden when there are no calendars, or when the room panel is so tall that not even one row fits. Rows are never cut in half; fewer rows are shown instead.
@@ -140,11 +141,11 @@ The page is called Household on screen. Its config key stays `family`, so existi
 | `hubs` | list | Status chips under the batteries: `name`, `entity`, `ok_state`, `ok_label`. |
 | `openings` | list | Areas: `area` and `sensors` (list of `name`, `label` for use in sentences, `entity`). Each area is a tile with one icon per sensor. |
 | `presence` | list | Floors: `floor` and `rooms` (list of `name`, `entities`, `wording`: `presence` or `motion`). A room with the same name as an area shares its tile and shows a green dot when someone is there; other rooms get a tile of their own. |
-| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`. The camera whose person sensor (else motion sensor) changed most recently is shown large; tap a small one to show it large for two minutes. |
+| `cameras` | list, up to 6 | `name`, `camera`, `motion`, `person`, `pet`, `live_card` (this camera's own card, else `general.live_card`). The camera whose person sensor (else motion sensor) changed most recently is shown large; tap a small one to show it large for two minutes. |
 | `doorbell` | entity (binary_sensor) | Shown on the event strip. |
 | `batteries` | list | `name`, `entity`. The four lowest are shown as bars, then "and N more". |
 | `low_battery_pct` | number | Default 30. |
-| `snapshot_seconds`, `live_seconds` | numbers | How often snapshots refresh (30) and how long a live view lasts (120). |
+| `snapshot_seconds`, `live_seconds` | numbers | How often snapshots refresh (30) and how long a live view lasts (120). `live_seconds` applies to the default card only: a card you choose with `live_card` runs its own timer. |
 | `events_hours` | number | How far back the event strip goes (24). Shaded where the alarm was armed. |
 
 ## vacuum

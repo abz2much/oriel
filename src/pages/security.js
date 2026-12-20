@@ -8,6 +8,7 @@ import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { isEnt, hm, bad, sameDay, esc } from '../util.js';
 import { STATE, CAM, SEC } from '../theme/fixed.js';
+import { createLiveCard } from '../live-card.js';
 import { featuredCamera, roomTiles, stripMarks, armBands, batteryRows } from './security-data.js';
 
 const STATES = {
@@ -59,6 +60,9 @@ const CSS = `
 #scFeat .scBt .ic{width:30px;height:30px;fill:currentColor;stroke:none}
 #scFeat.live .scBt{top:auto;bottom:14px;left:auto;right:14px;transform:none;width:48px;height:48px;border-radius:24px;background:${CAM.btnLive}}
 #scFeat.live .scBt .ic{width:20px;height:20px}
+/* a chosen live card: fitted inside the box without cropping; its own controls run along its bottom, so Oriel's Stop moves to the top right and the time and tag hide */
+#scFeat.chosen .scLive>*{height:auto;min-height:100%;flex:none} /* _scFit narrows a card taller than the box */
+#scFeat.chosen.live .scTm,#scFeat.chosen.live .scTag{display:none} #scFeat.chosen.live .scBt{top:14px;bottom:auto}
 #scFeat.off{opacity:.6}#scFeat.off .scBt{display:none}
 #scNova{position:absolute;left:22px;right:120px;bottom:40px;z-index:3;font-size:13px;line-height:1.4;text-shadow:0 1px 4px ${CAM.shadow};display:none}
 #scNova.on{display:block} #scNova div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
@@ -279,14 +283,12 @@ const SecurityExt = {
     const tok = ++S0.tok;
     F.live.textContent = S.starting; F.el.classList.add('live'); F.btn.innerHTML = ic('stop'); F.btn.setAttribute('aria-label', S.stop);
     try {
-      const helpers = await window.loadCardHelpers();
-      const type = customElements.get('webrtc-camera') ? 'custom:webrtc-camera' : 'picture-entity';
-      const cfg = type === 'picture-entity' ? { type, entity: m.cfg.camera, camera_view: 'live', show_name: false, show_state: false } : { type, entity: m.cfg.camera };
-      const card = await helpers.createCardElement(cfg);
+      const { card, chosen } = await createLiveCard(m.cfg.camera, m.cfg, this._c.general);
       if (S0.tok !== tok) return;           // stopped while the card was loading
       card.hass = this._h; F.live.textContent = ''; F.live.appendChild(card);
-      S0.live = { card };
-      S0.liveTimer = setTimeout(() => this._scStopLive(), (Number(this._scc.live_seconds) || 120) * 1000);
+      S0.live = { card }; F.el.classList.toggle('chosen', chosen);
+      if (chosen) { S0.ro = new ResizeObserver(() => this._scFit()); S0.ro.observe(card); }
+      if (!chosen) S0.liveTimer = setTimeout(() => this._scStopLive(), (Number(this._scc.live_seconds) || 120) * 1000); /* a chosen card runs its own timer */
     } catch (e) {
       console.warn('[oriel] security live view failed', e);
       if (S0.tok === tok) F.live.textContent = S.live_unavailable;
@@ -295,9 +297,19 @@ const SecurityExt = {
   _scStopLive() {
     const S0 = this._sc; if (!S0) return;
     S0.tok++; clearTimeout(S0.liveTimer); S0.liveTimer = null;
+    if (S0.ro) { S0.ro.disconnect(); S0.ro = null; } S0.last = null; S0.fixed = false;
     const F = S0.F;
-    if (F && F.el.classList.contains('live')) { F.el.classList.remove('live'); F.live.textContent = ''; F.btn.innerHTML = ic('play'); F.btn.setAttribute('aria-label', S.play); }
+    if (F && F.el.classList.contains('live')) { F.el.classList.remove('live', 'chosen'); F.live.textContent = ''; F.btn.innerHTML = ic('play'); F.btn.setAttribute('aria-label', S.play); }
     S0.live = null;
+  },
+  /* a chosen card taller than the featured box: narrow it so it keeps its shape (centred, never cropped) */
+  _scFit() {
+    const S0 = this._sc, card = S0 && S0.live && S0.live.card; if (!card || !card.isConnected) return;
+    const box = S0.F.live, h = card.offsetHeight, w = card.offsetWidth; if (!h || !w || S0.fixed) return;
+    const last = S0.last; S0.last = { w, h };
+    if (last && w < last.w - 1 && h >= last.h - 1) { S0.fixed = true; card.style.width = ''; return; } /* its height does not follow its width: leave it at full width */
+    const want = Math.min(box.clientWidth, Math.floor(w * box.clientHeight / h));
+    if (Math.abs(want - w) > 1) card.style.width = want + 'px';
   },
   /* what a camera last saw: its person sensor if it has one in the last day, else its motion sensor */
   _scSaw(cfg) {

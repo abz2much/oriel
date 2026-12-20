@@ -3,9 +3,9 @@
    2. dist/oriel.js parses
    3. the card renders every page in every dev config with no page errors and no service calls
    4. the editor checks pass
-   4b. the Climate page's pure logic (dev/climate-data.mjs), the Living room's (dev/living-data.mjs) and its page checks (dev/living.mjs)
+   4b. the Climate page's pure logic (dev/climate-data.mjs), the live camera card choice (dev/live-card.mjs), the Living room's (dev/living-data.mjs) and its page checks (dev/living.mjs)
    5. the Climate and Family page checks pass, then the Climate dials page (dev/climate.mjs)
-   6. the phone layout checks pass (every page at three phone sizes), the phone pop-up checks pass, and the tablet layout still matches the 0.6.4 bundle
+   6. the phone layout checks pass (every page at three phone sizes), the phone pop-up checks pass, the live camera pop-up checks pass (dev/live-popup.mjs), and the tablet layout still matches the 0.6.4 bundle
    7. no two tap areas overlap on any phone page (dev/phone-taps.mjs)
    8. the rail and the phone's tab bar are the topmost element over every item, on every page and state
    9. the sliding indicator and the card fade (dev/nav-motion.mjs), and auto rotation (dev/auto-rotate.mjs)
@@ -50,6 +50,8 @@ try { execFileSync(process.execPath, ['dev/editor.mjs'], { encoding: 'utf8' }); 
 ok('editor checks pass');
 try { execFileSync(process.execPath, ['dev/climate-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate logic checks (dev/climate-data.mjs)'); }
 ok('Climate logic checks pass');
+try { execFileSync(process.execPath, ['dev/live-card.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('live card checks (dev/live-card.mjs)'); }
+ok('live card checks pass');
 
 try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
 ok('Climate and Family page checks pass');
@@ -77,6 +79,8 @@ ok('phone layout checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone-sheets.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone pop-up checks'); }
 ok('phone pop-up checks pass (every sheet at 360x740: fits, 44 px controls, back button, swipe, keyboard, confirm steps)');
+try { execFileSync(process.execPath, ['dev/live-popup.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('live camera pop-up checks (dev/live-popup.mjs)'); }
+ok('live camera pop-up checks pass');
 
 try { execFileSync(process.execPath, ['dev/phone-taps.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone tap-area checks'); }
 ok('phone tap areas: no two controls overlap on any page at 360, 390 and 412 wide (invisible tap areas included)');

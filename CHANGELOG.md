@@ -2,6 +2,16 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.16.0] - 2026-12-20
+
+### Added
+- **Live camera video: choose the card.** A new `live_card` setting (General, each camera pop-up and each Security camera) sets which card plays live video, for example a camera integration's own card. Oriel always fills in the camera. Left empty, nothing changes: WebRTC Camera if installed, otherwise the picture-entity card.
+- **WebRTC starts muted.** The automatic WebRTC Camera card now starts with the sound off.
+- **Any shape of video.** A chosen card keeps its own shape instead of a 16:9 box; a card taller than the space is narrowed, never cropped.
+- **Pop-up close rule.** A chosen card's pop-up closes when its flag turns off, or sooner on Dismiss.
+- **Security live view with a chosen card.** The card runs its own controls and timer; Oriel's Stop moves to the top right.
+- A custom card that is not loaded within 5 seconds shows "Live view unavailable" instead of an empty box.
+
 ## [0.15.2] - 2026-12-12
 
 ### Fixed

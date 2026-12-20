@@ -289,6 +289,37 @@ check('card: a new config switches theme at once; unknown id shows Classic', swa
   check('system auto-detect: skips hubs already in the list', items2.length === 2 && !items2.some((i) => i.entity === 'binary_sensor.remote_ui'), JSON.stringify(items2.map((i) => i.entity)));
   check('system auto-detect: nothing found, nothing offered', !detect('system', { type: 'custom:oriel-shell' }, { states: { 'sensor.x': { entity_id: 'sensor.x', state: '1', attributes: {} } } }).some((x) => x.path === 'connections'));
 }
+// ---- live_card: a YAML box (HA's object selector) in General, in each camera pop-up and in each Security camera
+{
+  const last = () => R(() => window.__out[window.__out.length - 1]);
+  const typeObj = (where, text) => R(({ where, text }) => { const sr = window.__ed.shadowRoot, t = where ? sr.querySelector(`.item[data-where="${where}"] ha-form textarea[data-name="live_card"]`) : [...sr.querySelectorAll('textarea[data-name="live_card"]')].find((x) => !x.closest('.item')); if (!t) return false; t.value = text; t.dispatchEvent(new Event('change')); return true; }, { where, text });
+  const CARD = { type: 'custom:example-camera-card' };
+  await openGeneral(); await p.waitForTimeout(100);
+  await gen((sec) => { [...sec.querySelectorAll('button')].find((b) => b.textContent.trim() === 'General').click(); }); await p.waitForTimeout(100);
+  await typeObj(null, '{"type":"picture-entity"}'); await p.waitForTimeout(100);
+  const before = await last();
+  const found = await typeObj(null, JSON.stringify(CARD)); await p.waitForTimeout(100);
+  let o = await last();
+  const exp = JSON.parse(JSON.stringify(before)); exp.general.live_card = CARD;
+  check('live_card: General has a YAML box that sets general.live_card, nothing else changes', found && JSON.stringify(deepSort(o)) === JSON.stringify(deepSort(exp)), JSON.stringify(o.general && o.general.live_card));
+  const n = await R(() => window.__out.length);
+  await typeObj(null, '{ not json'); await p.waitForTimeout(100);
+  check('live_card: text that is not valid leaves the config unchanged', (await R(() => window.__out.length)) === n || JSON.stringify((await last()).general.live_card) === JSON.stringify(CARD));
+  await clickText('.tg', 'Home'); await p.waitForTimeout(100);
+  await clickText('.tabs button', 'Camera pop-ups'); await p.waitForTimeout(100);
+  await clickText('.add', 'Add pop-up'); await p.waitForTimeout(150);
+  const okP = await typeObj('home.camera_popups.0', JSON.stringify(CARD)); await p.waitForTimeout(100);
+  o = await last();
+  check('live_card: a camera pop-up has its own YAML box', okP && JSON.stringify(o.home.camera_popups[0].live_card) === JSON.stringify(CARD), JSON.stringify(o.home.camera_popups));
+  await clickText('.tg', 'Security'); await p.waitForTimeout(100);
+  await clickText('.tabs button', 'Cameras and batteries'); await p.waitForTimeout(100);
+  await R(() => { const l = window.__ed.shadowRoot.querySelector('.item[data-where="security.cameras.0"] .lbl'); if (l) l.click(); }); await p.waitForTimeout(100);
+  const okS = await typeObj('security.cameras.0', JSON.stringify(CARD)); await p.waitForTimeout(100);
+  o = await last();
+  check('live_card: a Security camera has its own YAML box', okS && JSON.stringify(o.security.cameras[0].live_card) === JSON.stringify(CARD), JSON.stringify(o.security.cameras[0]));
+  check('live_card: no page errors', errors.length === 0, errors.join(' | ').slice(0, 200));
+}
+
 results.forEach((r) => console.log(r.join('  ')));
 console.log('errors:', errors.length ? errors : 'none');
 await b.close();

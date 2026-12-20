@@ -16,6 +16,8 @@ const txt = (name) => ({ name, selector: { text: {} } });
 const csv = (name) => ({ name, selector: { text: {} }, csv: true });
 const num = (name, min, max, step) => ({ name, selector: { number: { mode: 'box', min, max, step: step || 1 } } });
 const bool = (name) => ({ name, selector: { boolean: {} } });
+/* a YAML box: Home Assistant's object selector (a card config) */
+const obj = (name) => ({ name, selector: { object: {} } });
 const sel = (name, options) => ({ name, selector: { select: { mode: 'dropdown', options } } });
 /* a dropdown whose choices show in words: ED['opt.<key>.<value>'] */
 const opts = (name, values, key) => sel(name, values.map((v) => ({ value: v, label: ED[`opt.${key || name}.${v}`] || v })));
@@ -38,6 +40,7 @@ export const SECTIONS = [
         ents('people', 'person'), sel('people_display', ['initial', 'name', 'hidden']),
         ent('alarm', 'alarm_control_panel', {}), ent('front_door', 'binary_sensor', { dc: ['door', 'opening'], w: ['front'] }),
         ents('windows', 'binary_sensor', { dc: ['window', 'opening'], w: ['window'] }),
+        obj('live_card'),
         bool('clock'), txt('currency'), txt('settings_path'), sel('layout', ['auto', 'tablet', 'phone']),
       ],
       detectLists: [{ key: 'people', domain: 'person', mode: 'multi' }],
@@ -91,7 +94,7 @@ export const SECTIONS = [
       },
       {
         key: 'camera_popups',
-        lists: [{ key: 'camera_popups', label: (i) => i.title || i.camera, item: { fields: [ent('flag', ['input_boolean', 'binary_sensor']), ent('camera', 'camera'), txt('title')] } }],
+        lists: [{ key: 'camera_popups', label: (i) => i.title || i.camera, item: { fields: [ent('flag', ['input_boolean', 'binary_sensor']), ent('camera', 'camera'), txt('title'), obj('live_card')] } }],
       },
       {
         key: 'house',
@@ -248,7 +251,7 @@ export const SECTIONS = [
       {
         key: 'cameras',
         lists: [
-          { key: 'cameras', max: 6, label: (i) => i.name || i.camera, detect: 'cameras', item: { fields: [txt('name'), ent('camera', 'camera'), ent('motion', 'binary_sensor'), ent('person', 'binary_sensor'), ent('pet', 'binary_sensor')] } },
+          { key: 'cameras', max: 6, label: (i) => i.name || i.camera, detect: 'cameras', item: { fields: [txt('name'), ent('camera', 'camera'), ent('motion', 'binary_sensor'), ent('person', 'binary_sensor'), ent('pet', 'binary_sensor'), obj('live_card')] } },
           { key: 'batteries', label: (i) => i.name || i.entity, detect: 'batteries', item: { fields: [txt('name'), ent('entity', 'sensor')] } },
         ],
       },
