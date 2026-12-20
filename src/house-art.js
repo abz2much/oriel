@@ -43,7 +43,7 @@ function draw(plan, q, k) {
   const tree = (x, y, s) => box(x - .07 * u, y - .07 * u, x + .07 * u, y + .07 * u, 0, .9 * u * s, [A.trunk, A.trunk, A.trunkR]) + ell(x, y, 1.25 * u * s, .8 * u * s, .7 * u * s, `fill="${A.leaf}"`) + ell(x - .1 * u, y - .1 * u, 1.5 * u * s, .5 * u * s, .42 * u * s, `fill="${A.leafLight}" opacity=".8"`);
   const fence = (x0, y0, x1, y1) => { let s = ''; const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / (.5 * u))); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; s += box(x - .04 * u, y - .04 * u, x + .04 * u, y + .04 * u, -.28 * u, .3 * u, [A.fence, A.fenceL, A.fenceR]); } return s; };
 
-  const g0 = plan.floors[0].outline, top = plan.floors[plan.floors.length - 1], P0 = plan.plot;
+  const g0 = plan.floors[plan.anchor].outline, top = plan.floors[plan.floors.length - 1], P0 = plan.plot;
   const xL = g0.x0 - (P0.driveway === 'left' ? 3.4 * u : .6 * u), xR = g0.x1 + (P0.driveway === 'right' ? 3.4 * u : .6 * u);
   const yB = g0.y0 - (P0.back > 0 ? P0.back : .6 * u), yF = g0.y1 + (P0.front > 0 ? P0.front : .6 * u);
   let s = `<defs><radialGradient id="hsLightG"><stop offset="0" stop-color="${A.glow}" stop-opacity=".95"/><stop offset="1" stop-color="${A.glow}" stop-opacity="0"/></radialGradient>`
@@ -64,7 +64,7 @@ function draw(plan, q, k) {
     }
     s += fence(xL, yB, xR, yB) + fence(xL, yB, xL, g0.y0 - pd) + fence(xR, yB, xR, g0.y0 - pd);
   }
-  plan.openings.filter((o) => o.floor === plan.floors[0].level && o.side === 'front' && o.type === 'door').forEach((o) => { s += flat(o.from, g0.y1, o.to, yF, -.27 * u, `fill="${A.path}"`); });
+  plan.openings.filter((o) => o.floor === plan.floors[plan.anchor].level && o.side === 'front' && o.type === 'door').forEach((o) => { s += flat(o.from, g0.y1, o.to, yF, -.27 * u, `fill="${A.path}"`); });
   s += '</g>';
   if (P0.driveway !== 'none') {
     const a = P0.driveway === 'left' ? g0.x0 - 3.1 * u : g0.x1 + .25 * u, b = a + 2.85 * u, y0 = P0.back > 0 ? g0.y0 - Math.min(1.2 * u, P0.back) : g0.y0;
@@ -151,7 +151,7 @@ function draw(plan, q, k) {
       items.push({ k: (2 * f.x + f.w + 2 * f.y + f.d) / 2 / u, svg: '<g data-part="furn">' + svg + '</g>' });
     });
     items.sort((a, b) => a.k - b.k).forEach((i) => { s += i.svg; });
-    if (fi === 0 && plan.kit) s += kitSvg; /* after the ground floor's walls on every side, so the batteries and their level always show */
+    if (fi === plan.anchor && plan.kit) s += kitSvg; /* after the ground floor's walls on every side, so the batteries and their level always show */
     const next = plan.floors[fi + 1];
     if (next) [[o.x0, o.y1], [o.x1, o.y1], [o.x1, o.y0]].forEach(([x, y]) => { s += line([x, y, z + (WALL_H + .1) * u], [x, y, next.z - .35 * u], `stroke="${A.guide}" stroke-width="1.2" stroke-dasharray="2 5"`); });
   });

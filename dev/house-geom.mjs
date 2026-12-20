@@ -258,6 +258,33 @@ check('types: the 13 room types', TYPES.join(',') === 'kitchen,living,dining,bed
   const wide = normalisePlan({ floors: [{ name: 'B', below_ground: true, rooms: [{ rect: [-5, 0, 20, 6] }] }, F(1)], kit: { side: 'back', at: -4 } }, CTX);
   check('kit clamps to the ground floor with a basement', wide.kit && wide.kit.at >= wide.floors[wide.anchor].outline.x0 - 1e-9, wide.kit && [wide.kit.at, wide.floors[wide.anchor].outline.x0]);
   check('show_basement defaults to true', DEFAULTS.home.house.show_basement === true);
+  // the drawing: the basement under the garden, the garden and kit on the ground floor, stairs by level
+  const BOX = { x: -300, y: -280, w: 760, h: 800 }, cx5 = { hasSolar: true, hasBatt: true, packs: 1 };
+  const P5 = normalisePlan({ floors: [{ ...F(0), below_ground: true }, F(1), F(2), F(3), F(4)], plot: { back_garden: 3, front_garden: 2, driveway: 'left' } }, cx5);
+  const s5 = houseSvg(P5, BOX).svg;
+  const slabAt = (svg, n) => { let i = -1; for (let k = 0; k < n; k++) i = svg.indexOf('data-part="slab"', i + 1); return i; };
+  const kitBetween = (svg, a, b) => { const k = svg.indexOf('data-part="kit"'); return k > slabAt(svg, a) && k < slabAt(svg, b); };
+  const firstPts = (svg, at) => svg.slice(at).match(/<polygon points="([^"]+)"/)[1].split(' ').map((q) => q.split(',').map(Number));
+  const spanX = (ps) => Math.max(...ps.map((q) => q[0])) - Math.min(...ps.map((q) => q[0]));
+  /* the plot's front face against the anchor floor's slab front face: widths along x scale alike, so their ratio is the plan's */
+  const gardenMatches = (P, svg) => {
+    const o = P.floors[P.anchor].outline, u = P.unit, d = P.plot.driveway;
+    const want = ((o.x1 + (d === 'right' ? 3.4 * u : .6 * u)) - (o.x0 - (d === 'left' ? 3.4 * u : .6 * u))) / (o.x1 - o.x0);
+    const got = spanX(firstPts(svg, svg.indexOf('data-part="plot"'))) / spanX(firstPts(svg, slabAt(svg, P.anchor + 1)));
+    return Math.abs(got - want) < 0.02;
+  };
+  const stairs = { name: 'Stairs', rooms: [{ name: 'Stairs', type: 'stairs', rect: [0, 0, 10, 6] }] };
+  const stairsKinds = (level) => {
+    const floors = level < 0 ? [{ ...stairs, below_ground: true }, F(1)] : [...Array(level).keys()].map(F).concat([stairs]).concat(level === 0 ? [F(1)] : []);
+    return houseSvg(normalisePlan({ floors }, cx5), BOX).svg.includes(`fill="${HOUSE_ART.voidT}"`) ? 'stairwell' : 'steps';
+  };
+  check('art: five slabs', (s5.match(/data-part="slab"/g) || []).length === 5);
+  check('art: the basement slab comes after the garden', s5.indexOf('data-part="plot"') < s5.indexOf('data-part="slab"'));
+  check('art: the kit follows the ground floor, not the basement', kitBetween(s5, 2, 3));
+  const PW = normalisePlan({ floors: [{ name: 'B', below_ground: true, rooms: [{ name: 'Store', type: 'other', rect: [-5, 0, 20, 6] }] }, F(0), F(1)], plot: { back_garden: 3, front_garden: 2, driveway: 'left' } }, cx5);
+  check('art: the garden sits on the ground floor', gardenMatches(P5, s5) && gardenMatches(PW, houseSvg(PW, BOX).svg));
+  check('art: basement stairs are steps, upper-floor stairs a stairwell', stairsKinds(-1) === 'steps' && stairsKinds(0) === 'steps' && stairsKinds(2) === 'stairwell', [stairsKinds(-1), stairsKinds(0), stairsKinds(2)]);
+
 }
 
 // ---- the old glass house's theme colours are gone (nothing draws with them any more)

@@ -132,6 +132,31 @@ const inStage = (page, fn, arg) => page.evaluate(({ src, arg }) => { const r = d
   await page.close();
 }
 
+// ---- five floors with a basement (issue #49), and the basement hidden from the drawing
+const FIVE = (show) => ({ show_basement: show, plot: { back_garden: 3, front_garden: 2, driveway: 'left' }, floors: [
+  { name: 'Basement', below_ground: true, rooms: [{ name: 'Store', type: 'other', rect: [0, 0, 10, 6], presence: 'binary_sensor.basement_motion' }] },
+  ...[0, 1, 2, 3].map((n) => ({ name: 'Floor ' + n, rooms: [{ name: 'Room ' + n, type: 'other', rect: [0, 0, 10, 6] }] }))] });
+const fiveLook = (page) => inStage(page, (st) => ({ slabs: st.querySelectorAll('[data-part="slab"]').length,
+  store: [...st.querySelectorAll('.pill')].filter((g) => g.style.display !== 'none' && g.querySelector('text').textContent.startsWith('Store')).length,
+  glow4: !!st.querySelector('#hsGlow-4-0'), over: document.documentElement.scrollWidth > window.innerWidth }));
+{
+  const on = { 'binary_sensor.basement_motion': 'on' };
+  let { page, errors } = await open(withHouse(FIVE(true)), { states: on });
+  let o = await fiveLook(page);
+  check('card: five floors draw', o.slabs === 5 && errors.length === 0, [o, errors]);
+  check('card: basement label shows', o.store === 1, o);
+  await page.close();
+  ({ page, errors } = await open(withHouse(FIVE(false)), { states: on }));
+  o = await fiveLook(page);
+  const built = await inStage(page, (st) => [...st.querySelectorAll('.pill text')].some((t) => t.textContent.startsWith('Store')));
+  check('card: hidden basement has no label', o.slabs === 4 && o.store === 0 && !built && !o.glow4 && errors.length === 0, [o, built, errors]);
+  await page.close();
+  ({ page, errors } = await open(withHouse(FIVE(true)), { w: 390, h: 844, states: on }));
+  o = await fiveLook(page);
+  check('phone: five floors, no errors', o.slabs === 5 && !o.over && errors.length === 0, [o, errors]);
+  await page.close();
+}
+
 // ---- phone
 {
   const { page, errors } = await open(base, { w: 390, h: 844 });
