@@ -14,7 +14,7 @@
    11. no text outside its box or clipped on Energy, Vacuum, System, Living room and Household at five tablet sizes, at normal and 25% larger text (dev/overflow.mjs)
    12. a config that still says page_style: scene (retired in 0.8.0) loads the classic pages (dev/no-scene.mjs)
    13. the UX review checks (dev/ux.mjs)
-   14. the Home house drawing's geometry (dev/house-geom.mjs) and the drawing on the card (dev/house.mjs) */
+   14. the Home house drawing's geometry (dev/house-geom.mjs), its golden copies (dev/house-golden.mjs) and the drawing on the card (dev/house.mjs) */
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -110,6 +110,8 @@ ok('Vacuum logic checks pass (dev/vacuum-data.mjs): time left in each unit, phas
 
 try { execFileSync(process.execPath, ['dev/house-geom.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house geometry checks (dev/house-geom.mjs)'); }
 ok('house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type');
+try { execFileSync(process.execPath, ['dev/house-golden.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house drawing golden copies (dev/house-golden.mjs)'); }
+ok('house drawing unchanged for one- and two-floor plans (dev/house-golden.mjs)');
 
 try { execFileSync(process.execPath, ['dev/house.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Home house checks (dev/house.mjs)'); }
 ok('Home house checks pass (dev/house.mjs): new drawing, labels and taps, presence glow, panels, battery level and colour, older configs, outline, party wall, back view, speed, phone');

@@ -121,6 +121,47 @@ const added = await clickText('.add', ED['add.home.house.openings'] || '@@'); aw
 const op = await R(() => { const f = window.__ed.shadowRoot.querySelector('.item[data-where="home.house.openings.0"] ha-form'); return f ? [...f.querySelectorAll('[data-name]')].map((e) => [e.dataset.name, e.parentNode.firstChild.textContent]) : null; });
 check('house: an Openings list with floor, side, from, to and type, all labelled', added && !!op && JSON.stringify(op.map((x) => x[0])) === JSON.stringify(['floor', 'side', 'from', 'to', 'type']) && op.every(([n, l]) => l === ED['home.house.openings.' + n]), JSON.stringify(op));
 
+// 5a. more floors (issue #49): five floors, the below-ground tick, the show-basement switch only with a basement
+const q1 = (sel) => R((sel) => !!window.__ed.shadowRoot.querySelector(sel), sel);
+const BG = '.item[data-where="home.house.floors.0"] ha-form input[data-name="below_ground"]', SB = 'ha-form [data-name="house.show_basement"]';
+const tick = (on) => R(({ sel, on }) => { const i = window.__ed.shadowRoot.querySelector(sel); if (!i) return; i.checked = on; i.dispatchEvent(new Event('change')); }, { sel: BG, on }).then(() => p.waitForTimeout(150));
+const hasBG = await R(() => [0, 1].every((n) => !!window.__ed.shadowRoot.querySelector(`.item[data-where="home.house.floors.${n}"]`)) && !!window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.0"] ha-form [data-name="below_ground"]'));
+const bgItem = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.floors').item.fields.map((f) => f.name);
+check('editor: below ground tick on floors', hasBG && bgItem.includes('below_ground'), JSON.stringify(bgItem));
+check('editor: show basement hidden without a basement', !(await q1(SB)));
+const keeps = await R(() => { const sr = window.__ed.shadowRoot, f = sr.querySelector('.item[data-where="home.house.floors.0"] ha-form'), i = f && f.querySelector('input[data-name="name"]');
+  if (!i) return null; f.__mark = 1; i.value = 'Ground floor 2'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change'));
+  const g = sr.querySelector('.item[data-where="home.house.floors.0"] ha-form'); return !!g && g.__mark === 1; });
+check('editor: typing the first floor name keeps the form (no redraw)', keeps === true, String(keeps));
+await tick(true);
+out = await R(() => window.__out[window.__out.length - 1]);
+check('editor: show basement appears with a basement', (await q1(SB)) && out.home.house.floors[0].below_ground === true && !('show_basement' in out.home.house), JSON.stringify({ bg: out.home.house.floors[0].below_ground, sb: out.home.house.show_basement }));
+const onNow = await R(() => ['house.show_basement', 'house.roof'].map((n) => { const e = window.__ed.shadowRoot.querySelector(`ha-form input[data-name="${n}"]`); return e ? e.checked : null; }));
+check('editor: unset switches that default on show as on (show basement, roof)', onNow[0] === true && onNow[1] === true, JSON.stringify(onNow));
+await R(() => { const i = window.__ed.shadowRoot.querySelector('ha-form input[data-name="house.mirror"]'); i.checked = true; i.dispatchEvent(new Event('change')); }); await p.waitForTimeout(150);
+out = await R(() => window.__out[window.__out.length - 1]);
+check('editor: changing another switch does not write those defaults', out.home.house.mirror === true && !('roof' in out.home.house) && !('show_basement' in out.home.house), JSON.stringify(out.home.house));
+const units = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => (g.fields || []).concat((g.lists || []).flatMap((l) => l.item.fields.concat((l.item.lists || []).flatMap((m) => m.item.fields)))));
+const capped = units.filter((f) => ['rect.0', 'rect.1', 'rect.2', 'rect.3', 'house.kit.at', 'from', 'to'].includes(f.name) && f.selector.number.max !== undefined).map((f) => f.name);
+check('editor: plan sizes and positions have no top limit (any units)', capped.length === 0, JSON.stringify(capped));
+const lb = await R(({ bg, sb }) => { const sr = window.__ed.shadowRoot, l = (s) => { const e = sr.querySelector(s); return e ? e.parentNode.firstChild.textContent : null; }; return [l(bg), l(sb)]; }, { bg: BG, sb: SB });
+await tick(false);
+check('editor: show basement goes again', !(await q1(SB)));
+const opF = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.openings').item.fields.find((f) => f.name === 'floor').selector.number;
+check('editor: openings floor runs -1 to 4', opF.min === -1 && opF.max === 4, JSON.stringify(opF));
+const want5 = { 'home.house.floors': 'Floors (up to 5, bottom first)', 'home.house.floors.below_ground': 'Below ground (basement)',
+  'help.home.house.floors.below_ground': 'Only on the first floor in the list: it becomes the basement, drawn below the ground floor. A house with a basement is drawn without its garden and driveway.',
+  'home.house.show_basement': 'Show basement in the house drawing', 'help.home.house.show_basement': 'Only changes the drawing on Home. Climate still lists basement rooms.',
+  'home.house.openings.floor': 'Floor (-1: basement, 0: ground, 1: first, up to 4)' };
+check('editor: labels', Object.entries(want5).every(([k, v]) => ED[k] === v) && lb[0] === want5['home.house.floors.below_ground'] && lb[1] === want5['home.house.show_basement'], JSON.stringify(lb));
+for (let n = 0; n < 3; n++) { await clickText('.add', ED['add.home.house.floors']); await p.waitForTimeout(120); }
+out = await R(() => window.__out[window.__out.length - 1]);
+const addOff = await R((t) => { const b = [...window.__ed.shadowRoot.querySelectorAll('.add')].find((x) => x.textContent.includes(t)); return b ? b.disabled : null; }, ED['add.home.house.floors']);
+check('editor: floors list allows five', out.home.house.floors.length === 5 && addOff === true, JSON.stringify({ n: out.home.house.floors.length, addOff }));
+await R(() => { const b = window.__ed.shadowRoot.querySelector('.item[data-where="home.house.floors.4"] .lbl'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); }); await p.waitForTimeout(120);
+const emptyNote = await R((t) => { const sr = window.__ed.shadowRoot, has = (n) => [...sr.querySelectorAll(`.item[data-where="home.house.floors.${n}"] > .ibody > .hint`)].some((h) => h.textContent === t); return [has(4), has(0)]; }, ED.floor_empty || '@@');
+check('editor: a floor with no rooms says it is not drawn; a floor with rooms does not', emptyNote[0] === true && emptyNote[1] === false && ED.floor_empty === 'No rooms yet, so this floor is not drawn. Add a room to show it.', JSON.stringify(emptyNote));
+
 // 5b. Climate and Family: summaries, auto-detect (accept only), wrong-type and missing warnings, the second-list note
 await R(() => { window.__out = []; window.__ed.setConfig({ type: 'custom:oriel-shell' }); }); await p.waitForTimeout(100);
 const sums = await R(() => [...window.__ed.shadowRoot.querySelectorAll('.sec')].filter((x) => /Climate|Household/.test(x.querySelector('.tt b').textContent)).map((x) => x.querySelector('.tt small').textContent));
