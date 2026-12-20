@@ -129,6 +129,10 @@ const hasBG = await R(() => [0, 1].every((n) => !!window.__ed.shadowRoot.querySe
 const bgItem = SECTIONS.find((x) => x.key === 'home').groups.flatMap((g) => g.lists || []).find((l) => l.key === 'house.floors').item.fields.map((f) => f.name);
 check('editor: below ground tick on floors', hasBG && bgItem.includes('below_ground'), JSON.stringify(bgItem));
 check('editor: show basement hidden without a basement', !(await q1(SB)));
+const keeps = await R(() => { const sr = window.__ed.shadowRoot, f = sr.querySelector('.item[data-where="home.house.floors.0"] ha-form'), i = f && f.querySelector('input[data-name="name"]');
+  if (!i) return null; f.__mark = 1; i.value = 'Ground floor 2'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change'));
+  const g = sr.querySelector('.item[data-where="home.house.floors.0"] ha-form'); return !!g && g.__mark === 1; });
+check('editor: typing the first floor name keeps the form (no redraw)', keeps === true, String(keeps));
 await tick(true);
 out = await R(() => window.__out[window.__out.length - 1]);
 check('editor: show basement appears with a basement', (await q1(SB)) && out.home.house.floors[0].below_ground === true && !('show_basement' in out.home.house), JSON.stringify({ bg: out.home.house.floors[0].below_ground, sb: out.home.house.show_basement }));

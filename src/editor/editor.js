@@ -332,6 +332,9 @@ export class OrielShellEditor extends HTMLElement {
       form.addEventListener('value-changed', (e) => {
         e.stopPropagation();
         const v = e.detail.value || {}, target = objOf(true);
+        /* a field elsewhere shows only while one of these is true: draw again when one changes, so it comes or goes */
+        const whens = SECTIONS.flatMap((s) => s.groups.flatMap((g) => (g.fields || []).filter((x) => x.when).map((x) => s.key + '.' + x.when)));
+        const watched = fields.filter((f) => whens.includes(path.concat(f.name).join('.'))), was = watched.map((f) => getPath(target, f.name));
         fields.forEach((f) => {
           let nv = v[f.name];
           if (f.csv && typeof nv === 'string') nv = nv.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (/^\d+$/.test(x) && /weekdays/.test(f.name) ? Number(x) : x));
@@ -340,9 +343,7 @@ export class OrielShellEditor extends HTMLElement {
         });
         form.data = v;
         this._emit();
-        /* a field elsewhere shows only while one of these is true: draw again so it comes or goes */
-        const whens = SECTIONS.flatMap((s) => s.groups.flatMap((g) => (g.fields || []).filter((x) => x.when).map((x) => s.key + '.' + x.when)));
-        if (fields.some((f) => whens.includes(path.concat(f.name).join('.')))) this._render();
+        if (watched.some((f, i) => getPath(target, f.name) !== was[i])) this._render();
       });
       host.appendChild(form); this._forms.push(form);
       if (yaml.length) host.insertAdjacentHTML('beforeend', `<div class="hint">${esc(t('yaml_only', { f: yaml.map((n) => this._label(sec, ctx, n)).join(', ') }))}</div>`);
