@@ -199,7 +199,7 @@ From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; th
 
 ## The house
 
-The house on Home is drawn from `home.house`: a cut-away house with its two floors pulled apart, the roof lifted above with its solar panels, the gardens and driveway around it, and the inverter and batteries on an outside wall. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front, as seen from the front. Up to two floors are drawn. The plan is scaled to fit, so any unit works (metres, feet, squares on paper).
+The house on Home is drawn from `home.house`: a cut-away house with its floors pulled apart, the roof lifted above with its solar panels, the gardens and driveway around it, and the inverter and batteries on an outside wall. Rooms are rectangles on a grid you choose, `rect: [x, y, width, depth]`, where x runs from left to right and y from the back of the house to the front, as seen from the front. Up to five floors are drawn, listed from the bottom up. The plan is scaled to fit, so any unit works (metres, feet, squares on paper).
 
 ```yaml
 home:
@@ -234,12 +234,32 @@ home:
 
 - **Room type** picks the furniture and the floor: `kitchen`, `living`, `dining`, `bedroom`, `bathroom`, `toilet`, `hall`, `landing`, `stairs`, `utility`, `office`, `storage` or `other` (the default). Furniture is left out of a room too small for it. Stairs downstairs are drawn as steps; upstairs as the stairwell with a rail.
 - **Doors and windows are automatic.** An inside wall gets a door where one side is a hall, landing or stairs; where stairs meet a hall or landing the wall is left open. Outside walls get windows, except a wall marked `party`. `openings` sets your own outside doors and windows instead, `from` and `to` in plan units along that wall (x for front and back, y for left and right, the same numbers as the rooms' `rect`); a front door also gets a path to the garden edge.
+- **More floors and a basement.** List up to five floors, bottom first. Tick `below_ground: true` on the first floor in the list to make it the basement: it is drawn under the garden, and the next floor becomes the ground floor (the garden, path and inverter sit on it). `below_ground` is ignored on any other floor, and on a lone floor. `show_basement: false` leaves the basement out of the drawing only; the Climate page still lists its rooms. The floors sit closer together as you add more, so a tall house draws a little smaller.
+
+  ```yaml
+  home:
+    house:
+      show_basement: true
+      floors:
+        - name: Basement
+          below_ground: true
+          rooms:
+            - { name: Store, type: storage, rect: [0, 0, 6, 6] }
+        - name: Ground floor
+          rooms:
+            - { name: Hall, type: hall, rect: [0, 0, 6, 6] }
+        - name: Attic
+          rooms:
+            - { name: Loft, type: storage, rect: [0, 0, 6, 6] }
+  ```
+
 - **Humidity.** A room's `humidity` sensor is shown on the Climate page's room list, next to its temperature. It is not drawn on the house.
 - **Labels.** A room with a presence sensor gets a soft glow on its floor and a label with its name and temperature, both only while someone is there; with nobody home the house has no labels. The label sits above the room's back wall. Rooms without a presence sensor have no label (their temperature is on the Climate page). `pill: false` hides a room's label and `pill_offset: [x, y]` nudges it.
 - Two rooms can share a presence sensor (a kitchen and a dining area, say) so they light up together.
 - **Solar panels** sit on the roof when a solar power entity is set (`solar_panels: auto`), or on the slope you choose; they light up while the panels produce. **The inverter and batteries** appear on the `kit` wall, starting at `kit.at` (measured like `openings`; empty: the middle of the ground floor's wall), when the matching energy entities are set, one cabinet per battery charge sensor (up to three), each filling with its charge and coloured by charging or powering the house (`energy_kit: false` hides them). Tap the panels for solar power and the batteries for their charge.
 - `view: back` turns the house round. `mirror: true` flips the plan left to right, sides and driveway included. `roof: false` hides the roof. `colour` sets a room's floor shade (a colour such as `#e8dccb` or `rgb(232, 220, 203)`; anything else is ignored).
 - `furniture` still takes extra boxes, `{ rect: [...], floor: 0, height: 10 }`, or stairs, `{ type: stairs, rect: [...], steps: 7 }`.
+- The `floor` of an opening or a furniture box is its level: `-1` the basement, `0` the ground floor, `1` the first floor, up to `4`. A level the plan doesn't have is not drawn.
 - Power is no longer drawn on Home: the grid pole, the cables, the moving dots and the kW tags are gone. The Energy page shows where power is flowing.
 - Older configs keep working: rooms without a type are `other`, and with no garden, kit or view set you get a house with a plain lawn edge, seen from the front.
 - With no plan at all you get a plain two-storey outline. The editor's Start from example button begins from the layout above.

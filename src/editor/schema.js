@@ -15,7 +15,7 @@ const ents = (name, domain, d) => ({ name, selector: { entity: { domain: domain 
 const txt = (name) => ({ name, selector: { text: {} } });
 const csv = (name) => ({ name, selector: { text: {} }, csv: true });
 const num = (name, min, max, step) => ({ name, selector: { number: { mode: 'box', min, max, step: step || 1 } } });
-const bool = (name) => ({ name, selector: { boolean: {} } });
+const bool = (name, when) => ({ name, selector: { boolean: {} }, ...(when ? { when } : {}) }); /* when: shown only while that path (same object) is true */
 /* a YAML box: Home Assistant's object selector (a card config) */
 const obj = (name) => ({ name, selector: { object: {} } });
 const sel = (name, options) => ({ name, selector: { select: { mode: 'dropdown', options } } });
@@ -101,13 +101,13 @@ export const SECTIONS = [
         actions: ['example', 'clear'],
         fields: [
           opts('house.view', ['front', 'back']), bool('house.mirror'), opts('house.walls.left', ['wall', 'party'], 'house.walls'), opts('house.walls.right', ['wall', 'party'], 'house.walls'),
-          bool('house.roof'), opts('house.solar_panels', ['auto', 'back', 'front', 'none']), num('house.plot.back_garden', 0, 50, 0.5), num('house.plot.front_garden', 0, 50, 0.5),
+          bool('house.roof'), bool('house.show_basement', 'house.floors.0.below_ground'), opts('house.solar_panels', ['auto', 'back', 'front', 'none']), num('house.plot.back_garden', 0, 50, 0.5), num('house.plot.front_garden', 0, 50, 0.5),
           opts('house.plot.driveway', ['none', 'left', 'right']), opts('house.kit.side', SIDE4, 'side'), num('house.kit.at', 0, 100, 0.1),
         ],
         lists: [{
-          key: 'house.floors', max: 2, label: (i) => i.name,
+          key: 'house.floors', max: 5, label: (i) => i.name,
           item: {
-            fields: [txt('name')],
+            fields: [txt('name'), bool('below_ground')],
             lists: [{
               key: 'rooms', label: (i) => i.name,
               item: { fields: [txt('name'), opts('type', TYPES, 'room'), num('rect.0', 0, 100, 0.5), num('rect.1', 0, 100, 0.5), num('rect.2', 0.5, 100, 0.5), num('rect.3', 0.5, 100, 0.5), ent('temperature', 'sensor', TEMP), HUM, ent('presence', 'binary_sensor', { dc: ['occupancy', 'presence', 'motion'] }), bool('pill'), num('pill_offset.0', -400, 400, 1), num('pill_offset.1', -400, 400, 1), txt('colour')] },
@@ -115,7 +115,7 @@ export const SECTIONS = [
           },
         }, {
           key: 'house.openings', label: (i) => [ED['opt.side.' + i.side], ED['opt.opening.' + i.type]].filter(Boolean).join(' · '),
-          item: { fields: [num('floor', 0, 1, 1), opts('side', SIDE4, 'side'), num('from', 0, 100, 0.1), num('to', 0, 100, 0.1), opts('type', ['door', 'window'], 'opening')] },
+          item: { fields: [num('floor', -1, 4, 1), opts('side', SIDE4, 'side'), num('from', 0, 100, 0.1), num('to', 0, 100, 0.1), opts('type', ['door', 'window'], 'opening')] },
         }],
       },
     ],

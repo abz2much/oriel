@@ -315,6 +315,7 @@ export class OrielShellEditor extends HTMLElement {
     if (node.fields && node.fields.length) {
       const yaml = [];
       const fields = node.fields.filter((f) => {
+        if (f.when && getPath(obj, f.when) !== true) return false;
         const v = getPath(obj, f.name);
         const ok = !f.selector.entity || v == null || typeof v === 'string' || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
         if (!ok) yaml.push(f.name);
@@ -339,6 +340,9 @@ export class OrielShellEditor extends HTMLElement {
         });
         form.data = v;
         this._emit();
+        /* a field elsewhere shows only while one of these is true: draw again so it comes or goes */
+        const whens = SECTIONS.flatMap((s) => s.groups.flatMap((g) => (g.fields || []).filter((x) => x.when).map((x) => s.key + '.' + x.when)));
+        if (fields.some((f) => whens.includes(path.concat(f.name).join('.')))) this._render();
       });
       host.appendChild(form); this._forms.push(form);
       if (yaml.length) host.insertAdjacentHTML('beforeend', `<div class="hint">${esc(t('yaml_only', { f: yaml.map((n) => this._label(sec, ctx, n)).join(', ') }))}</div>`);
