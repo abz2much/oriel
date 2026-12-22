@@ -121,6 +121,62 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await page.close();
 }
 
+// ---- 2b. app pictures: tile, now playing and the pop-up; a broken one keeps the letter
+{
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const k = base(); k.living.apps[0].picture = PNG; k.living.apps[1].picture = 'data:image/png;base64,AAAA'; k.living.apps[2].picture = 'media-source://media_source/local/a.png'; k.living.apps[10].picture = PNG;
+  const { page, errors } = await open(k);
+  await page.evaluate(({ k, PNG }) => { const e = document.querySelector('oriel-shell'), ws = e.hass.callWS; window.__res = [];
+    e.hass = Object.assign({}, e.hass, { callWS: (m) => (m.type === 'media_source/resolve_media' ? (window.__res.push(m.media_content_id), Promise.resolve({ url: PNG, mime_type: 'image/png' })) : ws(m)) });
+    e.setConfig(k); e._setPage('living'); }, { k, PNG });
+  await page.waitForTimeout(500);
+  const tiles = await sr(page, (r) => [...r.querySelectorAll('#lrAg .at')].map((b) => { const d = b.querySelector('.bd'), i = d.querySelector('img'), a = d.getBoundingClientRect(), c = i && i.getBoundingClientRect();
+    return { t: d.textContent, svg: !!d.querySelector('svg'), img: !!i, full: !!i && Math.abs(c.width - a.width) < 1 && Math.abs(c.height - a.height) < 1, fit: i && getComputedStyle(i).objectFit, bg: getComputedStyle(d).backgroundColor, name: b.querySelector('.n').textContent }; }));
+  check('picture: fills the badge, whole, on the app colour, and replaces the letter', tiles[0].img && tiles[0].full && tiles[0].fit === 'contain' && tiles[0].t === '' && tiles[0].bg === 'rgb(123, 63, 228)' && tiles[0].name === 'Stremio', tiles[0]);
+  check('picture: replaces an icon too', tiles[10].img && !tiles[10].svg, tiles[10]);
+  check('picture: a broken one leaves the letter', !tiles[1].img && tiles[1].t === 'N', tiles[1]);
+  check('picture: a media ID is resolved by Home Assistant', tiles[2].img && tiles[2].t === '' && (await page.evaluate(() => window.__res[0])) === 'media-source://media_source/local/a.png', tiles[2]);
+  check('picture: an app without one is unchanged', !tiles[3].img && tiles[3].t === 'Y', tiles[3]);
+  const badges = () => sr(page, (r) => ['lrAp', 'lrNpArt'].map((id) => { const e = r.getElementById(id); return [e.querySelectorAll('img').length, e.textContent, !!e.querySelector('svg')]; }));
+  await setState(page, 'media_player.streamer', PLAYING.state, PLAYING.attrs);
+  const run = await badges();
+  check('picture: shows in now playing and the pop-up', JSON.stringify(run) === '[[1,"",false],[1,"",false]]', run);
+  await setState(page, 'media_player.streamer', 'playing', { entity_picture: PNG + '#art' });
+  const art = await sr(page, (r) => [...r.querySelectorAll('#lrNpArt img')].map((i) => [i.src.endsWith('#art'), getComputedStyle(i).objectFit]));
+  check('picture: artwork from the player covers it in the pop-up', JSON.stringify(art) === '[[false,"contain"],[true,"cover"]]', art);
+  await setState(page, 'media_player.streamer', 'playing', { app_id: 'com.example.app3', app_name: 'YouTube', entity_picture: '' });
+  const next = await badges();
+  check('picture: the next app without one gets its letter back', JSON.stringify(next) === '[[0,"Y",false],[0,"Y",false]]', next);
+  check('picture: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
+// ---- 2c. the open app decides: a paused song left over from another app is ignored
+{
+  const { page, errors } = await open(base());
+  const read = () => sr(page, (r) => { const on = r.querySelectorAll('#lrAg .at.on'); return { on: [...on].map((b) => b.querySelector('.n').textContent + ':' + b.querySelector('.tag').textContent), title: r.getElementById('lrNowT').textContent, sub: r.getElementById('lrNowS').textContent, pop: r.getElementById('lrNpT').textContent, artist: r.getElementById('lrNpA').textContent, art: !!r.querySelector('#lrNpArt .art'), bar: !r.getElementById('lrNpBar').classList.contains('hide') }; });
+  const SONG = { app_id: 'CC1', app_name: 'Spotify', media_title: 'Old Song', media_artist: 'A Band', media_duration: 200, media_position: 1, entity_picture: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' };
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app0' });
+  await setState(page, 'media_player.streamer', 'paused', SONG);
+  const a = await read();
+  check('open app: a paused song from another app gives no title, artist, artwork, progress or "Paused"', a.title === 'Stremio' && a.pop === 'Stremio' && a.artist === '' && !a.art && !a.bar && a.sub.startsWith('Google TV · Open'), a);
+  check('open app: its tile says Open', JSON.stringify(a.on) === '["Stremio:Open"]', a.on);
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.launcher' });
+  const h = await read();
+  check('home screen: the left-over song is ignored there too', h.title === 'Nothing running' && h.on.length === 0 && h.sub.startsWith('Google TV · Idle'), h);
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app7' });
+  const s = await read();
+  check('open app: with Spotify open, its own paused song shows, and the tile says Paused', s.title === 'Old Song' && s.artist === 'A Band' && s.art && s.bar && s.sub.startsWith('Spotify · Google TV · Paused') && JSON.stringify(s.on) === '["Spotify:Paused"]', s);
+  await setState(page, 'media_player.streamer', 'playing');
+  check('open app: the tile says Playing when the player says so', JSON.stringify((await read()).on) === '["Spotify:Playing"]');
+  await setState(page, 'media_player.streamer', 'off', { app_id: undefined, app_name: undefined, media_title: undefined });
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app5' });
+  const d = await read();
+  check('open app: with the player off but an app open, the tile says Open', JSON.stringify(d.on) === '["Disney+:Open"]' && d.sub.startsWith('Google TV · Open'), d);
+  check('open app: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
 // ---- 3. many apps with long names; a small config
 {
   const k = base(); k.living.apps = Array.from({ length: 15 }, (_, i) => ({ name: 'A very long application name number ' + (i + 1), colour: '#335577', package: 'com.example.x' + i }));

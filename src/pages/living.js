@@ -5,7 +5,7 @@ import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { clamp, isEnt, esc, el } from '../util.js';
 import { LIGHT, WHITES, COLOURS, SCENE, SEC } from '../theme/fixed.js';
-import { sceneActive, badgeInk, badgeText, nowInfo, autoPop } from './living-data.js';
+import { sceneActive, badgeInk, badgeText, pictureSrc, ownMedia, nowInfo, autoPop } from './living-data.js';
 
 const P = {
   alloff: 'M12 3v8M7 6.5a7 7 0 1010 0', back: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
@@ -85,7 +85,8 @@ const CSS = `
 .lrdv button i{width:8px;height:8px;border-radius:50%;background:rgba(var(--oriel-ink),.3)}.lrdv button.run i{background:rgb(var(--oriel-accent-strong))}
 #lrNow{flex:none;min-height:76px;border-radius:20px;display:flex;align-items:center;gap:14px;padding:8px 14px;background:rgba(var(--oriel-glass),.34);border:1px solid rgba(var(--oriel-glass),.5);cursor:pointer;color:rgb(var(--oriel-ink))}
 #lrNow.run{box-shadow:0 0 0 1.5px var(--c),0 0 22px -4px var(--c)}
-.bd{display:grid;place-items:center;font-weight:700;color:var(--k);background:var(--c);flex:none;line-height:1}
+.bd{display:grid;place-items:center;font-weight:700;color:var(--k);background:var(--c);flex:none;line-height:1;position:relative;overflow:hidden}
+.bd img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #lrAp{width:50px;height:50px;border-radius:15px;font-size:20px;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}#lrAp .ic{width:24px;height:24px}
 #lrNowB{flex:1;min-width:0;display:flex;align-items:center;gap:inherit;align-self:stretch;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:14px}
 #lrNow .tx{flex:1;min-width:0}#lrNowT{display:block;font-size:18px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -141,8 +142,8 @@ const CSS = `
 .swr{display:flex;justify-content:space-between}.swr button{width:44px;height:44px;border-radius:50%;border:2px solid rgba(var(--oriel-ink),.15);cursor:pointer;padding:0}.swr button.on{box-shadow:0 0 0 3px rgb(var(--oriel-ink))}
 #lrNp .pn{width:940px;padding:24px 26px}
 #lrNp .bx{display:flex;gap:30px;align-items:center}
-#lrNpArt{width:260px;height:260px;border-radius:30px;font-size:110px;overflow:hidden;position:relative;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}
-#lrNpArt .ic{width:110px;height:110px}#lrNpArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lrNpArt{width:260px;height:260px;border-radius:30px;font-size:110px;--c:rgba(var(--oriel-ink),.14);--k:rgb(var(--oriel-ink))}
+#lrNpArt .ic{width:110px;height:110px}#lrNpArt .art{object-fit:cover}
 #lrNp .rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 #lrNpDev{align-self:flex-start;font-size:13px}
 #lrNpT{font-size:44px;font-weight:300;line-height:1.15;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -346,6 +347,7 @@ const LivingExt = {
       const letter = !a.icon && !a.close_all ? badgeText(a.name) : '';
       b.innerHTML = `<span class="bd"></span><span><span class="n"></span>${a.close_all ? '' : `<small class="tag">${esc(S.playing)}</small>`}</span>`; /* close-all never runs */
       if (letter) b.firstChild.textContent = letter; else b.firstChild.innerHTML = icon(a.icon || (a.close_all ? 'close' : 'play'));
+      this._lvPicture(b.firstChild, a.picture);
       b.querySelector('.n').textContent = a.name || (a.close_all ? S.close_all : '');
       b.lastChild.style.cssText = 'display:block;max-width:100%;min-width:0';
       b.addEventListener('click', () => { this.override('app', a.close_all ? '' : a.name, 8000); this._lvLaunch(a); this._updateLiving(); }); $('lrAg').appendChild(b);
@@ -441,6 +443,16 @@ const LivingExt = {
     if (a.close_all || a.send_home || !a.package) { if (isEnt(d.remote)) this.call('remote', 'send_command', { entity_id: d.remote, command: 'HOME' }); }
     else if (isEnt(d.media_player)) this.call('media_player', 'play_media', { entity_id: d.media_player, media_content_type: 'app', media_content_id: a.package });
   },
+  // an app's own picture over its badge: the letter or icon goes only once the picture has loaded
+  _lvPicture(el, picture) {
+    const src = pictureSrc(picture); if (!src) return;
+    const img = document.createElement('img'); img.alt = '';
+    img.addEventListener('load', () => { if (img.parentNode === el) [...el.childNodes].forEach((n) => { if (n.nodeName !== 'IMG') n.remove(); }); });
+    img.addEventListener('error', () => img.remove());
+    el.appendChild(img);
+    if (!src.startsWith('media-source://')) img.src = src;
+    else this._h.callWS({ type: 'media_source/resolve_media', media_content_id: src }).then((r) => { img.src = r.url; }).catch(() => img.remove());
+  },
   _lvRunning() {
     const L = this._lv, d = this._lvDev(), s = d && this.st(d.media_player), r = d && this.st(d.remote);
     // a stale package on an off remote (or a stale app_id on an off media player) must not light an app
@@ -502,29 +514,32 @@ const LivingExt = {
     }
     // now playing
     const run = this._lvRunning(), st = dev0 && this.st(dev0.media_player), tv = this.st(tvc.media_player);
-    const ss = alive(st) ? st.state : 'off', ni = alive(st) ? nowInfo(st, Date.now()) : nowInfo(undefined, 0);
+    // another app's media counts only while it plays: paused, it is left over from before
+    const rem = dev0 && this.st(dev0.remote), own = ownMedia(run, awake(rem) ? rem.attributes.current_activity : undefined, st), live = alive(st) && (own || st.state === 'playing');
+    const ss = live ? st.state : alive(st) ? 'idle' : 'off', ni = live ? nowInfo(st, Date.now()) : nowInfo(undefined, 0);
     const ap = $('lrAp'), card = $('lrNow');
     const badge = (el, big) => {
       if (run) {
         el.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-fill))');
         el.style.setProperty('--k', (run.colour && badgeInk(run.colour)) || (run.colour ? 'rgb(var(--oriel-on-dark))' : 'rgb(var(--oriel-ink-on-accent))'));
         const l = !run.icon ? badgeText(run.name) : ''; if (l) el.textContent = l; else el.innerHTML = icon(run.icon || 'play');
+        this._lvPicture(el, run.picture);
       } else { el.style.removeProperty('--c'); el.style.removeProperty('--k'); el.innerHTML = icon('play'); }
-      if (big && ni.art) { const img = document.createElement('img'); img.alt = ''; img.src = ni.art; img.addEventListener('error', () => img.remove()); el.appendChild(img); }
+      if (big && ni.art) { const img = document.createElement('img'); img.className = 'art'; img.alt = ''; img.src = ni.art; img.addEventListener('error', () => img.remove()); el.appendChild(img); }
     };
-    const sig = (run ? run.name + '|' + run.colour + '|' + run.icon : '') + '|' + ni.art;
+    const sig = (run ? run.name + '|' + run.colour + '|' + run.icon + '|' + pictureSrc(run.picture) : '') + '|' + ni.art;
     if (L.apSig !== sig) { L.apSig = sig; badge(ap, false); badge($('lrNpArt'), true); }
     card.classList.toggle('run', !!run); if (run) card.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-strong))');
     card.classList.toggle('play', ss === 'playing');
     const ovA = !!this._ov.app && this._ov.app.until > Date.now();
-    const appName = run ? run.name : (!ovA && alive(st) && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : '');
+    const appName = run ? run.name : (!ovA && live && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : '');
     $('lrNowT').textContent = ni.title || appName || S.nothing_running;
     const tvOn = alive(tv), src = tvOn ? tv.attributes.source : undefined, hd = this.ov('hdmi', src);
     const inp = L.hd.find(({ x }) => x.source && x.source === hd), labels = tvc.source_labels || {};
     const tvTxt = !tvOn ? S.tv_off : inp ? t('tv_on_input', { input: inp.x.label || '' }) : hd && labels[hd] ? t('tv_on_input', { input: labels[hd] }) : S.tv_on;
     const parts = [];
     if (ni.title && appName) parts.push(appName);
-    if (dev0) parts.push((dev0.name || this.name(dev0.media_player)) + ' · ' + (ss === 'playing' ? S.playing : ss === 'paused' ? S.paused : ss === 'on' ? S.on : ss === 'off' ? S.off : S.idle));
+    if (dev0) parts.push((dev0.name || this.name(dev0.media_player)) + ' · ' + (ss === 'playing' ? S.playing : ss === 'paused' ? S.paused : run ? S.open : ss === 'on' ? S.on : ss === 'off' ? S.off : S.idle));
     if (isEnt(tvc.media_player)) parts.push(tvTxt);
     $('lrNowS').textContent = parts.join(' · ') || '–';
     $('lrPp').innerHTML = icon(ss === 'playing' ? 'pause' : 'play'); $('lrNpPp').innerHTML = $('lrPp').innerHTML;
@@ -539,7 +554,8 @@ const LivingExt = {
     const mm = this.ov('mm', this.sv(mmc.flag) === 'on');
     $('lrMmS').textContent = mm ? (mmc.on_text || S.on) : S.off; $('lrMm').classList.toggle('on', !!mm); $('lrNpMm').classList.toggle('on', !!mm);
     L.hd.forEach(({ x, b }) => b.classList.toggle('on', !!x.source && hd === x.source));
-    L.apps.forEach(({ a, b }) => b.classList.toggle('on', !!run && run.name === a.name));
+    const tag = own && ss === 'playing' ? S.playing : own && ss === 'paused' ? S.paused : S.open;
+    L.apps.forEach(({ a, b }) => { const on = !!run && run.name === a.name, tg = b.querySelector('.tag'); b.classList.toggle('on', on); if (on && tg) tg.textContent = tag; });
     this._lvRoom(mm);
     // the player opens by itself when playback starts while this page shows (not on arriving, never over another pop-up or the clock)
     const cur = st ? st.state : undefined;

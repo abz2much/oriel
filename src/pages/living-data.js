@@ -41,6 +41,20 @@ export function badgeText(name) {
   return [...s][0].toUpperCase();
 }
 
+/* where an app picture loads from: an uploaded image has its own address, any other media ID stays for Home Assistant to resolve */
+export function pictureSrc(p) {
+  const v = p && typeof p === 'object' ? p.media_content_id : p;
+  return typeof v === 'string' ? v.trim().replace(/^media-source:\/\/image_upload\/(.+)$/, '/api/image/serve/$1/original') : '';
+}
+
+/* whether the media the player reports belongs to the open app: `app` is the set-up app that is open (or null), `pkg` the
+   package the remote reports. A streamer can hold another app's paused song for days. Unknown on either side: trusted. */
+export function ownMedia(app, pkg, st) {
+  const a = (st && st.attributes) || {}, name = (s) => String(s || '').trim().toLowerCase();
+  if ((!app && !pkg) || (!a.app_id && !a.app_name)) return true;
+  return (!!a.app_id && [pkg, app && app.package, app && app.app_id].includes(a.app_id)) || (!!app && !!a.app_name && name(a.app_name) === name(app.name));
+}
+
 const PKG = /^[a-z]+(\.[a-z0-9_]+){2,}$/i;
 export function nowInfo(st, now) {
   const a = (st && st.attributes) || {};

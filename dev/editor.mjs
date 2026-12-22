@@ -361,6 +361,23 @@ check('card: a new config switches theme at once; unknown id shows Classic', swa
   check('live_card: no page errors', errors.length === 0, errors.join(' | ').slice(0, 200));
 }
 
+// ---- app picture: HA's media field with upload; only the ID or path is saved
+{
+  const last = () => R(() => window.__out[window.__out.length - 1]);
+  await clickText('.tg', 'Living room'); await p.waitForTimeout(100);
+  await clickText('.tabs button', 'Apps'); await p.waitForTimeout(100);
+  await R(() => { const l = window.__ed.shadowRoot.querySelector('.item[data-where="living.apps.0"] .lbl'); if (l && l.getAttribute('aria-expanded') !== 'true') l.click(); }); await p.waitForTimeout(100);
+  const put = (v) => R((v) => { const f = window.__ed.shadowRoot.querySelector('.item[data-where="living.apps.0"] ha-form'), i = f && f.querySelector('[data-name="picture"]'); if (!i) return null; const s = f._schema.find((x) => x.name === 'picture').selector, was = i.value; i.value = v; i.dispatchEvent(new Event('change')); return { s, was }; }, v);
+  const f1 = await put('media-source://image_upload/abc'); await p.waitForTimeout(100);
+  const a = (await last()).living.apps[0];
+  check('app picture: a media field with upload', !!f1 && !!f1.s.media && f1.s.media.image_upload === true && JSON.stringify(f1.s.media.accept) === '["image/*"]', JSON.stringify(f1));
+  check('app picture: saves the ID as text', a.picture === 'media-source://image_upload/abc', JSON.stringify(a));
+  await R((c) => window.__ed.setConfig(c), await last()); await p.waitForTimeout(150);
+  const f2 = await put(''); await p.waitForTimeout(100);
+  check('app picture: a saved one shows in the field, and clearing it removes the key', !!f2 && f2.was === 'media-source://image_upload/abc' && !('picture' in (await last()).living.apps[0]), JSON.stringify(f2));
+  check('app picture: no page errors', errors.length === 0, errors.join(' | ').slice(0, 200));
+}
+
 results.forEach((r) => console.log(r.join('  ')));
 console.log('errors:', errors.length ? errors : 'none');
 await b.close();

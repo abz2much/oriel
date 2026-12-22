@@ -17,6 +17,8 @@ const csv = (name) => ({ name, selector: { text: {} }, csv: true });
 /* max undefined: no top limit (plan sizes and positions are in the house's own units) */
 const num = (name, min, max, step) => ({ name, selector: { number: { mode: 'box', min, max, step: step || 1 } } });
 const bool = (name, when) => ({ name, selector: { boolean: {} }, ...(when ? { when } : {}) }); /* when: shown only while that path (same object) is true */
+/* Home Assistant's media field, with image upload; saved as text: a media ID, path or URL */
+const pic = (name) => ({ name, selector: { media: { accept: ['image/*'], image_upload: true, hide_content_type: true } }, media: true });
 /* a YAML box: Home Assistant's object selector (a card config) */
 const obj = (name) => ({ name, selector: { object: {} } });
 const sel = (name, options) => ({ name, selector: { select: { mode: 'dropdown', options } } });
@@ -161,7 +163,7 @@ export const SECTIONS = [
       },
       {
         key: 'apps',
-        lists: [{ key: 'apps', label: (i) => i.name, item: { fields: [txt('name'), icon('icon', ['play', 'tv', 'film', 'music', 'home', 'close']), txt('colour'), ent('script', 'script'), txt('package'), txt('app_id'), bool('close_all'), bool('send_home')] } }],
+        lists: [{ key: 'apps', label: (i) => i.name, item: { fields: [txt('name'), icon('icon', ['play', 'tv', 'film', 'music', 'home', 'close']), pic('picture'), txt('colour'), ent('script', 'script'), txt('package'), txt('app_id'), bool('close_all'), bool('send_home')] } }],
       },
     ],
   },

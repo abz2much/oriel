@@ -717,6 +717,7 @@ export const ED = {
   'living.scene_off_lights': 'Lights a scene turns off on a second tap', 'living.lights': 'Lights', 'living.lights.colour': 'Colour light (shows the tune panel)', 'living.lights.render': 'Glows in the drawing as',
   'living.scenes': 'Scenes', 'living.scenes.helper': 'Toggle helper (input_boolean)', 'living.scenes.scene': 'Or a scene',
   'living.apps': 'Apps', 'living.apps.script': 'Script (script streamers)', 'living.apps.package': 'Android package (Android streamers)', 'living.apps.app_id': 'App ID (to spot it running)',
+  'living.apps.picture': 'Picture', 'help.living.apps.picture': 'The app’s logo, shown instead of the icon. A square PNG or JPEG works best.',
   'living.apps.close_all': 'This tile closes all apps', 'living.apps.send_home': 'Send Home instead of opening an app',
   'add.living.openings': 'Add door or window', 'add.living.tv.inputs': 'Add input', 'add.living.streamers.devices': 'Add streamer', 'add.living.lights': 'Add light', 'add.living.scenes': 'Add scene', 'add.living.apps': 'Add app',
 
