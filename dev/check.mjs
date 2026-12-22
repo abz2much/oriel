@@ -1,4 +1,5 @@
-/* npm test: the checks CI runs. Fails (exit 1) on the first problem.
+/* npm test: the checks CI runs. The scripts run side by side, one per processor (CHECK_JOBS=1 runs them one at a time);
+   every one runs, then any failure is listed with its output (exit 1).
    1. version in package.json, src/version.js and CHANGELOG.md agree, README's manual install uses it, README images are absolute raw GitHub URLs (HACS strips relative ones) to files that exist
    2. dist/oriel.js parses
    3. the card renders every page in every dev config with no page errors and no service calls
@@ -16,7 +17,8 @@
    13. the UX review checks (dev/ux.mjs)
    14. the Home house drawing's geometry (dev/house-geom.mjs), its golden copies (dev/house-golden.mjs) and the drawing on the card (dev/house.mjs) */
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import { execFile, execFileSync } from 'node:child_process';
 
 const fail = (m) => { console.error('FAIL ' + m); process.exit(1); };
 const ok = (m) => console.log('ok   ' + m);
@@ -41,91 +43,57 @@ try { execFileSync(process.execPath, ['--check', 'dist/oriel.js'], { stdio: 'pip
 ok('dist/oriel.js parses');
 
 const configs = fs.readdirSync('dev/configs').filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
-let out;
-try { out = execFileSync(process.execPath, ['dev/shots.mjs', ...configs], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('card harness reported page errors'); }
-out.trim().split('\n').forEach((l) => { if (/service calls [1-9]|Nova websocket calls [1-9]|PAGEERROR/.test(l)) fail('card harness: ' + l.trim()); });
-ok('card renders in ' + configs.length + ' configs: ' + configs.join(', '));
+const BAD_SHOT = /service calls [1-9]|Nova websocket calls [1-9]|PAGEERROR/;
+/* [script, what failed, what passed]: the slowest first, so none is left running alone at the end */
+const CHECKS = [
+  ['ux', 'UX review checks (dev/ux.mjs)', 'UX review: Home and Living room text reads on pixels, small controls take taps across 44 x 44, hourly figures, shopping focus, battery labels'],
+  ['climate', 'Climate page checks (dev/climate.mjs)', 'Climate page checks pass'],
+  ['security', 'Security page checks (dev/security.mjs)', 'Security page checks pass (dev/security.mjs)'],
+  ['living', 'Living room page checks (dev/living.mjs)', 'Living room page checks pass (dev/living.mjs)'],
+  ['pages', 'Climate and Family page checks', 'Climate and Family page checks pass'],
+  ['phone-sheets', 'phone pop-up checks', 'phone pop-up checks pass (every sheet at 360x740: fits, 44 px controls, back button, swipe, keyboard, confirm steps)'],
+  ['family', 'Household page checks (dev/family.mjs)', 'Household page checks pass (dev/family.mjs)'],
+  ['nav-motion', 'navigation motion checks (dev/nav-motion.mjs)', 'sliding indicator is behind the links, measured, and in place at every page, resize and rebuild; the card fade ends clean; reduced motion turns both off'],
+  ['phone', 'phone layout checks', 'phone layout checks pass'],
+  ['rail', 'rail and tab bar checks', 'rail and tab bar are on top on every page and state, and every tap switches the page; the pop-ups still cover the rail'],
+  ['tablet-geometry', 'the tablet layout changed (dev/tablet-geometry.mjs)', 'tablet layout matches the 0.6.4 bundle (rendered in the same run)'],
+  ['shots', 'card harness', 'card renders in ' + configs.length + ' configs: ' + configs.join(', ')],
+  ['editor', 'editor checks', 'editor checks pass'],
+  ['climate-data', 'Climate logic checks (dev/climate-data.mjs)', 'Climate logic checks pass'],
+  ['live-card', 'live card checks (dev/live-card.mjs)', 'live card checks pass'],
+  ['living-data', 'Living room logic checks (dev/living-data.mjs)', 'Living room logic checks pass (dev/living-data.mjs)'],
+  ['security-data', 'Security logic checks (dev/security-data.mjs)', 'Security logic checks pass (dev/security-data.mjs)'],
+  ['family-data', 'Household logic checks (dev/family-data.mjs)', 'Household logic checks pass (dev/family-data.mjs)'],
+  ['system-data', 'System logic checks (dev/system-data.mjs)', 'System logic checks pass (dev/system-data.mjs): hub kinds, connection state, host limits, batteries, unavailable counts, what needs you, the headline, places round the tower'],
+  ['system', 'System page checks (dev/system.mjs)', 'System page checks pass (dev/system.mjs): headline, drawing, pills, taps, Nova off and missing, more than six, nothing configured, unavailable as plain information, layout'],
+  ['nova', 'Nova page checks (dev/nova.mjs)', 'Nova page checks pass (dev/nova.mjs)'],
+  ['live-popup', 'live camera pop-up checks (dev/live-popup.mjs)', 'live camera pop-up checks pass'],
+  ['phone-taps', 'phone tap-area checks', 'phone tap areas: no two controls overlap on any page at 360, 390 and 412 wide (invisible tap areas included)'],
+  ['auto-rotate', 'auto rotation checks (dev/auto-rotate.mjs)', 'auto rotation: off by default; rotates, wraps, waits after a touch, pauses for pop-ups, focus, idle clock and a hidden tab; one timer; config changes apply'],
+  ['fullscreen', 'full screen button checks (dev/fullscreen.mjs)', 'full screen button: hides and shows Home Assistant\'s header and sidebar, kept per device, tablet only, never in the editor preview, cleaned up when the card leaves, fine when the browser refuses'],
+  ['contrast', 'contrast (dev/contrast.mjs): a pair is under target', 'contrast: every theme passes on every surface, the rail and the phone bar (over any card) included'],
+  ['overflow', 'text overflow checks (dev/overflow.mjs)', 'no text outside its box or clipped on Energy, Vacuum, System, Living room and Household at 1024x768, 1180x820, 1280x800, 1366x1024 and 1920x1200, at normal and 25% larger text'],
+  ['energy-data', 'Energy logic checks (dev/energy-data.mjs)', 'Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting'],
+  ['vacuum-data', 'Vacuum logic checks (dev/vacuum-data.mjs)', 'Vacuum logic checks pass (dev/vacuum-data.mjs): time left in each unit, phases, care order, station states and parts, next run, modes, rooms'],
+  ['house-geom', 'house geometry checks (dev/house-geom.mjs)', 'house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type'],
+  ['house-golden', 'house drawing golden copies (dev/house-golden.mjs)', 'house drawing unchanged for one- and two-floor plans (dev/house-golden.mjs)'],
+  ['house', 'Home house checks (dev/house.mjs)', 'Home house checks pass (dev/house.mjs): new drawing, labels and taps, presence glow, panels, battery level and colour, older configs, outline, party wall, back view, speed, phone'],
+  ['energy', 'Energy page checks (dev/energy.mjs)', 'Energy page: ring, lines and labels, surplus banner, battery today lines, Big consumers from Energy settings and its fallback, no battery, phone, reduced motion'],
+  ['vacuum', 'Vacuum page checks (dev/vacuum.mjs)', 'Vacuum page: drawing and labels, drying is not a run, care units, rooms in the robot\'s order, mode set before the rooms, NOW IN, runs started elsewhere, no map, non-Dreame, Next line, text fits, reduced motion'],
+  ['no-scene', 'old scene configs (dev/no-scene.mjs)', 'a config that still says page_style: scene (or anything else) loads the classic pages, tablet and phone, with no errors'],
+];
 
-try { execFileSync(process.execPath, ['dev/editor.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('editor checks'); }
-ok('editor checks pass');
-try { execFileSync(process.execPath, ['dev/climate-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate logic checks (dev/climate-data.mjs)'); }
-ok('Climate logic checks pass');
-try { execFileSync(process.execPath, ['dev/live-card.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('live card checks (dev/live-card.mjs)'); }
-ok('live card checks pass');
-
-try { execFileSync(process.execPath, ['dev/pages.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate and Family page checks'); }
-ok('Climate and Family page checks pass');
-try { execFileSync(process.execPath, ['dev/family.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household page checks (dev/family.mjs)'); }
-ok('Household page checks pass (dev/family.mjs)');
-try { execFileSync(process.execPath, ['dev/climate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Climate page checks (dev/climate.mjs)'); }
-try { execFileSync(process.execPath, ['dev/living-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room logic checks (dev/living-data.mjs)'); }
-ok('Living room logic checks pass (dev/living-data.mjs)');
-try { execFileSync(process.execPath, ['dev/living.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Living room page checks (dev/living.mjs)'); }
-ok('Living room page checks pass (dev/living.mjs)');
-try { execFileSync(process.execPath, ['dev/security-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security logic checks (dev/security-data.mjs)'); }
-try { execFileSync(process.execPath, ['dev/security.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Security page checks (dev/security.mjs)'); }
-try { execFileSync(process.execPath, ['dev/family-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('Household logic checks (dev/family-data.mjs)'); }
-ok('Household logic checks pass (dev/family-data.mjs)');
-try { execFileSync(process.execPath, ['dev/system-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('System logic checks (dev/system-data.mjs)'); }
-ok('System logic checks pass (dev/system-data.mjs): hub kinds, connection state, host limits, batteries, unavailable counts, what needs you, the headline, places round the tower');
-try { execFileSync(process.execPath, ['dev/system.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('System page checks (dev/system.mjs)'); }
-ok('System page checks pass (dev/system.mjs): headline, drawing, pills, taps, Nova off and missing, more than six, nothing configured, unavailable as plain information, layout');
-try { execFileSync(process.execPath, ['dev/nova.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Nova page checks (dev/nova.mjs)'); }
-ok('Nova page checks pass (dev/nova.mjs)');
-ok('Climate page checks pass');
-
-try { execFileSync(process.execPath, ['dev/phone.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone layout checks'); }
-ok('phone layout checks pass');
-
-try { execFileSync(process.execPath, ['dev/phone-sheets.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone pop-up checks'); }
-ok('phone pop-up checks pass (every sheet at 360x740: fits, 44 px controls, back button, swipe, keyboard, confirm steps)');
-try { execFileSync(process.execPath, ['dev/live-popup.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('live camera pop-up checks (dev/live-popup.mjs)'); }
-ok('live camera pop-up checks pass');
-
-try { execFileSync(process.execPath, ['dev/phone-taps.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('phone tap-area checks'); }
-ok('phone tap areas: no two controls overlap on any page at 360, 390 and 412 wide (invisible tap areas included)');
-
-try { execFileSync(process.execPath, ['dev/rail.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('rail and tab bar checks'); }
-ok('rail and tab bar are on top on every page and state, and every tap switches the page; the pop-ups still cover the rail');
-
-try { execFileSync(process.execPath, ['dev/nav-motion.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('navigation motion checks (dev/nav-motion.mjs)'); }
-ok('sliding indicator is behind the links, measured, and in place at every page, resize and rebuild; the card fade ends clean; reduced motion turns both off');
-
-try { execFileSync(process.execPath, ['dev/auto-rotate.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('auto rotation checks (dev/auto-rotate.mjs)'); }
-ok('auto rotation: off by default; rotates, wraps, waits after a touch, pauses for pop-ups, focus, idle clock and a hidden tab; one timer; config changes apply');
-
-try { execFileSync(process.execPath, ['dev/fullscreen.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('full screen button checks (dev/fullscreen.mjs)'); }
-ok('full screen button: hides and shows Home Assistant\'s header and sidebar, kept per device, tablet only, never in the editor preview, cleaned up when the card leaves, fine when the browser refuses');
-
-try { execFileSync(process.execPath, ['dev/contrast.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('contrast (dev/contrast.mjs): a pair is under target'); }
-ok('contrast: every theme passes on every surface, the rail and the phone bar (over any card) included');
-
-try { execFileSync(process.execPath, ['dev/overflow.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('text overflow checks (dev/overflow.mjs)'); }
-ok('no text outside its box or clipped on Energy, Vacuum, System, Living room and Household at 1024x768, 1180x820, 1280x800, 1366x1024 and 1920x1200, at normal and 25% larger text');
-
-try { execFileSync(process.execPath, ['dev/energy-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy logic checks (dev/energy-data.mjs)'); }
-ok('Energy logic: flow split and ring shares, Big consumers ranking (sub-devices and batteries left out), the discharged-today setting');
-try { execFileSync(process.execPath, ['dev/vacuum-data.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum logic checks (dev/vacuum-data.mjs)'); }
-ok('Vacuum logic checks pass (dev/vacuum-data.mjs): time left in each unit, phases, care order, station states and parts, next run, modes, rooms');
-
-try { execFileSync(process.execPath, ['dev/house-geom.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house geometry checks (dev/house-geom.mjs)'); }
-ok('house geometry checks pass (dev/house-geom.mjs): plan from settings, doors, windows, party walls, openings, view and mirror, kit, panels, garden, furniture by room type');
-try { execFileSync(process.execPath, ['dev/house-golden.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('house drawing golden copies (dev/house-golden.mjs)'); }
-ok('house drawing unchanged for one- and two-floor plans (dev/house-golden.mjs)');
-
-try { execFileSync(process.execPath, ['dev/house.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Home house checks (dev/house.mjs)'); }
-ok('Home house checks pass (dev/house.mjs): new drawing, labels and taps, presence glow, panels, battery level and colour, older configs, outline, party wall, back view, speed, phone');
-
-try { execFileSync(process.execPath, ['dev/energy.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Energy page checks (dev/energy.mjs)'); }
-ok('Energy page: ring, lines and labels, surplus banner, battery today lines, Big consumers from Energy settings and its fallback, no battery, phone, reduced motion');
-try { execFileSync(process.execPath, ['dev/vacuum.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('Vacuum page checks (dev/vacuum.mjs)'); }
-ok('Vacuum page: drawing and labels, drying is not a run, care units, rooms in the robot\'s order, mode set before the rooms, NOW IN, runs started elsewhere, no map, non-Dreame, Next line, text fits, reduced motion');
-
-try { execFileSync(process.execPath, ['dev/no-scene.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('old scene configs (dev/no-scene.mjs)'); }
-ok('a config that still says page_style: scene (or anything else) loads the classic pages, tablet and phone, with no errors');
-
-try { execFileSync(process.execPath, ['dev/ux.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || '', e.stderr || ''); fail('UX review checks (dev/ux.mjs)'); }
-ok('UX review: Home and Living room text reads on pixels, small controls take taps across 44 x 44, hourly figures, shopping focus, battery labels');
-
-try { execFileSync(process.execPath, ['dev/tablet-geometry.mjs'], { encoding: 'utf8' }); } catch (e) { console.error(e.stdout || ''); fail('the tablet layout changed (dev/tablet-geometry.mjs)'); }
-ok('tablet layout matches the 0.6.4 bundle (rendered in the same run)');
+const run = ([name, bad, good]) => new Promise((done) => {
+  const t = Date.now();
+  execFile(process.execPath, [`dev/${name}.mjs`, ...(name === 'shots' ? configs : [])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => {
+    const failed = !!e || (name === 'shots' && BAD_SHOT.test(out)), s = ` [${Math.round((Date.now() - t) / 1000)} s]`;
+    if (failed) console.error('FAIL ' + bad + s + '\n' + out + err); else ok(good + s);
+    done(failed ? bad : null);
+  });
+});
+const queue = [...CHECKS], failures = [];
+await Promise.all(Array.from({ length: Math.max(1, Number(process.env.CHECK_JOBS) || os.availableParallelism()) }, async () => {
+  while (queue.length) { const f = await run(queue.shift()); if (f) failures.push(f); }
+}));
+if (failures.length) fail(failures.length + ' of ' + CHECKS.length + ' checks: ' + failures.join('; '));
+ok('all ' + CHECKS.length + ' checks pass');

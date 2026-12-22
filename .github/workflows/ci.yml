@@ -1,10 +1,10 @@
-# Runs on every pull request and every push that is not a tag: builds, checks dist/ is up to date, runs the tests.
+# Runs once for each pull request update, and once on main as the first step of the release workflow: builds, checks
+# dist/ is up to date, runs the tests.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: ["**"]
+  workflow_call:
 
 permissions:
   contents: read

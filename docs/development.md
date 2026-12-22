@@ -4,7 +4,7 @@
 npm install
 npx playwright install chromium   # once, for the test harness
 npm run build                     # dist/oriel.js (minified); npm run dev for a readable build
-npm test                          # every check CI runs
+npm test                          # every check CI runs, side by side (CHECK_JOBS=1 for one at a time)
 npm run shots                     # screenshots of every page into dev/out/
 ```
 
@@ -30,4 +30,4 @@ npm run shots                     # screenshots of every page into dev/out/
 
 ## Releases
 
-The release workflow makes releases. Bump the version in `package.json`, `src/version.js` and `CHANGELOG.md`, merge to `main`, and the workflow builds, tests, tags and publishes the release. Never tag by hand.
+The release workflow makes releases. Bump the version in `package.json`, `src/version.js` and `CHANGELOG.md`, merge to `main`, and the workflow runs the checks, then tags and publishes the release. Never tag by hand.
