@@ -1,4 +1,5 @@
-/* npm test: the checks CI runs. The scripts run side by side, one per processor (CHECK_JOBS=1 runs them one at a time);
+/* npm test: the checks CI runs. The scripts run side by side, one per processor (CHECK_JOBS=1 runs them one at a time;
+   CHECK_SHARD=1/2 runs the first of two halves, as CI does on two machines);
    every one runs, then any failure is listed with its output (exit 1).
    1. version in package.json, src/version.js and CHANGELOG.md agree, README's manual install uses it, README images are absolute raw GitHub URLs (HACS strips relative ones) to files that exist
    2. dist/oriel.js parses
@@ -91,9 +92,11 @@ const run = ([name, bad, good]) => new Promise((done) => {
     done(failed ? bad : null);
   });
 });
-const queue = [...CHECKS], failures = [];
+const [, part, parts] = (process.env.CHECK_SHARD || '1/1').match(/^([1-9]\d*)\/([1-9]\d*)$/) || [];
+if (!part || +part > +parts) fail(`CHECK_SHARD must look like 1/2, not ${process.env.CHECK_SHARD}`);
+const mine = CHECKS.filter((_, i) => i % parts === part - 1), queue = [...mine], failures = [];
 await Promise.all(Array.from({ length: Math.max(1, Number(process.env.CHECK_JOBS) || os.availableParallelism()) }, async () => {
   while (queue.length) { const f = await run(queue.shift()); if (f) failures.push(f); }
 }));
-if (failures.length) fail(failures.length + ' of ' + CHECKS.length + ' checks: ' + failures.join('; '));
-ok('all ' + CHECKS.length + ' checks pass');
+if (failures.length) fail(failures.length + ' of ' + mine.length + ' checks: ' + failures.join('; '));
+ok('all ' + mine.length + ' checks pass' + (parts > 1 ? ` (part ${part} of ${parts}, ${CHECKS.length} in total)` : ''));
