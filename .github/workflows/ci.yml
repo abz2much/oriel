@@ -1,5 +1,5 @@
 # Runs once for each pull request update, and once on main as the first step of the release workflow: builds, checks
-# dist/ is up to date, runs the tests.
+# dist/ is up to date, runs the tests, half on each of two machines.
 name: CI
 
 on:
@@ -12,6 +12,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # both halves finish, so every failure shows
+      matrix:
+        shard: [1/2, 2/2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -19,11 +23,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install the browser (falls back to the browser alone if the Ubuntu package mirror cannot be reached)
-        run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - name: Install the browser (alone; GitHub's Ubuntu image already has the libraries it needs)
+        run: npx playwright install --only-shell chromium
       - name: Build
         run: npm run build
       - name: dist/ must match the source
         run: git diff --exit-code -- dist/ || (echo "dist/oriel.js is out of date. Run npm run build and commit it." && exit 1)
       - name: Tests
         run: npm test
+        env:
+          CHECK_SHARD: ${{ matrix.shard }}
