@@ -1,7 +1,7 @@
 /* Checks the Living room page's pure logic (src/pages/living-data.js): whether a plain scene is still on, the app
    badge's letter and ink, the now playing details, and when the player pop-up opens by itself.
    Usage: node dev/living-data.mjs. Exits 1 on a failure. */
-import { sceneActive, badgeInk, badgeText, pictureSrc, nowInfo, autoPop } from '../src/pages/living-data.js';
+import { sceneActive, badgeInk, badgeText, pictureSrc, ownMedia, nowInfo, autoPop } from '../src/pages/living-data.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,6 +46,17 @@ const NOW = Date.UTC(2026, 11, 9, 21, 0), iso = (ms) => new Date(ms).toISOString
   check('picture: other media IDs stay, to be resolved', pictureSrc('media-source://media_source/local/a.png') === 'media-source://media_source/local/a.png');
   check('picture: the media field value works in YAML too', pictureSrc({ media_content_id: '/local/a.png' }) === '/local/a.png');
   check('picture: nothing is empty', pictureSrc(undefined) === '' && pictureSrc('') === '' && pictureSrc({}) === '' && pictureSrc(5) === '');
+}
+
+// ---- whose media the player reports: the open app's, or another app's left over
+{
+  const film = { name: 'Films', package: 'com.example.films' }, tube = { name: 'Tube', package: 'com.example.tube', app_id: 'ABC123' };
+  const m = (app_id, app_name) => ({ attributes: { app_id, app_name } });
+  check('media: another app is not the open one', ownMedia(film, 'com.example.films', m('CC1', 'Music')) === false);
+  check('media: matches by package, by app_id and by name', ownMedia(film, 'com.example.films', m('com.example.films')) && ownMedia(tube, 'com.example.tube', m('ABC123', 'x')) && ownMedia(film, 'com.example.films', m('CC9', 'films')));
+  check('media: with no set-up app open, the home screen does not own it', ownMedia(null, 'com.example.launcher', m('CC1', 'Music')) === false);
+  check('media: an open app that is not set up owns its own', ownMedia(null, 'com.example.other', m('com.example.other')) === true);
+  check('media: no open app known, or no app reported: the player is trusted', ownMedia(null, undefined, m('CC1', 'Music')) === true && ownMedia(film, 'com.example.films', m()) === true && ownMedia(film, 'com.example.films', undefined) === true);
 }
 
 // ---- now playing

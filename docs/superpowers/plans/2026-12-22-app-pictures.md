@@ -23,3 +23,13 @@ companies' trademarks and needs a release per app. (C) fetch from an icon site: 
    media ID resolved, artwork on top, no picture unchanged).
 3. `src/editor/schema.js`, `editor.js`, `strings.js`: the `picture` field. Tests: `dev/editor.mjs`.
 4. `docs/configuration.md`, then `npm run build` and `npm test`.
+
+## Second part: the open app decides
+
+A streamer's media player can keep one app's paused song for days while other apps are used (seen in real history), so
+Oriel showed that song under the open app's name.
+
+- The open app gives the logo and name, as before.
+- Media from another app (`ownMedia` in `living-data.js`) is ignored unless it is playing: no title, artwork, progress or
+  Paused.
+- The open app's tile says Playing or Paused only when the player reports it for that app, otherwise Open.

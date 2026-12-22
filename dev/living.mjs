@@ -151,6 +151,32 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await page.close();
 }
 
+// ---- 2c. the open app decides: a paused song left over from another app is ignored
+{
+  const { page, errors } = await open(base());
+  const read = () => sr(page, (r) => { const on = r.querySelectorAll('#lrAg .at.on'); return { on: [...on].map((b) => b.querySelector('.n').textContent + ':' + b.querySelector('.tag').textContent), title: r.getElementById('lrNowT').textContent, sub: r.getElementById('lrNowS').textContent, pop: r.getElementById('lrNpT').textContent, artist: r.getElementById('lrNpA').textContent, art: !!r.querySelector('#lrNpArt .art'), bar: !r.getElementById('lrNpBar').classList.contains('hide') }; });
+  const SONG = { app_id: 'CC1', app_name: 'Spotify', media_title: 'Old Song', media_artist: 'A Band', media_duration: 200, media_position: 1, entity_picture: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' };
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app0' });
+  await setState(page, 'media_player.streamer', 'paused', SONG);
+  const a = await read();
+  check('open app: a paused song from another app gives no title, artist, artwork, progress or "Paused"', a.title === 'Stremio' && a.pop === 'Stremio' && a.artist === '' && !a.art && !a.bar && a.sub.startsWith('Google TV · Open'), a);
+  check('open app: its tile says Open', JSON.stringify(a.on) === '["Stremio:Open"]', a.on);
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.launcher' });
+  const h = await read();
+  check('home screen: the left-over song is ignored there too', h.title === 'Nothing running' && h.on.length === 0 && h.sub.startsWith('Google TV · Idle'), h);
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app7' });
+  const s = await read();
+  check('open app: with Spotify open, its own paused song shows, and the tile says Paused', s.title === 'Old Song' && s.artist === 'A Band' && s.art && s.bar && s.sub.startsWith('Spotify · Google TV · Paused') && JSON.stringify(s.on) === '["Spotify:Paused"]', s);
+  await setState(page, 'media_player.streamer', 'playing');
+  check('open app: the tile says Playing when the player says so', JSON.stringify((await read()).on) === '["Spotify:Playing"]');
+  await setState(page, 'media_player.streamer', 'off', { app_id: undefined, app_name: undefined, media_title: undefined });
+  await setState(page, 'remote.streamer', 'on', { current_activity: 'com.example.app5' });
+  const d = await read();
+  check('open app: with the player off but an app open, the tile says Open', JSON.stringify(d.on) === '["Disney+:Open"]' && d.sub.startsWith('Google TV · Open'), d);
+  check('open app: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
 // ---- 3. many apps with long names; a small config
 {
   const k = base(); k.living.apps = Array.from({ length: 15 }, (_, i) => ({ name: 'A very long application name number ' + (i + 1), colour: '#335577', package: 'com.example.x' + i }));

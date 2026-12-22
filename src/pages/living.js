@@ -5,7 +5,7 @@ import { S, t } from '../strings.js';
 import { hasEntities } from '../config.js';
 import { clamp, isEnt, esc, el } from '../util.js';
 import { LIGHT, WHITES, COLOURS, SCENE, SEC } from '../theme/fixed.js';
-import { sceneActive, badgeInk, badgeText, pictureSrc, nowInfo, autoPop } from './living-data.js';
+import { sceneActive, badgeInk, badgeText, pictureSrc, ownMedia, nowInfo, autoPop } from './living-data.js';
 
 const P = {
   alloff: 'M12 3v8M7 6.5a7 7 0 1010 0', back: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
@@ -514,7 +514,9 @@ const LivingExt = {
     }
     // now playing
     const run = this._lvRunning(), st = dev0 && this.st(dev0.media_player), tv = this.st(tvc.media_player);
-    const ss = alive(st) ? st.state : 'off', ni = alive(st) ? nowInfo(st, Date.now()) : nowInfo(undefined, 0);
+    // another app's media counts only while it plays: paused, it is left over from before
+    const rem = dev0 && this.st(dev0.remote), own = ownMedia(run, awake(rem) ? rem.attributes.current_activity : undefined, st), live = alive(st) && (own || st.state === 'playing');
+    const ss = live ? st.state : alive(st) ? 'idle' : 'off', ni = live ? nowInfo(st, Date.now()) : nowInfo(undefined, 0);
     const ap = $('lrAp'), card = $('lrNow');
     const badge = (el, big) => {
       if (run) {
@@ -530,14 +532,14 @@ const LivingExt = {
     card.classList.toggle('run', !!run); if (run) card.style.setProperty('--c', run.colour || 'rgb(var(--oriel-accent-strong))');
     card.classList.toggle('play', ss === 'playing');
     const ovA = !!this._ov.app && this._ov.app.until > Date.now();
-    const appName = run ? run.name : (!ovA && alive(st) && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : '');
+    const appName = run ? run.name : (!ovA && live && st.attributes.app_name && !/^com\./.test(st.attributes.app_name) ? st.attributes.app_name : '');
     $('lrNowT').textContent = ni.title || appName || S.nothing_running;
     const tvOn = alive(tv), src = tvOn ? tv.attributes.source : undefined, hd = this.ov('hdmi', src);
     const inp = L.hd.find(({ x }) => x.source && x.source === hd), labels = tvc.source_labels || {};
     const tvTxt = !tvOn ? S.tv_off : inp ? t('tv_on_input', { input: inp.x.label || '' }) : hd && labels[hd] ? t('tv_on_input', { input: labels[hd] }) : S.tv_on;
     const parts = [];
     if (ni.title && appName) parts.push(appName);
-    if (dev0) parts.push((dev0.name || this.name(dev0.media_player)) + ' · ' + (ss === 'playing' ? S.playing : ss === 'paused' ? S.paused : ss === 'on' ? S.on : ss === 'off' ? S.off : S.idle));
+    if (dev0) parts.push((dev0.name || this.name(dev0.media_player)) + ' · ' + (ss === 'playing' ? S.playing : ss === 'paused' ? S.paused : run ? S.open : ss === 'on' ? S.on : ss === 'off' ? S.off : S.idle));
     if (isEnt(tvc.media_player)) parts.push(tvTxt);
     $('lrNowS').textContent = parts.join(' · ') || '–';
     $('lrPp').innerHTML = icon(ss === 'playing' ? 'pause' : 'play'); $('lrNpPp').innerHTML = $('lrPp').innerHTML;
@@ -552,7 +554,8 @@ const LivingExt = {
     const mm = this.ov('mm', this.sv(mmc.flag) === 'on');
     $('lrMmS').textContent = mm ? (mmc.on_text || S.on) : S.off; $('lrMm').classList.toggle('on', !!mm); $('lrNpMm').classList.toggle('on', !!mm);
     L.hd.forEach(({ x, b }) => b.classList.toggle('on', !!x.source && hd === x.source));
-    L.apps.forEach(({ a, b }) => b.classList.toggle('on', !!run && run.name === a.name));
+    const tag = own && ss === 'playing' ? S.playing : own && ss === 'paused' ? S.paused : S.open;
+    L.apps.forEach(({ a, b }) => { const on = !!run && run.name === a.name, tg = b.querySelector('.tag'); b.classList.toggle('on', on); if (on && tg) tg.textContent = tag; });
     this._lvRoom(mm);
     // the player opens by itself when playback starts while this page shows (not on arriving, never over another pop-up or the clock)
     const cur = st ? st.state : undefined;
