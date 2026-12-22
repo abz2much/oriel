@@ -324,7 +324,7 @@ export class OrielShellEditor extends HTMLElement {
       /* an unset switch shows its default (roof and show basement default on); the default is never written back */
       const dflt = (f) => (path.length === 1 && f.selector.boolean ? getPath(DEFAULT_CONFIG[sec] || {}, f.name) : undefined);
       const data = {};
-      fields.forEach((f) => { const v = getPath(obj, f.name); if (v !== undefined) data[f.name] = f.csv && Array.isArray(v) ? v.join(', ') : v; else if (dflt(f) !== undefined) data[f.name] = dflt(f); });
+      fields.forEach((f) => { const v = getPath(obj, f.name); if (v !== undefined) data[f.name] = f.csv && Array.isArray(v) ? v.join(', ') : f.media && typeof v === 'string' ? { media_content_id: v } : v; else if (dflt(f) !== undefined) data[f.name] = dflt(f); });
       const form = document.createElement('ha-form');
       form.hass = this._hass;
       form.computeLabel = (sc) => this._label(sec, ctx, sc.name);
@@ -340,6 +340,7 @@ export class OrielShellEditor extends HTMLElement {
         fields.forEach((f) => {
           let nv = v[f.name];
           if (f.csv && typeof nv === 'string') nv = nv.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (/^\d+$/.test(x) && /weekdays/.test(f.name) ? Number(x) : x));
+          if (f.media && nv) nv = nv.media_content_id || undefined;
           if (Array.isArray(nv) && !nv.length) nv = undefined;
           if (nv !== undefined && nv === dflt(f) && getPath(target, f.name) === undefined) nv = undefined;
           setPath(target, f.name, nv);

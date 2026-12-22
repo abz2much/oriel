@@ -1,7 +1,7 @@
 /* Checks the Living room page's pure logic (src/pages/living-data.js): whether a plain scene is still on, the app
    badge's letter and ink, the now playing details, and when the player pop-up opens by itself.
    Usage: node dev/living-data.mjs. Exits 1 on a failure. */
-import { sceneActive, badgeInk, badgeText, nowInfo, autoPop } from '../src/pages/living-data.js';
+import { sceneActive, badgeInk, badgeText, pictureSrc, nowInfo, autoPop } from '../src/pages/living-data.js';
 
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x === undefined ? '' : JSON.stringify(x)]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -37,6 +37,15 @@ const NOW = Date.UTC(2026, 11, 9, 21, 0), iso = (ms) => new Date(ms).toISOString
   check('letter: trims and upper-cases', badgeText('  disney+') === 'D');
   check('letter: empty', badgeText('') === '' && badgeText(undefined) === '');
   check('letter: emoji stays whole', badgeText('😀 Fun') === '😀', badgeText('😀 Fun'));
+}
+
+// ---- app pictures
+{
+  check('picture: a path stays', pictureSrc(' /local/a.png ') === '/local/a.png', pictureSrc(' /local/a.png '));
+  check('picture: an uploaded image is served from its own address', pictureSrc('media-source://image_upload/abc123') === '/api/image/serve/abc123/original', pictureSrc('media-source://image_upload/abc123'));
+  check('picture: other media IDs stay, to be resolved', pictureSrc('media-source://media_source/local/a.png') === 'media-source://media_source/local/a.png');
+  check('picture: the media field value works in YAML too', pictureSrc({ media_content_id: '/local/a.png' }) === '/local/a.png');
+  check('picture: nothing is empty', pictureSrc(undefined) === '' && pictureSrc('') === '' && pictureSrc({}) === '' && pictureSrc(5) === '');
 }
 
 // ---- now playing

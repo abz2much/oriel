@@ -121,6 +121,36 @@ const near = (a, b) => !!a && a.every((v, i) => Math.abs(v - b[i]) <= 4);
   await page.close();
 }
 
+// ---- 2b. app pictures: tile, now playing and the pop-up; a broken one keeps the letter
+{
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const k = base(); k.living.apps[0].picture = PNG; k.living.apps[1].picture = 'data:image/png;base64,AAAA'; k.living.apps[2].picture = 'media-source://media_source/local/a.png'; k.living.apps[10].picture = PNG;
+  const { page, errors } = await open(k);
+  await page.evaluate(({ k, PNG }) => { const e = document.querySelector('oriel-shell'), ws = e.hass.callWS; window.__res = [];
+    e.hass = Object.assign({}, e.hass, { callWS: (m) => (m.type === 'media_source/resolve_media' ? (window.__res.push(m.media_content_id), Promise.resolve({ url: PNG, mime_type: 'image/png' })) : ws(m)) });
+    e.setConfig(k); e._setPage('living'); }, { k, PNG });
+  await page.waitForTimeout(500);
+  const tiles = await sr(page, (r) => [...r.querySelectorAll('#lrAg .at')].map((b) => { const d = b.querySelector('.bd'), i = d.querySelector('img'), a = d.getBoundingClientRect(), c = i && i.getBoundingClientRect();
+    return { t: d.textContent, svg: !!d.querySelector('svg'), img: !!i, full: !!i && Math.abs(c.width - a.width) < 1 && Math.abs(c.height - a.height) < 1, fit: i && getComputedStyle(i).objectFit, bg: getComputedStyle(d).backgroundColor, name: b.querySelector('.n').textContent }; }));
+  check('picture: fills the badge, whole, on the app colour, and replaces the letter', tiles[0].img && tiles[0].full && tiles[0].fit === 'contain' && tiles[0].t === '' && tiles[0].bg === 'rgb(123, 63, 228)' && tiles[0].name === 'Stremio', tiles[0]);
+  check('picture: replaces an icon too', tiles[10].img && !tiles[10].svg, tiles[10]);
+  check('picture: a broken one leaves the letter', !tiles[1].img && tiles[1].t === 'N', tiles[1]);
+  check('picture: a media ID is resolved by Home Assistant', tiles[2].img && tiles[2].t === '' && (await page.evaluate(() => window.__res[0])) === 'media-source://media_source/local/a.png', tiles[2]);
+  check('picture: an app without one is unchanged', !tiles[3].img && tiles[3].t === 'Y', tiles[3]);
+  const badges = () => sr(page, (r) => ['lrAp', 'lrNpArt'].map((id) => { const e = r.getElementById(id); return [e.querySelectorAll('img').length, e.textContent, !!e.querySelector('svg')]; }));
+  await setState(page, 'media_player.streamer', PLAYING.state, PLAYING.attrs);
+  const run = await badges();
+  check('picture: shows in now playing and the pop-up', JSON.stringify(run) === '[[1,"",false],[1,"",false]]', run);
+  await setState(page, 'media_player.streamer', 'playing', { entity_picture: PNG + '#art' });
+  const art = await sr(page, (r) => [...r.querySelectorAll('#lrNpArt img')].map((i) => [i.src.endsWith('#art'), getComputedStyle(i).objectFit]));
+  check('picture: artwork from the player covers it in the pop-up', JSON.stringify(art) === '[[false,"contain"],[true,"cover"]]', art);
+  await setState(page, 'media_player.streamer', 'playing', { app_id: 'com.example.app3', app_name: 'YouTube', entity_picture: '' });
+  const next = await badges();
+  check('picture: the next app without one gets its letter back', JSON.stringify(next) === '[[0,"Y",false],[0,"Y",false]]', next);
+  check('picture: no errors', errors.length === 0, errors);
+  await page.close();
+}
+
 // ---- 3. many apps with long names; a small config
 {
   const k = base(); k.living.apps = Array.from({ length: 15 }, (_, i) => ({ name: 'A very long application name number ' + (i + 1), colour: '#335577', package: 'com.example.x' + i }));

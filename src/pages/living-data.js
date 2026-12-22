@@ -41,6 +41,12 @@ export function badgeText(name) {
   return [...s][0].toUpperCase();
 }
 
+/* where an app picture loads from: an uploaded image has its own address, any other media ID stays for Home Assistant to resolve */
+export function pictureSrc(p) {
+  const v = p && typeof p === 'object' ? p.media_content_id : p;
+  return typeof v === 'string' ? v.trim().replace(/^media-source:\/\/image_upload\/(.+)$/, '/api/image/serve/$1/original') : '';
+}
+
 const PKG = /^[a-z]+(\.[a-z0-9_]+){2,}$/i;
 export function nowInfo(st, now) {
   const a = (st && st.attributes) || {};

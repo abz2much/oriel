@@ -34,6 +34,7 @@
         const v = this.data[s.name];
         if (inp.type === 'checkbox') inp.checked = !!v;
         else if ((s.selector || {}).object) inp.value = v == null ? '' : JSON.stringify(v, null, 2);
+        else if ((s.selector || {}).media) inp.value = (v && v.media_content_id) || '';
         else inp.value = v == null ? '' : Array.isArray(v) ? v.join(', ') : v;
       });
     }
@@ -43,6 +44,7 @@
       if (sel.number) v = v === '' ? undefined : Number(v);
       if (sel.object && v !== '') { try { v = JSON.parse(v); } catch (e) { return; } } /* text that is not valid changes nothing */
       if (sel.entity && sel.entity.multiple) v = String(v).split(',').map((x) => x.trim()).filter(Boolean);
+      if (sel.media && v !== '') v = { media_content_id: v, media_content_type: '', metadata: {} }; /* what HA's media field sends */
       if (v === '' || (Array.isArray(v) && !v.length)) delete d[s.name]; else d[s.name] = v;
       this._data = d;
       this.dispatchEvent(new CustomEvent('value-changed', { detail: { value: d }, bubbles: true, composed: true }));
