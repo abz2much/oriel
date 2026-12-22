@@ -2,6 +2,17 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.18.0] - 2026-12-22
+
+### Added
+- **Living room: a picture for each app.** A new `picture` setting shows an app's own logo on its tile, in Now playing and in the player pop-up. Upload an image in the editor, or give a path, a URL or a media ID. Without one, or if it fails to load, the tile looks as before. Oriel comes with no logos.
+
+### Changed
+- **Living room: the open app's tile says Playing or Paused only when the media player reports it for that app.** Otherwise it says Open. It used to say Playing for any open app.
+
+### Fixed
+- **Living room: a paused title left over from another app is ignored.** Some streamers keep an old paused song for days, and Oriel showed it under the name of the app that was open.
+
 ## [0.17.0] - 2026-12-20
 
 ### Added
