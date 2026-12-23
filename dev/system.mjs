@@ -350,6 +350,22 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
   check('no page errors (Watching)', [none, fine, past, gone, six, phone, opened, again].every((v) => !v.errors.length), [none, fine, past, gone, six, phone, opened, again].map((v) => v.errors));
 }
 
+// ---- Low batteries: five rows, and the rest behind "+N more"
+{
+  const low = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['sensor.example_low_' + i, [String(i + 3), { device_class: 'battery', friendly_name: 'Sensor ' + i + ' battery' }]]));
+  const at = async (n, opt = {}, then) => { const x = await open(cfgWith((c) => { HUBS(c); c.system.debug_panel = false; }), { ...opt, states: { ...WELL, ...low(n) } }); if (then) await then(x.page);
+    const v = await sr(x.page, (r) => { const vis = (e) => !!e && e.getClientRects().length > 0, b = r.getElementById('syBatM'), m = r.getElementById('syMoreL'); return { rows: [...r.querySelectorAll('#syBatL .row')].filter(vis).length, more: vis(b) ? b.textContent : '', title: vis(m) ? m.querySelector('.hd').textContent : '', list: vis(m) ? [...m.querySelectorAll('.row')].map((e) => e.lastChild.textContent) : [], hints: vis(r.querySelector('#syBtnR small')) }; });
+    v.opened = await x.page.evaluate(() => window.__more); await x.page.close(); v.errors = x.errors; return v; };
+  const tap = (sel) => (page) => sr(page, (r, sel) => { const e = r.querySelector(sel); if (e) e.click(); }, sel);
+  const [two, five, seven, phone, list, row] = await Promise.all([at(2), at(5), at(7), at(7, { w: 390, h: 844 }), at(7, {}, tap('#syBatM')), at(7, {}, async (p) => { await tap('#syBatM')(p); await tap('#syMoreL .row:last-child')(p); })]);
+  check('batteries: up to five show, with no "+N more"', two.rows === 2 && five.rows === 5 && !two.more && !five.more, [two, five]);
+  check('batteries: with room, the buttons keep their small lines', two.hints, two);
+  check('batteries: seven show five and +2 more, on the tablet and the phone', [seven, phone].every((v) => v.rows === 5 && v.more === '+2 more'), [seven, phone]);
+  check('batteries: +2 more opens the full list', list.title === 'Low batteries' && list.list.length === 7 && list.list[0] === '3%' && list.list[6] === '9%', list);
+  check('batteries: a row in the list opens its details', row.opened.length === 1 && row.opened[0] === 'sensor.example_low_6' && !row.list.length, row);
+  check('no page errors (batteries)', [two, five, seven, phone, list, row].every((v) => !v.errors.length), [two, five, seven, phone, list, row].map((v) => v.errors));
+}
+
 // ---- Proxmox: the notice in the header
 {
   const PEOPLE = (away) => ({ 'person.a': [away, { friendly_name: 'Alexandra' }], 'person.b': [away, { friendly_name: 'Bartholomew' }], 'person.c': [away, { friendly_name: 'Christabel' }] });

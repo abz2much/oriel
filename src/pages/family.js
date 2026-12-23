@@ -156,7 +156,7 @@ const FamilyExt = {
   _cuRender() {
     const cu = this._cu; if (!cu) return;
     const now = new Date(), base = day0(now), rows = cu.el.querySelector('.rows'), fmt = (d, o) => { try { return d.toLocaleDateString(this.lang(), o); } catch (e) { return ''; } };
-    cu.el.querySelector('.pill').textContent = fmt(now, { weekday: 'short', day: 'numeric', month: 'short' });
+    const pill = cu.el.querySelector('.pill'); pill.textContent = fmt(now, { weekday: 'short', day: 'numeric', month: 'short' }); pill.classList.toggle('hide', !!this._c.general.clock); /* the header has the date */
     const items = this._calItems(now);
     const list = items.filter((x) => x.d < CU_LIST).slice(0, 3), sig = JSON.stringify([list.map((x) => [x.e.title, x.d, +x.e.start, x.e.allDay, x.e.ci]), items.length && items[0].d, cu.err, this.lang(), !!this._dark, !!this._classic]) + now.toDateString();
     if (cu.sig === sig) return; cu.sig = sig; cu.fitted = false;

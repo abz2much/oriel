@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.19.1] - 2026-12-23
+
+### Fixed
+- **System: the right column always fits.** With five low batteries, the Debug card or larger text could run past the bottom of the screen. When room is short, the buttons now get slimmer, then lose their small lines, then Watching folds, then the batteries do. Buttons stay at least 44 px tall.
+- **System: every low battery can be seen.** With more than five, "+N more" opens the full list. Before, the rest were left out without a word.
+- **Home: today's date shows once.** The header has it, so the line above the greeting and the date on Coming up are gone. Both come back when `general.clock` is off.
+
 ## [0.19.0] - 2026-12-23
 
 ### Added

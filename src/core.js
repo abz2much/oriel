@@ -75,7 +75,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 .page.off{display:none}
 .page.off>*{pointer-events:none}
 #greet{left:100px;top:84px;width:330px} #setup{right:24px;top:84px;width:344px;padding:20px 22px 18px;z-index:3;color:rgb(var(--oriel-ink))} #setup b{display:block;font-size:20px;font-weight:500;margin-bottom:6px} #setup p{margin:0 0 14px;font-size:14px;line-height:1.45;color:rgba(var(--oriel-ink),.78)} #setup a{display:inline-flex;align-items:center;height:44px;padding:0 18px;border-radius:22px;background:rgb(var(--oriel-ink-fill));color:rgb(var(--oriel-on-dark));font-size:14px;font-weight:500;text-decoration:none} #greet .d{font-size:14px;color:rgba(var(--oriel-ink),var(--oriel-soft-page,.62));margin-bottom:4px}
-#greet h1{margin:0;font-size:38px;line-height:1.05;font-weight:200;letter-spacing:-.01em} #greet h1 b{font-weight:400}
+#greet h1{margin:0;font-size:38px;line-height:1.05;font-weight:200;letter-spacing:-.01em} #greet h1 b{font-weight:400} #greet .d.hide+h1{margin-top:10px}
 #energy{left:100px;top:200px;width:300px;height:304px;padding:18px 20px;z-index:3}
 #energy .t{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:rgba(var(--oriel-on-dark),.7)}
 #energy .now{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
@@ -621,7 +621,7 @@ export class OrielShell extends HTMLElement {
       long = d.toLocaleDateString(this.lang(), { weekday: 'long', day: 'numeric', month: 'long' });
       short = d.toLocaleDateString(this.lang(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[,،]/g, '');
     } catch (e) { long = short = d.toDateString(); }
-    this.$('gDate').textContent = long;
+    this.$('gDate').textContent = long; this.$('gDate').classList.toggle('hide', !!this._c.general.clock); /* the header has the date */
     if (this._clk) { this._clk.firstChild.textContent = hm(d); this._clk.lastChild.textContent = short; this._clk.setAttribute('aria-label', hm(d) + ', ' + long); }
   }
   /* The header's room. Tablet, in this order: Proxmox's notice shortens, the date moves under the time, Nova's pill hides, the notice hides; the time never does.

@@ -293,6 +293,13 @@ for (const touch of [true, false]) {
   const noClk = structuredClone(base); noClk.general.clock = false;
   const o = await open(noClk, { at: AT }), off = await o.page.evaluate(CLK); await o.page.close();
   check('clock off: no time or date in the header', off.clk === false && c.time === '10:45', JSON.stringify(off));
+  /* Home: today's date once. The header has it, so the line above the greeting and the pill on Coming up only show with the clock off */
+  const DATES = () => { const r = document.querySelector('oriel-shell').shadowRoot, vis = (e) => !!e && e.getClientRects().length > 0 && !!e.textContent, g = r.getElementById('gHi').getBoundingClientRect(), h = r.getElementById('clk').getBoundingClientRect(); return { n: [r.querySelector('#clk span'), r.getElementById('gDate'), r.querySelector('#cu .pill')].map(vis), hi: vis(r.getElementById('gHi')), clear: g.top >= h.bottom }; };
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    const got = []; for (const cf of [base, noClk]) { const x = await open(cf, { at: AT, w, h }); await go(x.page, 'home'); got.push(await x.page.evaluate(DATES)); await x.page.close(); }
+    check(`${w}x${h} Home shows today's date once, in the header`, got[0].n.join() === 'true,false,false' && got[0].hi && got[0].clear, JSON.stringify(got[0]));
+    check(`${w}x${h} Home with the clock off: the date is back above the greeting and on Coming up`, got[1].n.join() === 'false,true,true', JSON.stringify(got[1]));
+  }
   const m = await open(base, { at: new Date(2026, 11, 23, 23, 59, 40) }), was = await m.page.evaluate(CLK); await m.page.clock.runFor(40000); const after = await m.page.evaluate(CLK); await m.page.close();
   check('clock: the date changes at midnight', was.date === 'Wed 23 Dec' && after.date === 'Thu 24 Dec', JSON.stringify([was, after]));
   const langs = [];
