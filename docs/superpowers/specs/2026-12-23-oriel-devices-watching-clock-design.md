@@ -1,6 +1,6 @@
 # Oriel: all devices, things to watch, and a clock you can spot
 
-Date: 2026-12-23. Status: waiting for approval. The look of parts 1 and 2 is
+Date: 2026-12-23. Status: approved 2026-12-23. The look of parts 1 and 2 is
 approved, and option 2 is picked for part 3.
 Ships in 0.19.0 with the Proxmox card (`2026-12-23-oriel-proxmox-design.md`).
 
