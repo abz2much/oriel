@@ -40,7 +40,9 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 #hchips{left:100px;top:22px;display:flex;gap:8px;align-items:center}
 #hchips .chip{height:40px;border-radius:20px;padding:0 14px 0 8px;font-size:14px;gap:8px;cursor:pointer}
 #hchips .chip.wx{padding-left:12px}
-#hchips #clk{padding:0 14px;cursor:default;font-variant-numeric:tabular-nums}
+#clk{display:flex;align-items:baseline;gap:10px;flex:none;margin-right:10px;line-height:1;white-space:nowrap;font-weight:500;color:rgb(var(--oriel-ink));cursor:default}
+#clk b{font-size:34px;font-weight:500;font-variant-numeric:tabular-nums} #clk span{font-size:17px}
+#clk.stack{flex-direction:column;align-items:flex-start;gap:3px;margin-block:-2px} #clk.stack b{font-size:28px} #clk.stack span{font-size:13px}
 #hchips .pf{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;background:rgb(var(--oriel-pill));color:rgb(var(--oriel-on-dark))}
 #hchips .pf.away{background:rgba(var(--oriel-ink),.25);color:rgb(var(--oriel-ink))}
 #hchips .chip .ic{width:18px;height:18px}
@@ -268,7 +270,8 @@ export class OrielShell extends HTMLElement {
     this._ro.observe(this);
     this._onWin = () => this._fit();
     window.addEventListener('resize', this._onWin);
-    this._tick = setInterval(() => { this._clock(); if (this._h) this._renderBoost(); }, 15000);
+    this._tick = setInterval(() => { this._clock(); this._hdrFit(); if (this._h) this._renderBoost(); }, 15000);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this._hdrSig = null; this._hdrFit(); }); /* the font swaps in after first paint */
     if (this._h) this._update();
   }
   _teardown() {
@@ -301,12 +304,13 @@ export class OrielShell extends HTMLElement {
     if (phone !== !!this._phone) { this._phone = phone; wrap.classList.toggle('phone', phone); wrap.style.height = ''; this._phoneChanged(); }
     if (phone) { /* phone layout: the real width, no canvas scaling; pages reflow and scroll */
       wrap.style.width = w + 'px'; wrap.style.height = h + 'px'; wrap.style.transform = 'none'; wrap.style.setProperty('--dx', '0px');
-      this._phoneHouse(); this._phoneChips(); if (this._idle) this._idleLayout();
+      this._phoneHouse(); this._hdrFit(); this._phoneChips(); if (this._idle) this._idleLayout();
       return;
     }
     const k = Math.min(w / 1280, h / 800), W = clamp(w / k, 1280, 1700);
     wrap.style.width = W + 'px'; wrap.style.setProperty('--dx', ((W - 1280) / 2) + 'px');
     wrap.style.transform = `translate(${(w - W * k) / 2}px,${(h - 800 * k) / 2}px) scale(${k})`;
+    this._hdrFit();
     if (this._idle) this._idleLayout();
   }
 
@@ -423,10 +427,10 @@ export class OrielShell extends HTMLElement {
     const c = this._c, g = c.general, H = c.home, $ = this.$;
     // header
     const hc = $('hchips');
-    this._wx = document.createElement('span'); this._wx.className = 'chip glass mid wx';
+    this._clk = document.createElement('div'); this._clk.id = 'clk'; this._clk.setAttribute('role', 'group'); this._clk.innerHTML = '<b></b><span></span>'; hc.appendChild(this._clk);
+    this._wx = document.createElement('span'); this._wx.className = 'chip glass mid wx'; this._wxT = null; this._wxS = false; this._hdrSig = null;
     this.tap(this._wx, () => this.moreInfo(g.weather)); hc.appendChild(this._wx);
     if (!isEnt(g.weather)) this._wx.classList.add('hide');
-    this._clk = document.createElement('span'); this._clk.id = 'clk'; this._clk.className = 'chip glass mid'; hc.appendChild(this._clk);
     this._off = document.createElement('span'); this._off.className = 'chip glass mid off hide'; this._off.setAttribute('role', 'status'); this._off.innerHTML = `${icon('offline')}<span></span>`; hc.appendChild(this._off); this._offline();
     if (!g.clock) this._clk.classList.add('hide');
     const people = g.people_display === 'hidden' ? [] : (g.people || []).filter(isEnt);
@@ -611,9 +615,34 @@ export class OrielShell extends HTMLElement {
     if (!this._built) return;
     const d = new Date(), hr = d.getHours();
     this.$('gHi').textContent = hr < 5 ? S.good_night : hr < 12 ? S.good_morning : hr < 18 ? S.good_afternoon : S.good_evening;
-    try { this.$('gDate').textContent = d.toLocaleDateString(this.lang(), { weekday: 'long', day: 'numeric', month: 'long' }); }
-    catch (e) { this.$('gDate').textContent = d.toDateString(); }
-    if (this._clk) this._clk.textContent = hm(d);
+    let long, short;
+    try {
+      long = d.toLocaleDateString(this.lang(), { weekday: 'long', day: 'numeric', month: 'long' });
+      short = d.toLocaleDateString(this.lang(), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[,،]/g, '');
+    } catch (e) { long = short = d.toDateString(); }
+    this.$('gDate').textContent = long;
+    if (this._clk) { this._clk.firstChild.textContent = hm(d); this._clk.lastChild.textContent = short; this._clk.setAttribute('aria-label', hm(d) + ', ' + long); }
+  }
+  /* The header's room. Tablet, in this order: Proxmox's notice shortens, the date moves under the time, Nova's pill hides, the notice hides; the time never does.
+     Phone: the notice is always short, and the weather drops its label where the whole pill would not fit. Measured again only when something changed. */
+  _hdrFit() {
+    if (!this._built || !this._h) return;
+    const hc = this.$('hchips'), hr = this.$('hdr-r'), k = this._clk, w = this._wx, n = this.$('pxChip'), nt = n && this._sy && this._sy.nt, pill = this._nv && this._nv.pill;
+    const now = () => JSON.stringify([!!this._phone, nt, this._wxT, k.lastChild.textContent, hc.offsetWidth, hc.clientWidth, hr.offsetLeft, pill && pill.offsetWidth]);
+    if (this._hdrSig === now()) return;
+    const weather = (s) => { this._wxS = s; if (this._wxT) w.lastChild.textContent = this._wxT[s ? 1 : 0]; };
+    const put = (short, stack, show = true) => {
+      if (n) { const x = n.lastChild, s = nt ? (short ? nt.short : nt.full) : ''; n.classList.toggle('hide', !nt || !show); x.textContent = s; x.style.display = s ? '' : 'none'; }
+      k.classList.toggle('stack', stack); if (pill) this._nvPill();
+    };
+    weather(false);
+    if (this._phone) { put(true, false); if (w.offsetWidth > hc.clientWidth - 8) weather(true); }
+    else {
+      const ways = [...(nt ? [[false, false]] : []), [true, false], ...(this._c.general.clock ? [[true, true]] : [])];
+      const room = () => hc.offsetLeft + hc.offsetWidth <= hr.offsetLeft - 10, pick = (ok) => ways.some(([a, b]) => { put(a, b); return ok(); });
+      if (!pick(() => room() && (!pill || pill.style.visibility === 'visible')) && !pick(room)) put(true, !!this._c.general.clock, false); /* no room at all: the System page still says it */
+    }
+    this._hdrSig = now();
   }
 
   /* ---------- heating ---------- */
@@ -775,6 +804,7 @@ export class OrielShell extends HTMLElement {
     const p = this._pages[this._page];
     if (p && p.def.update) { try { p.def.update.call(this); } catch (e) { console.warn('[oriel] ' + this._page + ' update', e); } }
     try { this._idleSync(); } catch (e) { console.warn('[oriel] idle clock', e); } /* last: it reads the pop-up state set above */
+    try { this._hdrFit(); } catch (e) { console.warn('[oriel] header', e); }
     if (this._phone) this._phoneChips();
   }
   _updateHeader() {
@@ -784,8 +814,9 @@ export class OrielShell extends HTMLElement {
       const tt = w.attributes.temperature;
       const ic = /rain|pour|lightning|snow/.test(w.state) ? 'rain' : /sunny|clear/.test(w.state) ? 'sun' : 'cloud';
       this._wx.innerHTML = `${icon(ic)}<span></span>`;
-      this._wx.lastChild.textContent = (g.weather_label || S.outside) + ' ' + (tt != null ? Math.round(tt) + '°' : '');
-    } else if (isEnt(g.weather)) { this._wx.innerHTML = `${icon('cloud')}<span></span>`; this._wx.lastChild.textContent = (g.weather_label || S.outside) + ' –'; }
+      this._wxT = [(g.weather_label || S.outside) + ' ' + (tt != null ? Math.round(tt) + '°' : ''), tt != null ? Math.round(tt) + '°' : '–'];
+    } else if (isEnt(g.weather)) { this._wx.innerHTML = `${icon('cloud')}<span></span>`; this._wxT = [(g.weather_label || S.outside) + ' –', '–']; }
+    if (this._wxT) { this._wx.lastChild.textContent = this._wxT[this._wxS ? 1 : 0]; this._wx.setAttribute('aria-label', this._wxT[0]); }
     this._pp.forEach(({ id, el: chip }) => {
       const p = this.st(id);
       const name = ((p && p.attributes.friendly_name) || '').split(' ')[0] || '?';

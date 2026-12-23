@@ -204,25 +204,15 @@ const SystemExt = {
     if (px.canRestart) rows.push(btn('syPxR', 'reload', S.px_restart, S.px_restart_sub));
     n.innerHTML = '<div class="hd"><span>Proxmox</span></div>' + rows.join(''); this._pxBusy();
   },
-  /* the header notice: full text, or its icon and number where the full text would push out Nova's pill or reach the buttons */
+  /* the header notice: _hdrFit chooses the full text, or its icon and number, or hides it */
   _pxChip() {
-    const Y = this._sy, hc = this.$('hchips'), hr = this.$('hdr-r'), nt = pxNotice(pxState(this._syc.proxmox, (id) => this.sv(id)));
+    const nt = pxNotice(pxState(this._syc.proxmox, (id) => this.sv(id))); this._sy.nt = nt;
     let n = this.$('pxChip'); if (!n && !nt) return;
-    const pill = this._nv && this._nv.pill, now = () => JSON.stringify([nt, !!this._phone, hc.offsetWidth, hc.clientWidth, hr.offsetLeft, pill && pill.offsetWidth]);
-    if (n && Y.chip === now()) return;
     if (!n) {
-      n = document.createElement('span'); n.id = 'pxChip'; n.className = 'chip glass mid'; n.innerHTML = ic('server') + '<span></span>'; this.tap(n, () => this._setPage('system'));
-      const last = this._pp[this._pp.length - 1]; hc.insertBefore(n, last ? last.el.nextSibling : null);
+      n = document.createElement('span'); n.id = 'pxChip'; n.className = 'chip glass mid hide'; n.innerHTML = ic('server') + '<span></span>'; this.tap(n, () => this._setPage('system'));
+      const last = this._pp[this._pp.length - 1]; this.$('hchips').insertBefore(n, last ? last.el.nextSibling : null);
     }
-    const tx = n.lastChild, place = () => { if (pill) this._nvPill(); }, put = (s) => { tx.textContent = s; tx.style.display = s ? '' : 'none'; place(); };
-    n.classList.add('hide'); place(); const had = !!pill && pill.style.visibility === 'visible';
-    if (nt) {
-      n.setAttribute('aria-label', nt.full); n.classList.remove('hide'); put(nt.full);
-      const over = () => (this._phone ? n.offsetWidth > hc.clientWidth - 8 : hc.offsetLeft + hc.offsetWidth > hr.offsetLeft - 10);
-      if (over() || (!this._phone && had && pill.style.visibility !== 'visible')) put(nt.short);
-      if (!this._phone && over()) { n.classList.add('hide'); place(); } /* no room at all: the System page still says it */
-    }
-    Y.chip = now();
+    if (nt) n.setAttribute('aria-label', nt.full);
   },
   _pxEnt(kind) { return ((this._syc || {}).proxmox || {})[kind === 'install' ? 'install_script' : 'restart']; },
   /* just pressed, or its script is still running */

@@ -37,7 +37,8 @@ const PHONE_CSS = `
 #wrap.phone #rail{display:none}
 #wrap.phone #hdr{display:flex;position:absolute;left:0;right:0;top:0;z-index:20;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 12px) 8px calc(env(safe-area-inset-left,0px) + 12px)}
 #wrap.phone #hchips{position:static;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:7px 6px 3px 2px;margin:-7px 0 -3px -2px;-webkit-overflow-scrolling:touch}
-#wrap.phone #hchips{gap:6px} #wrap.phone #hchips .chip{padding:0 10px 0 8px;gap:6px} #wrap.phone #hchips #clk{padding:0 10px} #wrap.phone #hchips .chip.wx{padding-left:10px} /* tighter, so the weather and clock chips fit whole at 360 */
+#wrap.phone #hchips{gap:6px} #wrap.phone #hchips .chip{padding:0 10px 0 8px;gap:6px} #wrap.phone #hchips .chip.wx{padding-left:10px} /* tighter, so the weather fits whole at 360 */
+#wrap.phone #clk{flex-direction:column;align-items:flex-start;gap:3px;margin:0 0 0 4px} #wrap.phone #clk b{font-size:25px} #wrap.phone #clk span{font-size:12.5px} /* fixed at the left: the chips scroll beside it */
 #wrap.phone #hchips #nvPill{position:static;visibility:visible!important;left:auto;top:auto}
 #wrap.phone #hchips::-webkit-scrollbar{display:none}
 #wrap.phone #hchips>*{flex:none} #wrap.phone #hchips #pxChip{order:-1} /* first, or it would sit off the edge */
@@ -318,7 +319,7 @@ addMethods({
 
   /* the layout just flipped between phone and tablet */
   _phoneChanged() {
-    this._phoneHouse(); this._phoneMore(false); this._phoneMark(); this._phonePill(); this._phoneTitles(); this._phoneChips(); this._phoneOverlays(); this._sheetsChanged(); this._navPlace(false); /* the rail or the tab bar just appeared: measure it */
+    this._phoneHouse(); this._phoneMore(false); this._phoneMark(); this._phonePill(); this._phoneClock(); this._phoneTitles(); this._phoneChips(); this._phoneOverlays(); this._sheetsChanged(); this._navPlace(false); /* the rail or the tab bar just appeared: measure it */
     if (this._idle) this._idleSync();
     this._fsSync(); /* the full screen button is tablet only: the phone layout brings Home Assistant's header and sidebar back */
     requestAnimationFrame(() => { if (this._built && this._h) this._update(); }); /* pages re-measure at the new size */
@@ -364,6 +365,8 @@ addMethods({
     const p = this._nv && this._nv.pill; if (!p) return;
     const to = this._phone ? this.$('hchips') : this.$('screen'); if (to && p.parentNode !== to) to.appendChild(p);
   },
+  /* the clock is first in the header: inside the chip row on the tablet, beside it on the phone, so it never scrolls away */
+  _phoneClock() { const hc = this.$('hchips'); if (this._phone) hc.before(this._clk); else hc.prepend(this._clk); },
   /* the selected tab: a raised pill and heavier label (not colour alone) plus aria-current; More is selected while a page from its sheet shows */
   _phoneMark() {
     const nav = this.$('tabs'); if (!nav) return;
