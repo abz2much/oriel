@@ -16,6 +16,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ### Fixed
 - **Energy: the heat pump's month total shows.** `energy.consumers.heat_pump.month` could be set but was never shown. It is now in the list of every device.
+- **Energy: sensors in MWh are read correctly.** They used to show 1,000 times too low.
 - **Nova suggestions on Nova 10.** Nova 10 removed the action behind Yes, so the button failed. It now reads Review and opens Nova's Needs you page. Older versions of Nova keep Yes.
 - **System: messages show on phones.** The short message after an action, such as "Nova is napping", was never shown in the phone layout.
 

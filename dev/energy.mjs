@@ -195,6 +195,8 @@ for (const Z of [1, 1.3]) {
     return { open: d.classList.contains('show') && d.getClientRects().length > 0, names: rows.map((x) => x.name), rows, total: (r.getElementById('enAllS') || {}).textContent, title: (r.getElementById('enAllT') || {}).textContent, plugPath: (rows[3] || {}).path || '', scrolls: L.scrollHeight > L.clientHeight + 2, cutNumbers: cut, h: r.querySelector('#enAll .pn').offsetHeight, focus: r.activeElement && r.activeElement.id, top: L.scrollTop }; });
   const tapAll = async (page) => { await page.evaluate(() => { const b = document.querySelector('oriel-shell').shadowRoot.getElementById('enAllB'); if (b) { b.focus(); b.click(); } }); await page.waitForTimeout(500); };
   const { page, errors: errs } = await open({ cfg, prefs: true, states: { 'sensor.example_hp_month': st(174, { unit_of_measurement: 'kWh', device_class: 'energy' }), 'sensor.media_plug_power': st('unavailable', W()) } });
+  const mwh = await page.evaluate(() => { const e = document.querySelector('oriel-shell'), h = e._h; e._h = { ...h, states: { ...h.states, 'sensor.example_mwh': { entity_id: 'sensor.example_mwh', state: '0.174', attributes: { unit_of_measurement: 'MWh' } } } }; const v = e._enKwh('sensor.example_mwh'); e._h = h; return v; });
+  check('A sensor in MWh is read as kWh', Math.abs(mwh - 174) < 0.001, mwh);
   await tapAll(page); const l = await list(page);
   check('All devices: every device, biggest first, with a total', l.open && l.title === 'All devices' && eq(l.names, ['Heat pump', 'Fridge freezer', 'Washer', MEDIA]) && /^2\.40 kW now · 6\.1 kWh today$/.test(l.total), l);
   check('All devices: heat pump shows its month, the others do not', l.rows[0].month === '174 kWh this month' && l.rows.slice(1).every((x) => !x.month), l.rows);
@@ -210,6 +212,15 @@ for (const Z of [1, 1.3]) {
     await page.waitForTimeout(80); const v = await list(page); ways.push({ how, closed: !v.open, focus: await page.evaluate(() => (document.querySelector('oriel-shell').shadowRoot.activeElement || {}).id) });
   }
   check('All devices: Close, Escape and a tap outside each close it, and focus returns to the button', ways.every((w) => w.closed && w.focus === 'enAllB'), ways);
+  { /* the keyboard while the list is open: Escape works wherever focus is in the card, Tab stays in the list, and a dialog opened over the card keeps its own keys */
+    const at = () => page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot, x = r.activeElement, rows = [...r.querySelectorAll('#enAllL .dv')]; return !x ? '' : x === rows[rows.length - 1] ? 'last' : x.id || x.className; });
+    await tapAll(page); await page.keyboard.press('Shift+Tab'); const back = await at(); await page.keyboard.press('Tab'); const round = await at();
+    check('All devices: Tab goes round inside the list', back === 'last' && round === 'enAllX', { back, round });
+    await page.evaluate(() => { const i = document.createElement('input'); i.id = 'other'; document.body.appendChild(i); i.focus(); }); await page.keyboard.press('Escape'); const other = (await list(page)).open; await page.evaluate(() => document.getElementById('other').remove());
+    check('All devices: Escape in another dialog leaves the list open', other, other);
+    await page.locator('#enAllT').click(); await page.keyboard.press('Escape'); const v = await list(page);
+    check('All devices: Escape closes it after a tap on its title', !v.open, v.open);
+  }
   await page.evaluate(() => { const b = document.querySelector('oriel-shell').shadowRoot.getElementById('enAllB'); if (b) { b.click(); document.querySelector('oriel-shell').shadowRoot.getElementById('enAll').click(); } }); const dbl = await list(page);
   check('All devices: a second quick tap beside the list does not close it again', dbl.open, dbl.open); await page.waitForTimeout(100);
   await page.evaluate(() => { const x = document.querySelector('oriel-shell').shadowRoot.querySelector('#enAllL .dv'); if (x) x.click(); }); const more = await page.evaluate(() => window.__more[0]);

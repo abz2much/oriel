@@ -274,7 +274,14 @@ const EnergyExt = {
     $('enAllB').addEventListener('click', () => this._enAllOpen());
     $('enAllX').addEventListener('click', () => this._enAllClose());
     $('enAll').addEventListener('click', (e) => { if (e.target === $('enAll') && Date.now() - E.allAt > 400) this._enAllClose(); }); /* the second half of a double tap on the button lands here */
-    $('enAll').addEventListener('keydown', (e) => { if (e.key === 'Escape') this._enAllClose(); });
+    /* on the window while the list is open: after a tap on its title nothing in it has focus. Keys pressed outside the card (a Home Assistant dialog over it) are not ours. */
+    E.allKey = (e) => {
+      const p = e.composedPath(); if (p[0] !== document.body && !p.includes(this)) return;
+      if (e.key === 'Escape') { this._enAllClose(); return; }
+      if (e.key !== 'Tab') return;
+      const f = [$('enAllX'), ...$('enAllL').querySelectorAll('[tabindex="0"]')], i = f.indexOf(this.shadowRoot.activeElement), to = i < 0 ? 0 : i + (e.shiftKey ? -1 : 1);
+      e.preventDefault(); f[(to + f.length) % f.length].focus();
+    };
     // health strip
     const h = $('enHealth'), mk = (id, show) => { const s = document.createElement('span'); s.className = 'chip tp'; if (!show) s.classList.add('hide'); h.appendChild(s); this._enTap(s, id); return s; };
     E.online = (HL.inverter_online_from || []).filter(isEnt);
@@ -340,11 +347,11 @@ const EnergyExt = {
   /* ---------- All devices ---------- */
   _enAllOpen() {
     const E = this._en; if (!E.cons) return;
-    E.allAt = Date.now(); E.all = null; E.$('enAll').classList.add('show'); this._enAllDraw(); E.$('enAllL').scrollTop = 0;
+    E.allAt = Date.now(); E.all = null; E.$('enAll').classList.add('show'); window.addEventListener('keydown', E.allKey); this._enAllDraw(); E.$('enAllL').scrollTop = 0;
     setTimeout(() => { try { E.$('enAllX').focus({ preventScroll: true }); } catch (e) { /* closed again */ } }, 30);
   },
   _enAllClose() {
-    const E = this._en; if (!E || !E.$('enAll').classList.contains('show')) return;
+    const E = this._en; if (!E) return; window.removeEventListener('keydown', E.allKey); if (!E.$('enAll').classList.contains('show')) return;
     E.$('enAll').classList.remove('show'); E.all = null; try { E.$('enAllB').focus({ preventScroll: true }); } catch (e) { /* not shown */ }
   },
   /* The rows keep the order they opened in, so nothing moves under a finger; they are built again only when the devices themselves change.
@@ -375,7 +382,7 @@ const EnergyExt = {
 
   /* ---------- helpers ---------- */
   _enKw(id) { const s = this.st(id); if (!s) return null; const v = parseFloat(s.state); if (!Number.isFinite(v)) return null; return s.attributes.unit_of_measurement === 'kW' ? v : v / 1000; },
-  _enKwh(id) { const s = this.st(id); if (!s) return null; const v = parseFloat(s.state); if (!Number.isFinite(v)) return null; return s.attributes.unit_of_measurement === 'Wh' ? v / 1000 : v; },
+  _enKwh(id) { const s = this.st(id); if (!s) return null; const v = parseFloat(s.state); if (!Number.isFinite(v)) return null; const u = s.attributes.unit_of_measurement; return u === 'Wh' ? v / 1000 : u === 'MWh' ? v * 1000 : v; },
   _enSoc() {
     const a = this._enSocIds().map((id) => this.num(id)).filter((v) => v !== null);
     if (a.length) return a.reduce((x, y) => x + y, 0) / a.length;
@@ -593,5 +600,6 @@ registerPage({
   init() { return this._enInitPage(); },
   update() { this._updateEnergy(); this._enPack(); },
   leave() { this._enAllClose(); },
+  stop() { this._enAllClose(); },
   methods: EnergyExt,
 });
