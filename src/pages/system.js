@@ -89,7 +89,8 @@ const CSS = `
 #syMoreL .row{min-height:44px}
 #syTab{left:1006px;top:84px;width:250px}
 #syTab .ver{margin-top:auto;padding-top:14px}
-#syBatL .row,#syWatL .row{min-height:30px} #syWatL .row.nofit{display:none} #pgSystem b.gone{font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#wrap:not(.phone) #syTab.bare .btn small{display:none} #wrap:not(.phone) #pgSystem #syTab.tight .btn{min-height:44px;padding:5px 14px;margin-bottom:6px} #wrap:not(.phone) #pgSystem #syTab.tight .row{min-height:28px;padding:4px 0} #wrap:not(.phone) #pgSystem #syTab.tight .cap{margin:8px 0 2px} #wrap:not(.phone) #syTab.tight .ver{padding-top:8px}
+#syBatL .row,#syWatL .row{min-height:30px} #syBatL .row.nofit,#syWatL .row.nofit{display:none} #pgSystem b.gone{font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #syDbg{left:1006px;top:516px;width:250px;height:200px}
 #syDbgL{flex:1;min-height:0;overflow-y:auto;margin-top:6px}
 #syDbgL .row{font-size:12px;min-height:28px;padding:4px 0}
@@ -111,7 +112,7 @@ const HTML = () => `<div id="syWrap">
     <button class="btn" id="syBtnS">${ic('gear')}<span>${esc(S.ha_settings)}<small>${esc(S.ha_settings_hint)}</small></span></button>
     <button class="btn" id="syBtnN">${ic('moon')}<span>${esc(S.nova_nap)}<small>${esc(S.nova_nap_hint)}</small></span></button>
     <button class="btn" id="syBtnA" role="switch" aria-checked="false">${ic('reload')}<span>${esc(S.auto_rotate)}<small id="syArSub"></small></span><i class="tg" aria-hidden="true"></i></button>
-    <div id="syBat"><div class="cap" id="syBatH"></div><div id="syBatL"></div></div>
+    <div id="syBat"><div class="cap" id="syBatH"></div><div id="syBatL"></div><div id="syBatM" class="row tap hide" data-more><span></span></div></div>
     <div id="syWat" class="hide"><div class="cap" id="syWatH">${esc(S.sy_watching)}</div><div id="syWatL"></div></div>
     <div class="hd ver"><span>Oriel</span><small>v${VERSION}</small></div></div>
   <div id="syDbg" class="abs glass mid card"><div class="hd"><span>${esc(S.debug)}</span><small id="syDbgS"></small></div><div id="syDbgL"></div></div>
@@ -165,6 +166,7 @@ const SystemExt = {
     $('syArt').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('syThing')) { e.preventDefault(); act(e); } });
     $('syMoreL').addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('.row'); if (!r) return; this._syMore(false); if (r.dataset.e) this.moreInfo(r.dataset.e); else open(this._sy.things[Number(r.dataset.i)]); });
     pg.addEventListener('click', (e) => { const m = $('syMoreL'); if (!m.classList.contains('hide') && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-more]'))) this._syMore(false); });
+    this.tap($('syBatM'), () => this._syMore(undefined, 'batt'));
     $('syBtnN').classList.toggle('hide', !nova);
     $('syDbg').classList.toggle('hide', !c.debug_panel);
     this._syPack();
@@ -174,7 +176,7 @@ const SystemExt = {
   /* the side columns stack by the cards' real heights; the last card in each column fills to the bottom */
   _syPack() {
     const $ = this._sy && this._sy.$; if (!$) return;
-    this._syWatFit();
+    this._syTabFit();
     const px = $('syPx'), at = px.scrollTop; px.classList.remove('tight', 'bare', 'scroll');
     [['syHA', 'syHost', 'syPx'], ['syTab', 'syDbg']].forEach((ids) => {
       const shown = ids.map($).filter((n) => n && !n.classList.contains('hide'));
@@ -200,14 +202,17 @@ const SystemExt = {
     rows.forEach((w, i) => { const r = document.createElement('div'); r.className = 'row tap' + (i ? '' : ' nb'); r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = w.name; r.lastChild.textContent = w.text; r.lastChild.className = w.state === 'past' ? 'pill warn' : w.state === 'gone' ? 'gone' : ''; this.tap(r, () => this.moreInfo(w.entity)); box.appendChild(r); });
     const m = document.createElement('div'); m.className = 'row tap'; m.dataset.more = ''; m.innerHTML = '<span></span>'; this.tap(m, () => this._syMore(undefined, 'watch')); box.appendChild(m);
   },
-  /* a phone shows every row; a tablet up to four, and fewer while the column (with 120 left for Debug) runs past the page, down to one line with the count */
-  _syWatFit() {
-    const Y = this._sy, $ = Y.$, n = (Y.watch || []).length; if (!n) return;
-    const rows = [...$('syWatL').children], more = rows.pop(), tab = $('syTab'), dbg = $('syDbg');
-    const show = (k) => { rows.forEach((r, i) => r.classList.toggle('nofit', i >= k)); $('syWatH').classList.toggle('hide', !k); more.classList.toggle('nofit', k >= n); more.firstChild.textContent = k ? t('sy_more', { n: n - k }) : `${S.sy_watching} · ${n}`; };
-    let k = this._phone ? n : Math.min(4, n); show(k); if (this._phone) return;
-    tab.style.height = ''; const room = 692 - (dbg.classList.contains('hide') ? 0 : 134);
-    while (k && tab.offsetHeight > room) show(--k);
+  /* a phone shows every watched row, a tablet up to four. While the tablet's column (with 120 left for Debug) runs past the page:
+     slimmer buttons, no small lines, fewer watched rows down to one line with the count, then fewer batteries */
+  _syTabFit() {
+    const Y = this._sy, $ = Y.$, tab = $('syTab'), n = (Y.watch || []).length, low = (Y.low || []).length, bats = low ? [...$('syBatL').children] : [], rows = [...$('syWatL').children], more = rows.pop();
+    const watch = (k) => { if (!n) return; rows.forEach((r, i) => r.classList.toggle('nofit', i >= k)); $('syWatH').classList.toggle('hide', !k); more.classList.toggle('nofit', k >= n); more.firstChild.textContent = k ? t('sy_more', { n: n - k }) : `${S.sy_watching} · ${n}`; };
+    const batt = (k) => { bats.forEach((r, i) => r.classList.toggle('nofit', i >= k)); $('syBatM').classList.toggle('hide', k >= low); $('syBatM').firstChild.textContent = t('sy_more', { n: low - k }); };
+    let w = this._phone ? n : Math.min(4, n), b = bats.length; tab.classList.remove('tight', 'bare'); watch(w); batt(b); if (this._phone) return;
+    tab.style.height = ''; const room = 692 - ($('syDbg').classList.contains('hide') ? 0 : 134), over = () => tab.offsetHeight > room;
+    ['tight', 'bare'].forEach((c) => { if (over()) tab.classList.add(c); });
+    while (w && over()) watch(--w);
+    while (b > 1 && over()) batt(--b);
   },
   /* the Proxmox card: rebuilt only when what it says changes, so focus stays */
   _syPx(px) {
@@ -265,17 +270,17 @@ const SystemExt = {
       this._syToast(x.code === 'unauthorized' ? S.px_ask_admin : msg);
     }
   },
-  /* the "+N more" list, of the things round the tower or of everything watched: toggles, or shows (true) / hides (false) */
+  /* the "+N more" list, of the things round the tower, of everything watched or of the low batteries: toggles, or shows (true) / hides (false) */
   _syMore(show, kind) {
     const Y = this._sy, m = Y.$('syMoreL'), hid = m.classList.contains('hide'), k0 = kind || (show ? Y.moreKind : '') || 'things', on = show === undefined ? hid || k0 !== Y.moreKind : show;
     m.classList.toggle('hide', !on);
     if (!on) return;
-    Y.moreKind = k0; const watch = k0 === 'watch';
-    const more = watch ? (Y.watch || []).map((w) => ({ e: w.entity, name: w.name, pill: w.text, cls: w.state === 'past' ? 'pill warn' : w.state === 'gone' ? 'gone' : '' })) : Y.more || [], sig = JSON.stringify([k0, more.map((x) => [x.i, x.e, x.name, x.pill, x.cls])]);
+    Y.moreKind = k0; const own = k0 !== 'things'; /* rows that open an entity */
+    const more = k0 === 'batt' ? (Y.low || []).map(([name, v, e]) => ({ e, name, pill: Math.round(v) + '%', cls: 'pill warn' })) : own ? (Y.watch || []).map((w) => ({ e: w.entity, name: w.name, pill: w.text, cls: w.state === 'past' ? 'pill warn' : w.state === 'gone' ? 'gone' : '' })) : Y.more || [], sig = JSON.stringify([k0, more.map((x) => [x.i, x.e, x.name, x.pill, x.cls])]);
     if (m.dataset.s === sig && m.firstChild) return;
     m.dataset.s = sig;
-    m.innerHTML = `<div class="hd"><span></span></div>` + more.map((x, k) => `<div class="row tap${k ? '' : ' nb'}" ${watch ? `data-e="${esc(x.e)}"` : `data-i="${x.i}"`} role="button" tabindex="0"><span></span><b></b></div>`).join('');
-    m.querySelector('.hd span').textContent = watch ? S.sy_watching : t('sy_more', { n: more.length });
+    m.innerHTML = `<div class="hd"><span></span></div>` + more.map((x, k) => `<div class="row tap${k ? '' : ' nb'}" ${own ? `data-e="${esc(x.e)}"` : `data-i="${x.i}"`} role="button" tabindex="0"><span></span><b></b></div>`).join('');
+    m.querySelector('.hd span').textContent = k0 === 'batt' ? S.low_batteries : own ? S.sy_watching : t('sy_more', { n: more.length });
     m.querySelectorAll('.row').forEach((r, k) => {
       r.firstChild.textContent = more[k].name; r.lastChild.textContent = more[k].pill; r.lastChild.className = more[k].cls || '';
       r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } });
@@ -367,7 +372,7 @@ const SystemExt = {
     };
     bar('cpu', 60, 85); bar('memory', 75, 90); bar('disk', 75, 90); bar('cpu_temperature');
     // batteries
-    const lowPct = Number(c.low_battery_pct) || 20, low = lowBatteries(Sx, lowPct);
+    const lowPct = Number(c.low_battery_pct) || 20, low = lowBatteries(Sx, lowPct); this._sy.low = low;
     set('syBatH', low.length ? S.low_batteries : S.sy_batteries);
     const bl = $('syBatL'), bsig = JSON.stringify(low.slice(0, 5));
     if (bl.dataset.s !== bsig) {

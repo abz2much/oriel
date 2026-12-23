@@ -29,7 +29,7 @@ A page appears in the side rail once at least one of its entities is set. System
 | `alarm` | entity (alarm_control_panel) | none | Header button. Also the Security page's panel unless `security.alarm` is set. |
 | `front_door` | entity (binary_sensor) | none | Header door button. It turns red when the door is open. |
 | `windows` | list of entities (binary_sensor) | `[]` | Header window button. It turns red when any window is open, and a tap opens the first open window (or the first in the list). Hidden when empty. |
-| `clock` | true or false | `true` | The time and date at the start of the header, on every page. |
+| `clock` | true or false | `true` | The time and date at the start of the header, on every page. When off, Home shows the date above the greeting and on Coming up. |
 | `currency` | text | `auto` | `auto` uses Home Assistant's currency. Or a code such as `GBP`. |
 | `settings_path` | text | `/config` | Where the System page's settings button goes. |
 | `theme` | theme id | `classic` | Colour theme, see [Themes](features.md#themes). An unknown id falls back to Classic. |
