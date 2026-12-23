@@ -1,6 +1,7 @@
 /* Checks the Energy page's pure logic (src/pages/energy-data.js): the flow split and ring shares, and the
    Big consumers ranking from Home Assistant's Energy settings. Usage: node dev/energy-data.mjs. Exits 1 on a failure. */
-import { flowSplit, rankConsumers, sumChanges } from '../src/pages/energy-data.js';
+import { flowSplit, rankConsumers, sumChanges, sumDevices, fmtPower, isHeatPump } from '../src/pages/energy-data.js';
+import { icon } from '../src/util.js';
 import { SECTIONS } from '../src/editor/schema.js';
 import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
 import { ED } from '../src/strings.js';
@@ -96,6 +97,18 @@ const kwh = { 'sensor.fridge_energy': 1.1, 'sensor.washer_energy': 0.9, 'sensor.
 }
 check('empty or missing settings: no devices', rankConsumers({ device_consumption: [] }, {}, hass).length === 0 && rankConsumers(null, {}, hass).length === 0);
 check('no registry (older HA): nothing thrown, nothing dropped but sub-devices', rankConsumers(prefs, kwh, { states: hass.states }, 10).length === 6);
+
+// ---- all devices: the whole list, its total, how power reads, and which row is the heat pump
+{
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('all devices: everything the card could show, biggest first', rankConsumers(prefs, kwh, hass, Infinity).length === 6 - 1 && eq(rankConsumers(prefs, kwh, hass, Infinity).map((x) => x.name), rankConsumers(prefs, kwh, hass, 10).map((x) => x.name)));
+  check('total: skips missing readings', eq(sumDevices([{ kw: 0.4, kwh: 2 }, { kw: null, kwh: 1 }, { kw: 0.1, kwh: null }]), { kw: 0.5, kwh: 3 }), sumDevices([{ kw: 0.4, kwh: 2 }]));
+  check('total: no rounding noise (0.1 + 0.2 is 0.3)', eq(sumDevices([{ kw: 0.1, kwh: 0.1 }, { kw: 0.2, kwh: 0.2 }]), { kw: 0.3, kwh: 0.3 }));
+  check('total: nothing reporting is null, not 0', eq(sumDevices([{ kw: null, kwh: null }]), { kw: null, kwh: null }));
+  check('power: watts under 1 kW', eq([0, 0.0004, 0.42, 0.9996, 1, 2.345, null].map(fmtPower), ['0 W', '0 W', '420 W', '1.00 kW', '1.00 kW', '2.35 kW', '–']), [0, 0.0004, 0.42, 0.9996, 1, 2.345, null].map(fmtPower));
+  check('heat pump: matched by power or energy sensor', isHeatPump({ power: 'sensor.a', energy: 'sensor.b' }, { power: 'sensor.a', today: '' }) && isHeatPump({ power: null, energy: 'sensor.b' }, { power: '', today: 'sensor.b' }) && !isHeatPump({ power: null, energy: 'sensor.c' }, { power: '', today: '' }));
+  check('icon: plug is drawn', /d="M/.test(icon('plug')), icon('plug'));
+}
 
 // ---- statistics sum
 check('sumChanges adds the hourly changes', near(sumChanges({ 'sensor.x': [{ change: 0.5 }, { change: 0.25 }, { change: null }] }, 'sensor.x'), 0.75));

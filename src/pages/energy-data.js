@@ -56,3 +56,14 @@ export function rankConsumers(prefs, kwhById, hass, n = 3) {
   out.sort((a, b) => { const A = key(a), B = key(b); return B[0] - A[0] || B[1] - A[1]; });
   return out.slice(0, n);
 }
+
+/* what the listed devices use together; null when none of them reports */
+export function sumDevices(rows) {
+  const add = (k) => { const v = rows.map((r) => r[k]).filter(Number.isFinite); return v.length ? +v.reduce((a, b) => a + b, 0).toFixed(3) : null; };
+  return { kw: add('kw'), kwh: add('kwh') };
+}
+export function fmtPower(kw) {
+  if (!Number.isFinite(kw)) return '–'; const w = Math.round(kw * 1000);
+  return Math.abs(w) < 1000 ? `${w} W` : `${(w / 1000).toFixed(2)} kW`;
+}
+export function isHeatPump(row, hp) { return (!!hp.power && row.power === hp.power) || (!!hp.today && row.energy === hp.today); }
