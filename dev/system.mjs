@@ -23,7 +23,7 @@ const HUBS = (c) => { c.system.connections = [
 const WELL = { 'update.some_addon': ['off', {}], 'sensor.remote_battery': ['80', { device_class: 'battery', friendly_name: 'TV remote battery' }],
   [ZB]: ['on', {}], [ZW]: ['ready', {}], [RU]: ['on', {}] };
 
-async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} } } = {}) {
+async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} }, reject = null } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
@@ -32,15 +32,15 @@ async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {}
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
   const st = mkStates(); Object.entries(states).forEach(([k, v]) => { if (v === null) delete st[k]; else st[k] = { entity_id: k, state: v[0], attributes: v[1] || {}, last_changed: new Date(T0).toISOString(), last_updated: new Date(T0).toISOString() }; });
-  await page.evaluate(({ cfg, st, ws, services }) => {
+  await page.evaluate(({ cfg, st, ws, services, reject }) => {
     window.__calls = []; window.__more = []; window.__msgs = []; window.__ws = []; window.__api = [];
     const inner = eval('(' + ws + ')');
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.addEventListener('hass-more-info', (ev) => window.__more.push(ev.detail.entityId));
     e.hass = { states: st, services, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
-      callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); },
+      callService: (d, s, data) => { window.__calls.push([d, s, data]); return reject ? Promise.reject(reject) : Promise.resolve(); },
       callWS: (m) => { window.__msgs.push(m); return inner(m); }, callApi: async () => [] };
-  }, { cfg, st, ws: CALLWS_SRC, services });
+  }, { cfg, st, ws: CALLWS_SRC, services, reject });
   await page.waitForTimeout(400);
   await page.evaluate(() => document.querySelector('oriel-shell')._setPage('system'));
   await page.waitForTimeout(500);
@@ -266,6 +266,52 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
   const dbg = async (on) => { const o = await open(cfgWith((c) => { PX({ enabled: on })(c); c.system.debug_panel = true; }), { states: WELL }); const x = await sr(o.page, (r) => r.getElementById('syDbgL').textContent); await o.page.close(); return x; };
   const [d0, d1] = await Promise.all([dbg(false), dbg(true)]);
   check('debug panel: Proxmox entities only while it is on', !d0.includes(PXE.u) && d1.includes(PXE.u), [d0, d1]);
+}
+
+// ---- Proxmox: Install and Restart always ask first. Every call here goes to a fake.
+{
+  const set = (page, o) => page.evaluate((o) => { const e = document.querySelector('oriel-shell'), st = { ...e._h.states }; Object.entries(o).forEach(([k, v]) => { st[k] = { entity_id: k, state: v, attributes: {} }; }); e.hass = { ...e._h, states: st }; }, o);
+  const click = (page, id) => sr(page, (r, id) => { const b = r.getElementById(id); if (b) b.click(); return !!b; }, id);
+  const seen = (page) => sr(page, (r) => { const q = (id) => r.getElementById(id), n = q('syConf') || { classList: { contains: () => false }, querySelector: () => ({}) }, dis = (id) => (q(id) ? q(id).disabled : null), T = q('syToast');
+    return { open: n.classList.contains('show'), title: (q('syConfT') || {}).textContent, text: (q('syConfP') || {}).textContent, html: (q('syConfP') || {}).childElementCount, ok: (q('syConfOk') || {}).textContent, focus: r.activeElement && r.activeElement.id, i: dis('syPxI'), r: dis('syPxR'), toast: T.classList.contains('on') ? T.textContent : '', calls: window.__calls }; });
+  const run = async (fn, o = {}) => { const x = await open(cfgWith(PX(o.cfg)), { states: Object.assign(PXS('9', 'on'), o.states), reject: o.reject, w: o.w, h: o.h }); const p = x.page, out = await fn(p, { ask: async (id) => { await click(p, id); await p.waitForTimeout(80); }, wait: () => p.waitForTimeout(450), click: (id) => click(p, id), set: (v) => set(p, v), seen: () => seen(p) }); await p.close(); return Object.assign(out, { errors: x.errors.filter((e) => !/\[oriel\]/.test(e)) }); };
+  const press = (id) => async (p, x) => { await x.ask(id); await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return x.seen(); };
+  const INSTALL = JSON.stringify([['script', 'turn_on', { entity_id: PXE.i }]]);
+  const LOST = { error: { code: 3, message: 'Connection lost' } };
+  const [q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph] = await Promise.all([
+    run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }),
+    run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }, { cfg: { install_text: 'Takes a <b>snapshot</b> first.' } }),
+    run(async (p, x) => { await x.ask('syPxR'); return x.seen(); }),
+    run(async (p, x) => { const o = []; await x.ask('syPxI'); await x.click('syConfX'); o.push(await x.seen()); await x.ask('syPxI'); await x.click('syConf'); o.push(await x.seen()); await x.ask('syPxI'); await p.keyboard.press('Escape'); await p.waitForTimeout(50); o.push(await x.seen()); return { o }; }),
+    run(async (p, x) => { await x.click('syPxI'); await x.click('syConfOk'); const a = await x.seen(); await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return { a, b: await x.seen() }; }),
+    run(async (p, x) => { await x.ask('syPxI'); await x.wait(); await sr(p, (r) => { const b = r.getElementById('syConfOk'); if (b) { b.click(); b.click(); } }); await p.waitForTimeout(80); return x.seen(); }),
+    run(press('syPxR')),
+    run(press('syPxR'), { cfg: { restart: 'script.example_restart' }, states: { 'script.example_restart': ['off', {}] } }),
+    run(async (p, x) => { await x.ask('syPxI'); const was = (await x.seen()).open; await x.set({ [PXE.u]: '0' }); await x.wait(); await x.click('syConfOk'); return Object.assign(await x.seen(), { was }); }),
+    run(async (p, x) => { const a = await press('syPxI')(p, x); await p.clock.fastForward(50000); await p.waitForTimeout(80); const b = await x.seen(); await p.clock.fastForward(11000); await p.waitForTimeout(80); return { a, b, c: await x.seen() }; }),
+    run(async (p, x) => { const a = await press('syPxI')(p, x); await x.set({ [PXE.i]: 'on' }); await p.clock.fastForward(65000); await p.waitForTimeout(80); const b = await x.seen(); await x.set({ [PXE.i]: 'off' }); await p.waitForTimeout(80); return { a, b, c: await x.seen() }; }),
+    run(press('syPxI'), { reject: { code: 'home_assistant_error', message: 'Host is asleep' } }),
+    run(press('syPxI'), { reject: { code: 'unauthorized', message: 'Unauthorized' } }),
+    run(press('syPxR'), { reject: LOST }), run(press('syPxI'), { reject: LOST }),
+    run(press('syPxI'), { w: 390, h: 844 })]);
+  check('Install asks first and sends nothing; Cancel has the focus', q1.open && q1.title === 'Install Proxmox updates?' && q1.text === 'This runs your install script on the host.' && q1.ok === 'Install' && q1.focus === 'syConfX' && !q1.calls.length, q1);
+  check('the Install question shows your own text, as text', q2.text === 'Takes a <b>snapshot</b> first.' && q2.html === 0, q2);
+  check('Restart asks first and says what stops', q3.open && q3.title === 'Restart the Proxmox host?' && q3.text === 'Everything running on it stops for a few minutes. That includes Home Assistant if it runs there.' && q3.ok === 'Restart' && !q3.calls.length, q3);
+  check('Cancel, a tap outside and Escape each close the question and send nothing', shut.o.every((v) => !v.open && !v.calls.length) && q1.open, shut);
+  check('a tap in the first 400 ms does nothing, a later one sends exactly one script call', fast.a.open && !fast.a.calls.length && JSON.stringify(fast.b.calls) === INSTALL && fast.b.toast === 'Install started', fast);
+  check('two quick taps on Install send one call', JSON.stringify(twice.calls) === INSTALL, twice);
+  check('Restart presses the button', JSON.stringify(rb.calls) === JSON.stringify([['button', 'press', { entity_id: PXE.b }]]) && rb.toast === 'Restart started', rb);
+  check('Restart runs a script when that is what is set', JSON.stringify(rs.calls) === JSON.stringify([['script', 'turn_on', { entity_id: 'script.example_restart' }]]), rs);
+  check('the question closes when there is nothing left to install, and sends nothing', gone.was && !gone.open && !gone.calls.length, gone);
+  check('after a press that button pauses for 60 s, the other one does not', pause.a.i === true && pause.a.r === false && pause.b.i === true && pause.c.i === false, pause);
+  check('the pause lasts as long as the script runs', run1.b.i === true && run1.c.i === false, run1);
+  check('a refused call says why and the button works again', refuse.toast === 'Host is asleep' && refuse.i === false, refuse);
+  check('someone who may not do it is told to ask an admin', auth.toast === 'Ask an admin to do this' && auth.i === false, auth);
+  check('a restart that cuts the connection counts as started', lost.toast === 'Restart started' && lost.r === true, lost);
+  check('an install that loses the connection is not called started', lostI.toast === 'Connection lost' && lostI.i === false, lostI);
+  check('phone: the message shows after Install', ph.toast === 'Install started' && ph.calls.length === 1, ph);
+  const all = [q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph];
+  check('no page errors (Proxmox questions)', all.every((x) => !x.errors.length), all.map((x) => x.errors));
 }
 
 let failed = 0;

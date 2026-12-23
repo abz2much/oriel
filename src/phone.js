@@ -12,7 +12,7 @@ const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the 
 const PHONE_PAD = 12; /* drawing units around the house on the phone */
 const LABEL_PX = 12.4; /* the smallest label text on the phone, in screen pixels */
 /* Pop-ups that live inside a page on the tablet; the phone moves them to the screen level so they are sheets over the whole screen. */
-const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvSheet', 'nvToast', 'syToast'];
+const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvSheet', 'nvToast', 'syConf', 'syToast'];
 /* Every pop-up on the phone: its element, the part that moves with a swipe down, where a swipe may start, and how to close it. */
 const SHEETS = [
   { id: 'more', panel: '.pn', close: (s) => s._phoneMore(false), own: true },
@@ -21,6 +21,7 @@ const SHEETS = [
   { id: 'vcConf', panel: '.pn', handle: '.pn', close: (s) => s._vcClose() },
   { id: 'vcMenu', panel: null, handle: null, close: (s) => s._vcMenuClose() },
   { id: 'nvConf', panel: '.pn', handle: '.pn', close: (s) => s._nvConfirmClose() },
+  { id: 'syConf', panel: '.pn', handle: '.pn', close: (s) => s._pxClose() },
   { id: 'nvSheet', panel: '.pn', handle: '.pn', close: (s) => s._nvSheetClose() },
   { id: 'lrPanel', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrPanel', false) },
   { id: 'lrDoors', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrDoors', false) },
@@ -197,15 +198,15 @@ const PHONE_CSS = `
 #wrap.phone #nvOff{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:120px}
 /* Pop-ups: every one is a sheet from the bottom edge (safe-area aware, above the tab bar), the page behind does not scroll */
 #wrap.phone.sheet #pages{overflow:hidden}
-#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone #nvSheet,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
-#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
-#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .ph{touch-action:none}
+#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone #syConf,#wrap.phone #nvSheet,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #syConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
+#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #syConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .ph{touch-action:none}
 #wrap.phone #shop li{min-height:48px} #wrap.phone #shop .clr{height:48px;min-height:48px} #wrap.phone #shop input{height:48px}
 #wrap.phone #bell .cam{width:100%;border-radius:28px;max-height:100%;overflow-y:auto;padding-top:16px} #wrap.phone #bell .feed{height:auto;aspect-ratio:16/9;max-height:56vh;margin:0 16px;border-radius:20px;overflow:hidden} #wrap.phone #bell .feed.fit{height:auto;max-height:none;width:calc(100% - 32px);margin:0 auto;overflow:clip} #wrap.phone #bell .feed.msg{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 20px;font-size:14px} /* inset like the other sheets, so a name drawn at the corner is not cut by the rounded edge */ #wrap.phone #bell .cap{padding:12px 18px;gap:10px} #wrap.phone #bell .cap button{height:44px}
 /* confirm steps: Cancel, then a large Confirm button set well apart from it */
-#wrap.phone #vcConf .btns,#wrap.phone #nvConf .r{display:flex;flex-direction:column;gap:0;margin-top:18px}
-#wrap.phone #vcConf .btns button,#wrap.phone #nvConf .nvB{height:52px;flex:none;font-size:16px}
-#wrap.phone #vcConf .btns button.go,#wrap.phone #nvConf .nvB.go{height:64px;margin-top:28px;font-size:17px;border-radius:32px}
+#wrap.phone #vcConf .btns,#wrap.phone #nvConf .r,#wrap.phone #syConf .r{display:flex;flex-direction:column;gap:0;margin-top:18px}
+#wrap.phone #vcConf .btns button,#wrap.phone #nvConf .nvB,#wrap.phone #syConf .r button{height:52px;flex:none;font-size:16px}
+#wrap.phone #vcConf .btns button.go,#wrap.phone #nvConf .nvB.go,#wrap.phone #syConf .r button.go{height:64px;margin-top:28px;font-size:17px;border-radius:32px}
 #wrap.phone #nvConf .pn{gap:6px} #wrap.phone #nvConf b{font-size:22px}
 #wrap.phone #vcMenu{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px)!important;right:calc(env(safe-area-inset-right,0px) + 12px);top:auto!important;bottom:calc(var(--kb,0px) + env(safe-area-inset-bottom,0px) + 12px);width:auto;min-width:0;z-index:50;padding:10px;border-radius:28px;max-height:70%;overflow-y:auto;box-shadow:0 0 0 200vmax rgba(var(--oriel-scrim),.5)}
 #wrap.phone #vcMenu button{height:52px;font-size:16px} #wrap.phone #vcMenu .stp button{height:52px;width:64px} #wrap.phone #vcMenu .mx{margin-top:8px;text-align:center;background:rgba(var(--oriel-ink),.1);border-radius:26px}
