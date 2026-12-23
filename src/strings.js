@@ -503,7 +503,7 @@ export const S = {
   sy_unavail: 'Unavailable entities · {n}',
   sy_backups: 'Backups',
   sy_next: 'Next {x}',
-  sy_batteries: 'Batteries',
+  sy_batteries: 'Batteries', sy_watching: 'Watching',
   sy_see_all: 'See all',
   check: 'Check',
   update: 'Update', open_updates: 'Open updates', auto_rotate: 'Auto rotate', auto_rotate_sub: 'Every {idle} s, {after} min after a touch',

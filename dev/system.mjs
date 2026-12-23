@@ -325,6 +325,31 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
   check('no page errors (Proxmox questions)', all.every((x) => !x.errors.length), all.map((x) => x.errors));
 }
 
+// ---- Watching: the user's own sensors, with their own limits
+{
+  const E = ['salt', 'filter', 'score', 'pressure', 'tank', 'pool'].map((k) => 'sensor.example_' + k), pc = (v) => [v, { unit_of_measurement: '%' }];
+  const LIST = [{ name: 'Water filter', entity: E[1], above: 95 }, { name: 'Softener salt', entity: E[0], below: 20 }, { name: 'Health score', entity: E[2], below: 50 }, { name: 'Boiler pressure', entity: E[3], below: 1, above: 2.5 }, { name: 'Oil tank', entity: E[4], below: 15 }, { name: 'Pool', entity: E[5], below: 5 }];
+  const GOOD = { ...WELL, [E[0]]: pc('61'), [E[1]]: pc('81'), [E[2]]: pc('82'), [E[3]]: ['1.6', { unit_of_measurement: 'bar' }], [E[4]]: pc('70'), [E[5]]: ['21', { unit_of_measurement: '°C' }] };
+  const seen = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClientRects().length > 0, tx = (e) => [...e.children].map((c) => c.textContent).join(' '), w = r.getElementById('syWat'), m = r.getElementById('syMoreL'); if (!w) return { shown: false, rows: [], list: [] };
+    const rows = [...w.querySelectorAll('.row')].filter(vis), more = rows.find((e) => e.hasAttribute('data-more')), last = rows[rows.length - 1];
+    return { shown: vis(w), head: r.getElementById('syHeadT').textContent, sub: r.getElementById('syHeadS').textContent, cap: vis(r.getElementById('syWatH')) ? r.getElementById('syWatH').textContent : '', rows: rows.filter((e) => e !== more).map(tx), more: more ? tx(more).trim() : '', warn: w.querySelectorAll('.pill.warn').length, grey: w.querySelectorAll('b.gone').length, text: last ? last.lastChild.textContent : '', list: vis(m) ? [...m.querySelectorAll('.row')].map(tx) : [], title: vis(m) ? m.querySelector('.hd').textContent : '' }; });
+  const at = async (n, over = {}, opt = {}, then) => { const x = await open(cfgWith((c) => { HUBS(c); c.system.debug_panel = false; c.system.watch = LIST.slice(0, n); }), { ...opt, states: { ...GOOD, ...over } }); const more = then ? await then(x.page) : null, v = await seen(x.page); v.then = more; await x.page.close(); v.errors = x.errors; return v; };
+  const tapRow = (sel) => (page) => sr(page, (r, sel) => { const e = r.querySelector(sel); if (e) e.click(); }, sel);
+  const [none, fine, past, gone, six, phone, opened, again] = await Promise.all([at(0), at(4), at(4, { [E[0]]: pc('12') }), at(1, { [E[1]]: ['unavailable', {}] }),
+    at(6, {}, {}, tapRow('#syWat [data-more]')), at(6, {}, { w: 390, h: 844 }),
+    at(6, { [E[0]]: pc('12') }, {}, async (p) => { await tapRow('#syWat .row')(p); await tapRow('#syWat [data-more]')(p); await tapRow('#syMoreL .row')(p); return p.evaluate(() => window.__more); }),
+    at(4, {}, {}, async (p) => { await sr(p, (r) => { const e = r.querySelector('#syWat .row'); if (e) { e.focus(); e.dataset.same = '1'; } }); await p.evaluate(() => { const e = document.querySelector('oriel-shell'); e.hass = { ...e._h, states: { ...e._h.states } }; }); await p.waitForTimeout(100); return sr(p, (r) => !!r.activeElement && r.activeElement.dataset.same === '1'); })]);
+  check('Watching: hidden with nothing set', none.shown === false && fine.shown, [none, fine]);
+  check('Watching: values show when all is fine, headline says All good', fine.rows.length === 4 && fine.rows[0] === 'Water filter 81%' && fine.rows[3] === 'Boiler pressure 1.6 bar' && fine.warn === 0 && fine.head === 'All good' && fine.cap === 'Watching', fine);
+  check('Watching: past its limit is amber, first, and in the headline', past.rows[0] === 'Softener salt 12%' && past.warn === 1 && past.head === '1 thing needs you' && past.sub === 'Softener salt 12%', past);
+  check('Watching: not reporting is grey and not counted', gone.text === 'Not reporting' && gone.grey === 1 && gone.warn === 0 && gone.head === 'All good', gone);
+  check('Watching: six on a tablet shows four and +2 more, which opens the full list', six.rows.length === 4 && six.more === '+2 more' && six.list.length === 6 && six.title === 'Watching', six);
+  check('Watching: a phone shows all six', phone.rows.length === 6 && !phone.more, phone);
+  check('Watching: a row opens its details, from the list too', opened.then && opened.then.length === 2 && opened.then.every((x) => x === E[0]) && !opened.list.length, opened);
+  check('Watching: an update with nothing new keeps the row and its focus', again.then === true, again);
+  check('no page errors (Watching)', [none, fine, past, gone, six, phone, opened, again].every((v) => !v.errors.length), [none, fine, past, gone, six, phone, opened, again].map((v) => v.errors));
+}
+
 // ---- Proxmox: the notice in the header
 {
   const PEOPLE = (away) => ({ 'person.a': [away, { friendly_name: 'Alexandra' }], 'person.b': [away, { friendly_name: 'Bartholomew' }], 'person.c': [away, { friendly_name: 'Christabel' }] });

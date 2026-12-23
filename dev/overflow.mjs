@@ -149,6 +149,27 @@ if (PAGES.includes('system')) {
   } }));
 }
 
+/* System with the fullest right column: five low batteries, six things to watch and the Debug card. Known: five low batteries already run past the page
+   with Debug on, or with larger text; there Watching must add no more than its one line. */
+if (PAGES.includes('system')) {
+  const one = (id, state, attributes = {}) => [id, { entity_id: id, state, attributes }], ids = [1, 2, 3, 4, 5, 6].map((i) => 'sensor.example_watch_' + i);
+  const ex = Object.fromEntries([...[1, 2, 3, 4, 5].map((i) => one('sensor.example_batt_' + i, String(i + 3), { device_class: 'battery', friendly_name: 'A long device name ' + i + ' battery' })), ...ids.map((id) => one(id, '12.5', { unit_of_measurement: 'kWh' }))]);
+  await Promise.all([true, false].map(async (debug) => { const PC = structuredClone(cfg); PC.system.debug_panel = debug; PC.system.watch = ids.map((entity, i) => ({ name: 'Something to watch with a long name ' + (i + 1), entity, below: i ? 1 : 20 }));
+    for (const ZOOM of ZOOMS) for (const [W, H] of SIZES) {
+      const { page, errors } = await open(W, H, ZOOM, ex, PC, 'system');
+      await page.evaluate(() => document.querySelector('oriel-shell')._syPack());
+      const bad = await page.evaluate(SCAN, 'system');
+      const v = await page.evaluate((Z) => { const r = document.querySelector('oriel-shell').shadowRoot, q = (id) => r.getElementById(id), k = q('syWrap').getBoundingClientRect().width / 1280, B = (e) => e.getBoundingClientRect(), y0 = B(q('syWrap')).top, vis = (e) => !!e && e.getClientRects().length > 0; if (!q('syWat')) return { ok: false };
+        const tab = q('syTab'), dbg = q('syDbg'), end = (B(vis(dbg) ? dbg : tab).bottom - y0) / k, ver = B(r.querySelector('#syTab .ver')), more = r.querySelector('#syWat [data-more]'), m = vis(more) && B(more), rows = [...q('syWat').querySelectorAll('.row:not([data-more])')].filter(vis).length, at = m && (m.bottom - y0) / k, verIn = ver.bottom <= B(tab).bottom + 1 && !!m && m.bottom <= ver.top + 1, text = m && more.textContent;
+        q('syWat').style.display = 'none'; document.querySelector('oriel-shell')._syPack(); const without = (B(vis(dbg) ? dbg : tab).bottom - y0) / k; q('syWat').style.display = '';
+        return { ok: verIn && (at <= 777 || without > 777) && (end <= 777 || (without > 777 - 40 * Z && rows === 0 && end - without <= 40 * Z)), end, without, at, rows, more: text }; }, ZOOM);
+      check(`${W}x${H} text x${ZOOM} system with Watching${debug ? ' and Debug' : ''}: the column ends inside the page, or Watching is one line in a column that is full without it`, v.ok, JSON.stringify(v));
+      check(`${W}x${H} text x${ZOOM} system with Watching${debug ? ' and Debug' : ''}: no text outside its box, nothing clipped`, bad.length === 0 && !errors.length, JSON.stringify(bad.slice(0, 5)) + errors.join());
+      await page.close();
+    }
+  }));
+}
+
 await browser.close();
 results.forEach((r) => console.log(r[0], r[1], r[2] ? '  ' + r[2] : ''));
 const f = results.filter((r) => r[0] === 'FAIL').length;
