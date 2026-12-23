@@ -79,6 +79,11 @@ export function detect(sectionKey, config, hass) {
       if (!f.d || !f.selector.entity) return;
       const cur = getPath(obj, f.name);
       if (cur !== undefined && cur !== '' && !(Array.isArray(cur) && !cur.length)) return;
+      if (f.d.px) { /* Proxmox: known by its integration, not its name. Two hosts: a guess, so not ticked */
+        const ids = proxmox(hass, f.d.px);
+        if (getPath(obj, f.when) === true && ids.length) out.push({ kind: 'field', path: f.name, field: f, value: ids[0], why: 'Proxmox', strong: ids.length === 1 && !inUse.has(ids[0]), alts: ids.slice(1, 3) });
+        return;
+      }
       const own = f.name.split('.').pop();
       const ranked = candidates(hass, f).map((st) => ({ id: st.entity_id, s: score(st, f.d) + (st.entity_id.split('.')[1].includes(own) ? 1 : 0) })).filter((x) => x.s >= 1 || (!f.d.dc && !f.d.w && !f.d.unit)).sort((a, b) => b.s - a.s);
       if (!ranked.length) return;
@@ -129,6 +134,15 @@ function kin(hass, a, b) {
   const da = reg(hass, a).device_id, db = reg(hass, b).device_id;
   if (da && db) return da === db;
   return objectId(b).startsWith(objectId(a) + '_');
+}
+/* what = 'updates' or 'restart', from Proxmox Extended Sensors (proxmox_sensors) and Home Assistant's own integration (proxmoxve) */
+function proxmox(hass, what) {
+  const ids = Object.keys(hass.states || {}).sort(), dom = (id, d) => id.startsWith(d + '.');
+  const ext = ids.filter((id) => reg(hass, id).platform === 'proxmox_sensors' && reg(hass, id).translation_key === (what === 'updates' ? 'node_updates' : 'node_reboot'));
+  const own = ids.filter((id) => reg(hass, id).platform === 'proxmoxve'), upd = own.filter((id) => dom(id, 'update'));
+  if (what === 'updates') return ext.concat(upd);
+  const hosts = upd.map((id) => reg(hass, id).device_id).filter(Boolean); /* virtual machines have restart buttons too, on their own devices */
+  return ext.concat(own.filter((id) => dom(id, 'button') && (hass.states[id].attributes || {}).device_class === 'restart' && hosts.includes(reg(hass, id).device_id)));
 }
 /* a room temperature sensor's humidity: same device, else same area, else the same name with "humidity" for "temperature" */
 function pairHumidity(hass, temp, hums) {

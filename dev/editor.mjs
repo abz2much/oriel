@@ -330,6 +330,31 @@ check('card: a new config switches theme at once; unknown id shows Classic', swa
   check('system auto-detect: skips hubs already in the list', items2.length === 2 && !items2.some((i) => i.entity === 'binary_sensor.remote_ui'), JSON.stringify(items2.map((i) => i.entity)));
   check('system auto-detect: nothing found, nothing offered', !detect('system', { type: 'custom:oriel-shell' }, { states: { 'sensor.x': { entity_id: 'sensor.x', state: '1', attributes: {} } } }).some((x) => x.path === 'connections'));
 }
+// ---- Proxmox: found by what the integrations say about their entities, never by name; nothing while it is off
+{
+  const E = (o) => Object.fromEntries(Object.entries(o).map(([id, [platform, device_id, key, dc]]) => [id, { reg: { entity_id: id, platform, device_id, ...(key ? { translation_key: key } : {}) }, st: { entity_id: id, state: '1', attributes: dc ? { device_class: dc } : {} } }]));
+  const run = (o, cfg = { enabled: true }, reg = true) => { const e = E(o), h = { states: {} }; if (reg) h.entities = {}; Object.keys(e).forEach((id) => { h.states[id] = e[id].st; if (reg) h.entities[id] = e[id].reg; }); return Object.fromEntries(detect('system', { type: 'custom:oriel-shell', system: { proxmox: cfg } }, h).filter((x) => x.path.startsWith('proxmox')).map((x) => [x.path, { v: x.value, strong: x.strong, alts: x.alts }])); };
+  const EXT = { 'sensor.example_a': ['proxmox_sensors', 'd1', 'node_updates'], 'sensor.example_updates': ['other', 'd9'], 'button.example_b': ['proxmox_sensors', 'd1', 'node_reboot'], 'button.example_proxmox_restart': ['other', 'd9', '', 'restart'], 'script.example_proxmox_update': ['script', null], 'binary_sensor.example_restart_needed': ['template', null] };
+  const OFF = { 'update.example_node': ['proxmoxve', 'node'], 'button.example_node_x': ['proxmoxve', 'node', '', 'restart'], 'button.example_vm_x': ['proxmoxve', 'vm', '', 'restart'], 'button.example_node_stop': ['proxmoxve', 'node'], 'update.example_addon': ['hassio', 'x'] };
+  const ext = run(EXT), off = run(OFF), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  check('proxmox auto-detect: Extended Sensors, whatever the entities are called', eq(ext, { 'proxmox.updates': { v: 'sensor.example_a', strong: true, alts: [] }, 'proxmox.restart': { v: 'button.example_b', strong: true, alts: [] } }), JSON.stringify(ext));
+  check("proxmox auto-detect: Home Assistant's own integration, the host's restart button and not a virtual machine's", eq(off, { 'proxmox.updates': { v: 'update.example_node', strong: true, alts: [] }, 'proxmox.restart': { v: 'button.example_node_x', strong: true, alts: [] } }), JSON.stringify(off));
+  const two = run(Object.assign({ 'sensor.example_c': ['proxmox_sensors', 'd2', 'node_updates'], 'button.example_d': ['proxmox_sensors', 'd2', 'node_reboot'] }, EXT));
+  check('proxmox auto-detect: two hosts are offered, not ticked', two['proxmox.updates'] && !two['proxmox.updates'].strong && eq(two['proxmox.updates'].alts, ['sensor.example_c']) && !two['proxmox.restart'].strong && eq(two['proxmox.restart'].alts, ['button.example_d']), JSON.stringify(two));
+  const none = [run({ 'sensor.example_updates': ['other', 'd9'] }), run(EXT, { enabled: true }, false), run(EXT, {}), run(EXT, { enabled: false })];
+  check('proxmox auto-detect: nothing when it is not installed, not known, or Proxmox is off', none.every((x) => eq(x, {})) && !!ext['proxmox.updates'], JSON.stringify(none));
+  const sys = (fn, arg) => R(({ src, arg }) => { const sec = [...window.__ed.shadowRoot.querySelectorAll('.sec')].find((x) => x.querySelector('.tg').textContent.includes('System')); return new Function('sec', 'arg', 'return (' + src + ')(sec, arg)')(sec, arg); }, { src: fn.toString(), arg });
+  if (!(await sys((sec) => !!sec.querySelector('ha-form')))) { await sys((sec) => { sec.querySelector('.tg').click(); }); await p.waitForTimeout(100); }
+  const names = () => sys((sec) => [...sec.querySelectorAll('ha-form [data-name^="proxmox."]')].map((i) => i.dataset.name));
+  const put = async (name, v) => { await sys((sec, a) => { const i = sec.querySelector(`ha-form [data-name="${a.name}"]`); if (!i) return; if (typeof a.v === 'boolean') i.checked = a.v; else i.value = a.v; i.dispatchEvent(new Event('change')); }, { name, v }); await p.waitForTimeout(120); };
+  const n0 = await names(); await put('proxmox.enabled', true); const n1 = await names();
+  check('proxmox: only the switch shows until it is on, then the six settings', eq(n0, ['proxmox.enabled']) && eq(n1, ['proxmox.enabled', 'proxmox.updates', 'proxmox.install_script', 'proxmox.install_text', 'proxmox.restart_needed', 'proxmox.restart', 'proxmox.restart_text']), JSON.stringify([n0, n1]));
+  await put('proxmox.install_script', 'sensor.solar_power');
+  const w = await R(() => window.__ed.shadowRoot.querySelector('.warn').textContent), o = await R(() => window.__out[window.__out.length - 1]), help = await sys((sec) => sec.textContent);
+  check('proxmox: saved under system.proxmox, and a wrong entity warns', o.system.proxmox && o.system.proxmox.enabled === true && o.system.proxmox.install_script === 'sensor.solar_power' && /sensor\.solar_power is the wrong type/.test(w), JSON.stringify([o.system.proxmox, w.slice(0, 160)]));
+  check('proxmox: every setting has a label, and Install says it needs your own script', n1.every((n) => !!ED['system.' + n]) && /your own script/i.test(ED['help.system.proxmox.install_script'] || ''), help.slice(0, 80));
+  await put('proxmox.install_script', ''); await put('proxmox.enabled', false); await sys((sec) => { sec.querySelector('.tg').click(); }); await p.waitForTimeout(80);
+}
 // ---- live_card: a YAML box (HA's object selector) in General, in each camera pop-up and in each Security camera
 {
   const last = () => R(() => window.__out[window.__out.length - 1]);

@@ -33,6 +33,8 @@ const TEMP = { dc: 'temperature', unit: ['°C', '°F'] };
 /* a room's humidity sensor: the picker lists humidity sensors only */
 const HUM = ent('humidity', 'sensor', undefined, { selector: { entity: { filter: { domain: 'sensor', device_class: 'humidity' } } } });
 
+const PX = { when: 'proxmox.enabled' };
+
 export const SECTIONS = [
   {
     key: 'general',
@@ -296,6 +298,8 @@ export const SECTIONS = [
         ent('updates.core', 'update', { w: ['core'] }), ent('updates.os', 'update', { w: ['operating_system'] }), ent('updates.supervisor', 'update', { w: ['supervisor'] }),
         ent('backups.last', 'sensor', { dc: 'timestamp', w: ['backup', 'last'] }), ent('backups.next', 'sensor', { dc: 'timestamp', w: ['backup', 'next'] }), ent('backups.stale', 'binary_sensor', { w: ['backup', 'stale'] }),
         num('low_battery_pct', 1, 100), bool('debug_panel'),
+        bool('proxmox.enabled'), ent('proxmox.updates', ['sensor', 'update'], { px: 'updates' }, PX), ent('proxmox.install_script', 'script', undefined, PX), Object.assign(txt('proxmox.install_text'), PX),
+        ent('proxmox.restart_needed', 'binary_sensor', undefined, PX), ent('proxmox.restart', ['button', 'script'], { px: 'restart' }, PX), Object.assign(txt('proxmox.restart_text'), PX),
       ],
       lists: [{ key: 'connections', detect: 'connections', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label'), txt('other_label'), sel('kind', ['auto', 'zigbee', 'zwave', 'remote', 'other'])] } }],
     }],
