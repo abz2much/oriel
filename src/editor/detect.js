@@ -80,7 +80,8 @@ export function detect(sectionKey, config, hass) {
       const cur = getPath(obj, f.name);
       if (cur !== undefined && cur !== '' && !(Array.isArray(cur) && !cur.length)) return;
       if (f.d.px) { /* Proxmox: known by its integration, not its name. Two hosts: a guess, so not ticked */
-        const ids = proxmox(hass, f.d.px);
+        const ids = proxmox(hass, f.d.px), host = reg(hass, getPath(obj, 'proxmox.updates') || '').device_id;
+        if (host) ids.sort((a, b) => (reg(hass, b).device_id === host) - (reg(hass, a).device_id === host)); /* the host already chosen comes first */
         if (getPath(obj, f.when) === true && ids.length) out.push({ kind: 'field', path: f.name, field: f, value: ids[0], why: 'Proxmox', strong: ids.length === 1 && !inUse.has(ids[0]), alts: ids.slice(1, 3) });
         return;
       }

@@ -126,6 +126,8 @@ if (PAGES.includes('system')) {
       const y0 = B(q('syWrap')).top, end = (B(n).bottom - y0) / k, gap = (B(n).top - B(q('syHost')).bottom) / k, reach = ['syPxI', 'syPxR'].map((id) => { const b = q(id); if (!b) return false; n.scrollTop = 1e4; if (id === 'syPxI') n.scrollTop = 0; const x = B(b), c = B(n); return x.bottom <= c.bottom + 1 && x.top >= c.top - 1; });
       return { ok: end <= 777 && gap > 5 && reach.every(Boolean) && (Z !== 1 || n.scrollHeight <= n.clientHeight + 1), end, gap, reach, sh: n.scrollHeight, ch: n.clientHeight }; }, ZOOM);
     check(`${W}x${H} text x${ZOOM} system with Proxmox: ends inside the page, below Host, both buttons can be reached`, v.ok, JSON.stringify(v));
+    const kept = await page.evaluate(async () => { const e = document.querySelector('oriel-shell'), n = e.shadowRoot.getElementById('syPx'); if (!n) return [0, 1]; n.scrollTop = 1e4; const was = n.scrollTop; e.hass = { ...e._h, states: { ...e._h.states } }; await new Promise((r) => setTimeout(r, 60)); return [was, n.scrollTop]; });
+    check(`${W}x${H} text x${ZOOM} system with Proxmox: an update does not scroll the card back up`, kept[0] === kept[1], JSON.stringify(kept));
     check(`${W}x${H} text x${ZOOM} system with Proxmox: no text outside its box, nothing clipped`, bad.length === 0 && !errors.length, bad.slice(0, 6).map((o) => `${o.kind} "${o.text}" (${o.el} in ${o.box}) by ${o.by}px at the ${o.side}`).concat(errors).join(' | '));
     await page.close();
   } }));

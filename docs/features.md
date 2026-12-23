@@ -64,7 +64,7 @@ The System page answers one question: is everything OK? A headline at the top sa
 - **Tap a thing** to open its entity. Nova opens the Nova page.
 - **Auto-detect.** In the editor, Connections offers what it finds: the Zigbee2MQTT bridge, a Z-Wave controller status sensor that reads "ready", and Home Assistant Cloud remote access. Entities already in the list are skipped.
 - **The side cards** keep the Home Assistant version and updates (the Update chip opens Home Assistant's updates page), the host bars, the tablet controls, low batteries and the optional debug panel.
-- **Proxmox (optional).** A card shows how many updates your Proxmox host has and whether it needs a restart, with an Install and a Restart button only when they are needed. Both ask first, and after a press the button rests for a minute. A small amber notice in the header of every page says what is waiting; tap it to open System. Install runs your own script, because neither Proxmox integration can install host updates. See [Configuration](configuration.md#systemproxmox).
+- **Proxmox (optional).** A card shows how many updates your Proxmox host has and whether it needs a restart, with an Install button while updates wait and a Restart button while a restart is needed (always, if you have no sensor for that). Both ask first, and after a press the button rests for a minute. A small amber notice in the header of every page says what is waiting; tap it to open System. Install runs your own script, because neither Proxmox integration can install host updates. See [Configuration](configuration.md#systemproxmox).
 - On a phone, the headline comes first, then Proxmox if it is on, then the drawing, then the cards.
 
 ## Nova

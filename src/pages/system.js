@@ -137,7 +137,7 @@ const SystemExt = {
     $('syPx').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) this._pxAsk(b.id === 'syPxI' ? 'install' : 'restart'); }); /* the buttons are rebuilt, so the listener sits on the card */
     $('syConfX').addEventListener('click', () => this._pxClose());
     $('syConfOk').addEventListener('click', () => this._pxGo());
-    $('syConf').addEventListener('click', (e) => { if (e.target === $('syConf')) this._pxClose(); });
+    $('syConf').addEventListener('click', (e) => { if (e.target === $('syConf') && Date.now() >= this._sy.guard) this._pxClose(); });
     $('syConf').addEventListener('keydown', (e) => { if (e.key === 'Escape') this._pxClose(); });
     // host rows: only the ones configured
     const hr = $('syHostRows');
@@ -173,7 +173,7 @@ const SystemExt = {
   /* the side columns stack by the cards' real heights; the last card in each column fills to the bottom */
   _syPack() {
     const $ = this._sy && this._sy.$; if (!$) return;
-    const px = $('syPx'); px.classList.remove('tight', 'bare', 'scroll');
+    const px = $('syPx'), at = px.scrollTop; px.classList.remove('tight', 'bare', 'scroll');
     [['syHA', 'syHost', 'syPx'], ['syTab', 'syDbg']].forEach((ids) => {
       const shown = ids.map($).filter((n) => n && !n.classList.contains('hide'));
       if (!shown.length || !shown[0].offsetHeight) return; /* the page is not showing: measure when it is */
@@ -189,6 +189,7 @@ const SystemExt = {
         y += n.offsetHeight + 14;
       });
     });
+    if (at) px.scrollTop = at; /* measuring resets it */
   },
   /* the Proxmox card: rebuilt only when what it says changes, so focus stays */
   _syPx(px) {
@@ -228,8 +229,10 @@ const SystemExt = {
   _pxPaused(kind) { const id = this._pxEnt(kind) || ''; return Date.now() < (this._sy.pause[kind] || 0) || (id.startsWith('script.') && this.sv(id) === 'on'); },
   _pxCan(kind) { const px = this._sy.px; return !!px && (kind === 'install' ? px.canInstall : px.canRestart) && !this._pxPaused(kind); },
   _pxBusy() { [['syPxI', 'install'], ['syPxR', 'restart']].forEach(([id, k]) => { const b = this._sy.$(id); if (b) b.disabled = this._pxPaused(k); }); },
+  /* Home Assistant accepts a call to an entity that is missing or unavailable and does nothing, so say so instead. "unknown" is fine: a button never pressed */
+  _pxGone(kind) { const id = this._pxEnt(kind), v = this.sv(id), gone = v === undefined || v === 'unavailable'; if (gone) this._syToast(t('px_gone', { id })); return gone; },
   _pxAsk(kind) {
-    if (!this._pxCan(kind)) return;
+    if (!this._pxCan(kind) || this._pxGone(kind)) return;
     const Y = this._sy, $ = Y.$, p = this._syc.proxmox, inst = kind === 'install';
     Y.conf = kind; Y.guard = Date.now() + 400;
     $('syConfT').textContent = inst ? S.px_install_q : S.px_restart_q;
@@ -242,7 +245,7 @@ const SystemExt = {
   async _pxGo() {
     const Y = this._sy, kind = Y.conf; if (!kind || Date.now() < Y.guard) return; /* a tap meant for the page cannot confirm */
     Y.px = pxState(this._syc.proxmox, (id) => this.sv(id));
-    const ok = this._pxCan(kind), id = this._pxEnt(kind); this._pxClose(); if (!ok) return;
+    const ok = this._pxCan(kind), id = this._pxEnt(kind); this._pxClose(); if (!ok || this._pxGone(kind)) return;
     const inst = kind === 'install', script = id.startsWith('script.');
     Y.pause[kind] = Date.now() + 60000; this._pxBusy();
     clearTimeout(Y.pauseT[kind]); Y.pauseT[kind] = setTimeout(() => this._pxBusy(), 60100);
@@ -251,7 +254,7 @@ const SystemExt = {
       const x = e && e.error && typeof e.error === 'object' ? e.error : e || {}, msg = x.message || (typeof x === 'string' ? x : '') || S.something_wrong;
       if (!inst && x.code === 3) { this._syToast(S.px_restart_started); return; } /* the restart took Home Assistant's connection with it */
       console.warn('[oriel] proxmox ' + kind, e); Y.pause[kind] = 0; this._pxBusy();
-      this._syToast(/unauthori[sz]ed/i.test(x.code + ' ' + msg) ? S.px_ask_admin : msg);
+      this._syToast(x.code === 'unauthorized' ? S.px_ask_admin : msg);
     }
   },
   /* the "+N more" list: toggles, or shows (true) / hides (false) */

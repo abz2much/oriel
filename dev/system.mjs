@@ -282,7 +282,7 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
     run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }),
     run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }, { cfg: { install_text: 'Takes a <b>snapshot</b> first.' } }),
     run(async (p, x) => { await x.ask('syPxR'); return x.seen(); }),
-    run(async (p, x) => { const o = []; await x.ask('syPxI'); await x.click('syConfX'); o.push(await x.seen()); await x.ask('syPxI'); await x.click('syConf'); o.push(await x.seen()); await x.ask('syPxI'); await p.keyboard.press('Escape'); await p.waitForTimeout(50); o.push(await x.seen()); return { o }; }),
+    run(async (p, x) => { const o = []; await x.ask('syPxI'); await x.click('syConfX'); o.push(await x.seen()); await x.ask('syPxI'); await x.wait(); await x.click('syConf'); o.push(await x.seen()); await x.ask('syPxI'); await p.keyboard.press('Escape'); await p.waitForTimeout(50); o.push(await x.seen()); return { o }; }),
     run(async (p, x) => { await x.click('syPxI'); await x.click('syConfOk'); const a = await x.seen(); await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return { a, b: await x.seen() }; }),
     run(async (p, x) => { await x.ask('syPxI'); await x.wait(); await sr(p, (r) => { const b = r.getElementById('syConfOk'); if (b) { b.click(); b.click(); } }); await p.waitForTimeout(80); return x.seen(); }),
     run(press('syPxR')),
@@ -310,7 +310,18 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
   check('a restart that cuts the connection counts as started', lost.toast === 'Restart started' && lost.r === true, lost);
   check('an install that loses the connection is not called started', lostI.toast === 'Connection lost' && lostI.i === false, lostI);
   check('phone: the message shows after Install', ph.toast === 'Install started' && ph.calls.length === 1, ph);
-  const all = [q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph];
+  const target = (o) => run(async (p, x) => { await x.ask(o.id); const was = (await x.seen()).open; await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return Object.assign(await x.seen(), { was }); }, o);
+  const [btnGone, scrGone, midway, never, token, dbl] = await Promise.all([
+    target({ id: 'syPxR', states: { [PXE.b]: ['unavailable', {}] } }), target({ id: 'syPxI', cfg: { install_script: 'script.example_deleted' } }),
+    run(async (p, x) => { await x.ask('syPxR'); await x.wait(); await x.set({ [PXE.b]: 'unavailable' }); await x.click('syConfOk'); await p.waitForTimeout(80); return x.seen(); }),
+    target({ id: 'syPxR' }), run(press('syPxI'), { reject: { code: 'home_assistant_error', message: 'Proxmox API: 401 Unauthorized' } }),
+    run(async (p, x) => { await x.click('syPxI'); await x.click('syConf'); const a = (await x.seen()).open; await x.wait(); await x.click('syConf'); return Object.assign(await x.seen(), { a }); })]);
+  check('a restart button that is unavailable, or a script that is gone, sends nothing and says so', [btnGone, scrGone].every((v) => !v.was && !v.calls.length) && btnGone.toast === `${PXE.b} is not available in Home Assistant` && scrGone.toast === 'script.example_deleted is not available in Home Assistant', [btnGone, scrGone]);
+  check('the same when it goes while the question is open', !midway.calls.length && /is not available/.test(midway.toast) && !midway.open && midway.r === false, midway);
+  check('a restart button never pressed before (unknown) still works', never.was && never.calls.length === 1, never);
+  check("a script's own login error is shown as it is, not as Ask an admin", token.toast === 'Proxmox API: 401 Unauthorized', token);
+  check('a second tap beside the question in the first 400 ms does not close it', dbl.a && !dbl.open && !dbl.calls.length, dbl);
+  const all = [btnGone, scrGone, midway, never, token, dbl, q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph];
   check('no page errors (Proxmox questions)', all.every((x) => !x.errors.length), all.map((x) => x.errors));
 }
 

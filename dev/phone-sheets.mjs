@@ -30,7 +30,7 @@ async function open() {
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.hass = { states: st, services: { light: {}, climate: {}, script: {}, nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: [] },
       callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); }, callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
-  }, { cfg: base, st: Object.assign(mkStates(), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} }, 'sensor.example_host_updates': { entity_id: 'sensor.example_host_updates', state: '9', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC });
+  }, { cfg: base, st: Object.assign(mkStates(), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} }, 'sensor.example_host_updates': { entity_id: 'sensor.example_host_updates', state: '9', attributes: {} }, 'script.example_install_host_updates': { entity_id: 'script.example_install_host_updates', state: 'off', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC });
   await page.waitForTimeout(700);
   return { page, errors };
 }

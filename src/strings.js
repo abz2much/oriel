@@ -494,7 +494,7 @@ export const S = {
   px_updates: 'Host updates', px_waiting: 'Waiting', px_cant_check: "Can't check", px_cant_check_why: 'The Proxmox login may not have permission to check for updates.',
   px_install: 'Install updates', px_install_sub: 'Asks first', px_restart_needed: 'Restart needed', px_restart: 'Restart host', px_restart_sub: 'Down for a few minutes',
   px_install_q: 'Install Proxmox updates?', px_install_text: 'This runs your install script on the host.', px_install_go: 'Install', px_install_started: 'Install started',
-  px_restart_q: 'Restart the Proxmox host?', px_restart_text: 'Everything running on it stops for a few minutes. That includes Home Assistant if it runs there.', px_restart_go: 'Restart', px_restart_started: 'Restart started', px_ask_admin: 'Ask an admin to do this',
+  px_restart_q: 'Restart the Proxmox host?', px_restart_text: 'Everything running on it stops for a few minutes. That includes Home Assistant if it runs there.', px_restart_go: 'Restart', px_restart_started: 'Restart started', px_ask_admin: 'Ask an admin to do this', px_gone: '{id} is not available in Home Assistant',
   px_item_n: '{n} Proxmox updates waiting', px_item_one: '{n} Proxmox update waiting', px_item_waiting: 'Proxmox updates waiting',
   px_item_bad: "Can't check Proxmox for updates", px_item_restart: 'Proxmox needs a restart',
   px_chip_n: 'Proxmox · {n} updates', px_chip_one: 'Proxmox · {n} update', px_chip_waiting: 'Proxmox · updates', px_chip_restart: 'Proxmox · restart needed',
