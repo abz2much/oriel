@@ -233,6 +233,41 @@ const tapThing = (page, name) => sr(page, (r, n) => { const g = [...r.querySelec
   await page.close();
 }
 
+// ---- Proxmox: the card in every state
+const PXE = { u: 'sensor.example_host_updates', r: 'binary_sensor.example_host_restart_needed', i: 'script.example_install_host_updates', b: 'button.example_host_restart' };
+const PX = (o = {}) => (c) => { HUBS(c); c.system.debug_panel = false; c.system.proxmox = Object.assign({ enabled: true, updates: PXE.u, install_script: PXE.i, restart_needed: PXE.r, restart: PXE.b }, o); };
+const PXS = (u, r) => Object.assign({}, WELL, { [PXE.u]: [u, {}], [PXE.r]: [r, {}], [PXE.i]: ['off', {}], [PXE.b]: ['unknown', {}] });
+const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClientRects().length > 0, n = r.getElementById('syPx'), q = (id) => r.getElementById(id), box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  if (!vis(n)) return { shown: false, rows: [], box: [], host: box(q('syHost')) };
+  const b = n.getBoundingClientRect(), inside = (e) => { const x = e.getBoundingClientRect(); return x.top >= b.top && x.bottom <= b.bottom && x.left >= b.left && x.right <= b.right; };
+  return { shown: true, rows: [...n.querySelectorAll('.row')].map((x) => [x.firstChild.textContent, x.lastChild.textContent, x.lastChild.classList.contains('warn')]), i: vis(q('syPxI')), r: vis(q('syPxR')),
+    inside: ['syPxI', 'syPxR'].filter((id) => vis(q(id))).every((id) => inside(q(id))), small: [...n.querySelectorAll('small')].filter(vis).map((x) => x.textContent), note: (n.querySelector('.note') || {}).textContent || '', box: box(n), host: box(q('syHost')), upd: q('syUpdR').lastChild.textContent }; });
+{
+  const at = async (cfgFn, states, opt) => { const o = await open(cfgWith(cfgFn), Object.assign({ states }, opt)); const v = { c: await pxCard(o.page), h: await head(o.page), errors: o.errors, page: o.page }; if (!(opt && opt.keep)) await o.page.close(); return v; };
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const [off, ok, upd, rst, both, na, part, ue, nor] = await Promise.all([
+    at(PX({ enabled: false }), PXS('9', 'on')), at(PX(), PXS('0', 'off')), at(PX(), PXS('9', 'off')), at(PX(), PXS('0', 'on')), at(PX(), PXS('9', 'on')), at(PX(), PXS('unavailable', 'off')),
+    at(PX({ restart_needed: '', restart: '' }), PXS('0', 'off')), at(PX({ updates: 'update.example_host' }), Object.assign(PXS('9', 'off'), { 'update.example_host': ['on', {}] })), at(PX({ restart_needed: '' }), PXS('0', 'off'))]);
+  check('Proxmox off: no card, Host fills the column, all good', !off.c.shown && off.c.host[3] === 776 && off.h.t === 'All good', off);
+  check('Proxmox, nothing to do: two plain rows, no buttons', eq(ok.c.rows, [['Host updates', 'None', false], ['Restart needed', 'No', false]]) && !ok.c.i && !ok.c.r && ok.h.t === 'All good', ok);
+  check('Proxmox, updates waiting: amber count, Install, headline', eq(upd.c.rows[0], ['Host updates', '9 waiting', true]) && upd.c.i && !upd.c.r && upd.h.t === '1 thing needs you' && upd.h.s === '9 Proxmox updates waiting', upd);
+  check('Proxmox, restart needed: amber Yes, Restart', eq(rst.c.rows[1], ['Restart needed', 'Yes', true]) && rst.c.r && !rst.c.i && rst.h.s === 'Proxmox needs a restart', rst);
+  check('Proxmox, both: two things, both buttons inside a card that ends with the column', both.h.t === '2 things need you' && both.c.i && both.c.r && both.c.inside && both.c.box[3] === 776 && both.c.box[1] >= both.c.host[3] + 10, both);
+  check('Proxmox, both, with ordinary data: the small line under each button shows', eq(both.c.small, ['Asks first', 'Down for a few minutes']), both.c);
+  check("Proxmox, the check fails: Can't check, why, no Install", eq(na.c.rows[0], ['Host updates', "Can't check", true]) && /permission/.test(na.c.note) && !na.c.i && /Can't check Proxmox/.test(na.h.s), na);
+  check('Proxmox: a setting left empty has no row', eq(part.c.rows.map((x) => x[0]), ['Host updates']) && !part.c.r, part);
+  check('Proxmox: an update entity says Waiting and is not counted as a Home Assistant update', eq(ue.c.rows[0], ['Host updates', 'Waiting', true]) && ue.c.i && ue.c.upd === 'None' && ue.h.s === 'Proxmox updates waiting', ue);
+  check('Proxmox: without a restart sensor the Restart button is always there', nor.c.r && eq(nor.c.rows.map((x) => x[0]), ['Host updates']) && nor.h.t === 'All good', nor);
+  check('no page errors (Proxmox)', [off, ok, upd, rst, both, na, part, ue, nor].every((x) => !x.errors.length), [off, ok, upd, rst, both, na, part, ue, nor].map((x) => x.errors));
+  const ph = await at(PX(), PXS('9', 'on'), { w: 390, h: 844, keep: true });
+  const ord = await sr(ph.page, (r) => ['syHead', 'syPx', 'syArt', 'syHA', 'syHost', 'syTab'].map((id) => r.getElementById(id).getBoundingClientRect().top));
+  check('phone: Proxmox comes right after the headline, above the drawing', ord.every((y, i) => !i || y > ord[i - 1]) && ph.c.i && ph.c.r && ph.c.inside, ord);
+  await ph.page.close();
+  const dbg = async (on) => { const o = await open(cfgWith((c) => { PX({ enabled: on })(c); c.system.debug_panel = true; }), { states: WELL }); const x = await sr(o.page, (r) => r.getElementById('syDbgL').textContent); await o.page.close(); return x; };
+  const [d0, d1] = await Promise.all([dbg(false), dbg(true)]);
+  check('debug panel: Proxmox entities only while it is on', !d0.includes(PXE.u) && d1.includes(PXE.u), [d0, d1]);
+}
+
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
 console.log(`${results.length - failed}/${results.length} passed`);

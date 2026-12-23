@@ -6,12 +6,12 @@ import { registerPage, VERSION } from '../core.js';
 import { S, t } from '../strings.js';
 import { entitiesIn } from '../config.js';
 import { isEnt, bad, pad, esc } from '../util.js';
-import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings } from './system-data.js';
+import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState } from './system-data.js';
 import { sysPalette, defsSvg, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS, CX, CY } from './system-art.js';
 
 const P = {
   reload: 'M20 12a8 8 0 11-2.4-5.7M20 4v5h-5', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .6-1.4-1.4.6-2-3-1-1 2h-2l-1-2-3 1 .6 2L6 8.6 4 8 3 11l2 1v2l-2 1 1 3 2-.6 1.4 1.4-.6 2 3 1 1-2h2l1 2 3-1-.6-2 1.4-1.4 2 .6 1-3-2-1z',
-  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', down: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 const num = (s) => { const v = parseFloat(s); return isNaN(v) ? null : v; };
@@ -71,6 +71,11 @@ const CSS = `
 #syArt .syPB{fill:rgba(var(--oriel-glass),.85)} #syArt .syPill{font-size:13px;fill:rgba(var(--oriel-ink),.75)}
 #syArt .bad .syPB{fill:rgb(var(--oriel-warn-bg-2))} #syArt .bad .syPill{fill:rgb(var(--oriel-warn-ink));font-weight:600}
 #syArt .syNext{font-size:12px;fill:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#syPx{left:100px;top:566px;width:300px}
+#pgSystem #syPx .btn{margin:4px 0;min-height:52px;padding:9px 14px} #pgSystem #syPx .btn:last-child{margin-bottom:0}
+#syPx .note{font-size:12.5px;line-height:1.4;margin:0 0 6px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+/* a column with no room left: shorter rows, then no small lines, then the card scrolls */
+#wrap:not(.phone) #syPx.bare small{display:none} #wrap:not(.phone) #pgSystem #syPx.tight .btn{min-height:44px;padding:5px 14px} #wrap:not(.phone) #pgSystem #syPx.tight .row{min-height:28px;padding:4px 0} #wrap:not(.phone) #pgSystem #syPx.scroll{overflow:auto} #syPx.scroll>*{flex:none}
 #syMoreL{left:640px;top:400px;width:300px;max-height:360px;overflow-y:auto;z-index:5}
 #syMoreL .row{min-height:44px}
 #syTab{left:1006px;top:84px;width:250px}
@@ -89,6 +94,7 @@ const HTML = () => `<div id="syWrap">
     <div id="syUnav"><div class="cap" id="syUnH"></div><div id="syUnRows" class="syUnRows"></div></div></div>
   <div id="syHost" class="abs glass mid card"><div class="hd"><span>${esc(S.host)}</span></div><div id="syHostRows"></div></div>
   <div id="syHead" class="abs" aria-live="polite"><div id="syHeadL"><div id="syHeadI">${ic('tick')}</div><div id="syHeadT">-</div></div><div id="syHeadS"><span class="it"></span><span class="mo"></span></div></div>
+  <div id="syPx" class="abs glass mid card hide"></div>
   <svg id="syArt" class="abs" viewBox="0 0 570 600" role="group" aria-label="${esc(S.page_system)}"></svg>
   <div id="syMoreL" class="abs glass mid card hide" role="dialog"></div>
   <div id="syTab" class="abs glass mid card"><div class="hd"><span data-t="tab">${esc(S.tablet)}</span></div><div style="height:10px"></div>
@@ -152,18 +158,35 @@ const SystemExt = {
   /* the side columns stack by the cards' real heights; the last card in each column fills to the bottom */
   _syPack() {
     const $ = this._sy && this._sy.$; if (!$) return;
-    [['syHA', 'syHost'], ['syTab', 'syDbg']].forEach((ids) => {
+    const px = $('syPx'); px.classList.remove('tight', 'bare', 'scroll');
+    [['syHA', 'syHost', 'syPx'], ['syTab', 'syDbg']].forEach((ids) => {
       const shown = ids.map($).filter((n) => n && !n.classList.contains('hide'));
       if (!shown.length || !shown[0].offsetHeight) return; /* the page is not showing: measure when it is */
       let y = 84;
       shown.forEach((n, i) => {
         n.style.top = y + 'px';
         n.style.height = '';
+        const room = 776 - y, over = n === px && !this._phone;
+        if (over) ['tight', 'bare'].forEach((k) => { if (n.offsetHeight > room) n.classList.add(k); });
+        if (over && n.offsetHeight > room) { n.classList.add('scroll'); n.style.height = Math.max(120, room) + 'px'; y += n.offsetHeight + 14; return; }
         /* the last card fills the column; Debug scrolls inside instead of growing past the bottom */
         if (i === shown.length - 1) n.style.height = (n.id === 'syDbg' ? Math.max(120, 776 - y) : Math.max(n.offsetHeight, 776 - y)) + 'px';
         y += n.offsetHeight + 14;
       });
     });
+  },
+  /* the Proxmox card: rebuilt only when what it says changes, so focus stays */
+  _syPx(px) {
+    const n = this._sy.$('syPx'); this._sy.px = px; n.classList.toggle('hide', !px); if (!px) return;
+    const u = px.updates, sig = JSON.stringify(px); if (n.dataset.s === sig) return; n.dataset.s = sig;
+    const rows = [], row = (label, v, warn) => `<div class="row${rows.length ? '' : ' nb'}"><span>${esc(label)}</span><b${warn ? ' class="pill warn"' : ''}>${esc(v)}</b></div>`;
+    const btn = (id, i, label, sub) => `<button type="button" class="btn" id="${id}">${ic(i)}<span>${esc(label)}<small>${esc(sub)}</small></span></button>`;
+    if (u) rows.push(row(S.px_updates, u.kind === 'bad' ? S.px_cant_check : u.kind === 'none' ? S.none : u.n == null ? S.px_waiting : t('n_waiting', { n: u.n }), u.kind !== 'none'));
+    if (u && u.kind === 'bad') rows.push(`<div class="note">${esc(S.px_cant_check_why)}</div>`);
+    if (px.canInstall) rows.push(btn('syPxI', 'down', S.px_install, S.px_install_sub));
+    if (px.restart) rows.push(row(S.px_restart_needed, px.restart === 'yes' ? S.yes : px.restart === 'no' ? S.no : S.dash, px.restart === 'yes'));
+    if (px.canRestart) rows.push(btn('syPxR', 'reload', S.px_restart, S.px_restart_sub));
+    n.innerHTML = '<div class="hd"><span>Proxmox</span></div>' + rows.join('');
   },
   /* the "+N more" list: toggles, or shows (true) / hides (false) */
   _syMore(show) {
@@ -243,7 +266,8 @@ const SystemExt = {
     // Home Assistant
     const core = get(U.core), os = get(U.os);
     set('syVer', [core && core.attributes.installed_version ? 'Core ' + core.attributes.installed_version : '', os && os.attributes.installed_version ? 'OS ' + os.attributes.installed_version : ''].filter(Boolean).join(' · '));
-    const allUpd = Object.keys(Sx).filter((k) => k.startsWith('update.') && Sx[k].state === 'on').length;
+    const pc = c.proxmox || {}, px = pxState(pc, st); this._syPx(px);
+    const allUpd = Object.keys(Sx).filter((k) => k.startsWith('update.') && Sx[k].state === 'on' && !(px && k === pc.updates)).length; /* the Proxmox host has its own line */
     set('syUp', bad(st(H.uptime)) ? '-' : span(st(H.uptime)));
     /* the Update button: a real button only while updates wait; rebuilt only when that changes, so focus stays */
     const ur = $('syUpdR'), usig = String(allUpd);
@@ -277,7 +301,7 @@ const SystemExt = {
     const items = this._sy.things.map((it, i) => Object.assign({ i }, it, this._syThingState(it, st)));
     const conns = items.filter((x) => x.type === 'conn').map((x) => ({ name: x.name, ok: x.cs.ok, reporting: x.cs.reporting, other: x.other }));
     const nv = items.find((x) => x.type === 'nova');
-    const list = needs({ updates: allUpd, stale: st(B.stale) === 'on', conns, high: hostHigh(hv), low: low.map((x) => [x[0], x[1]]), nova: nv ? { bad: nv.bad } : null });
+    const list = needs({ updates: allUpd, stale: st(B.stale) === 'on', conns, high: hostHigh(hv), low: low.map((x) => [x[0], x[1]]), nova: nv ? { bad: nv.bad } : null, px });
     const now = new Date(), hd = headline(list, pad(now.getHours()) + ':' + pad(now.getMinutes()));
     set('syHeadT', hd.head);
     /* "+N more" sits in its own span, so a long first item is cut, never the count of the rest */
@@ -296,6 +320,7 @@ const SystemExt = {
   _syDebug() {
     const $ = this._sy.$, Sx = this._h.states, cfg = Object.assign({}, this._c);
     if (!cfg.nova.enabled) cfg.nova = {};
+    if (cfg.system && !(cfg.system.proxmox && cfg.system.proxmox.enabled)) cfg.system = Object.assign({}, cfg.system, { proxmox: {} });
     const ids = [...new Set(entitiesIn(cfg))].sort();
     const list = ids.map((id) => { const s = Sx[id]; return [id, !s ? 'missing' : bad(s.state) ? s.state : null]; }).filter((x) => x[1]);
     const nMiss = list.filter((x) => x[1] === 'missing').length, nUn = list.length - nMiss;

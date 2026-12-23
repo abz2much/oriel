@@ -491,6 +491,8 @@ export const S = {
   sy_item_batt: '{n} {v}% battery',
   sy_item_batts: '{n} batteries low',
   sy_item_nova: 'Nova offline',
+  px_updates: 'Host updates', px_waiting: 'Waiting', px_cant_check: "Can't check", px_cant_check_why: 'The Proxmox login may not have permission to check for updates.',
+  px_install: 'Install updates', px_install_sub: 'Asks first', px_restart_needed: 'Restart needed', px_restart: 'Restart host', px_restart_sub: 'Down for a few minutes',
   px_item_n: '{n} Proxmox updates waiting', px_item_one: '{n} Proxmox update waiting', px_item_waiting: 'Proxmox updates waiting',
   px_item_bad: "Can't check Proxmox for updates", px_item_restart: 'Proxmox needs a restart',
   px_chip_n: 'Proxmox · {n} updates', px_chip_one: 'Proxmox · {n} update', px_chip_waiting: 'Proxmox · updates', px_chip_restart: 'Proxmox · restart needed',

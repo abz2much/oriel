@@ -76,7 +76,7 @@ const EN_LAYOUT = (ZOOM) => {
   return out;
 };
 
-async function open(W, H, ZOOM, extra) {
+async function open(W, H, ZOOM, extra, use = cfg, first) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date(2026, 9, 27, 8, 12, 0) });
@@ -87,7 +87,8 @@ async function open(W, H, ZOOM, extra) {
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.hass = { states: st, services: { light: {}, climate: {}, script: {}, nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: [] },
       callService: () => Promise.resolve(), callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
-  }, { cfg, st: Object.assign(mkStates(), TODAY_STATES, extra || {}), ws: CALLWS_SRC, api: CALLAPI_SRC });
+  }, { cfg: use, st: Object.assign(mkStates(), TODAY_STATES, extra || {}), ws: CALLWS_SRC, api: CALLAPI_SRC });
+  if (first) await page.evaluate((k) => document.querySelector('oriel-shell')._setPage(k), first); /* a page that draws itself when it opens: draw it before the text grows */
   await page.clock.runFor(1500); await page.waitForTimeout(500);
   if (MINF) await page.evaluate((m) => { const r = document.querySelector('oriel-shell').shadowRoot, els = [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]); els.forEach(([e, px]) => { if (px && px < m && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) e.style.setProperty('font-size', m + 'px', 'important'); }); }, MINF);
   if (ZOOM !== 1) await page.evaluate((z) => { const r = document.querySelector('oriel-shell').shadowRoot, els = [...r.querySelectorAll('#screen *')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]); els.forEach(([e, px]) => { if (px) e.style.setProperty('font-size', px * z + 'px', 'important'); }); }, ZOOM); /* each element's own size, once (not compounded) */
@@ -109,6 +110,25 @@ for (const ZOOM of ZOOMS) for (const [W, H] of SIZES) {
   }
   check(`${W}x${H} text x${ZOOM}: no page errors`, errors.length === 0, errors.join(' | '));
   await page.close();
+}
+
+/* System with the fullest left column: Proxmox with both buttons, four Host rows, both versions, unavailable entities on two lines */
+if (PAGES.includes('system')) {
+  const PC = structuredClone(cfg), one = (id, state, attributes = {}) => [id, { entity_id: id, state, attributes }];
+  PC.system.debug_panel = false; PC.system.proxmox = { enabled: true, updates: 'sensor.example_host_updates', install_script: 'script.example_install', restart_needed: 'binary_sensor.example_host_restart_needed', restart: 'button.example_host_restart' };
+  const ex = Object.fromEntries([one('sensor.example_host_updates', '128'), one('binary_sensor.example_host_restart_needed', 'on'), one('script.example_install', 'off'), one('button.example_host_restart', 'unknown'),
+    ...['media_player', 'binary_sensor', 'climate', 'camera', 'switch'].flatMap((d) => [1, 2, 3].map((i) => one(d + '.gone_' + i, 'unavailable')))]);
+  await Promise.all(ZOOMS.map(async (ZOOM) => { for (const [W, H] of SIZES) {
+    const { page, errors } = await open(W, H, ZOOM, ex, PC, 'system');
+    await page.evaluate(() => document.querySelector('oriel-shell')._syPack());
+    const bad = await page.evaluate(SCAN, 'system');
+    const v = await page.evaluate((Z) => { const r = document.querySelector('oriel-shell').shadowRoot, q = (id) => r.getElementById(id), k = q('syWrap').getBoundingClientRect().width / 1280, B = (e) => e.getBoundingClientRect(), n = q('syPx'); if (!n) return { ok: false };
+      const y0 = B(q('syWrap')).top, end = (B(n).bottom - y0) / k, gap = (B(n).top - B(q('syHost')).bottom) / k, reach = ['syPxI', 'syPxR'].map((id) => { const b = q(id); if (!b) return false; n.scrollTop = 1e4; if (id === 'syPxI') n.scrollTop = 0; const x = B(b), c = B(n); return x.bottom <= c.bottom + 1 && x.top >= c.top - 1; });
+      return { ok: end <= 777 && gap > 5 && reach.every(Boolean) && (Z !== 1 || n.scrollHeight <= n.clientHeight + 1), end, gap, reach, sh: n.scrollHeight, ch: n.clientHeight }; }, ZOOM);
+    check(`${W}x${H} text x${ZOOM} system with Proxmox: ends inside the page, below Host, both buttons can be reached`, v.ok, JSON.stringify(v));
+    check(`${W}x${H} text x${ZOOM} system with Proxmox: no text outside its box, nothing clipped`, bad.length === 0 && !errors.length, bad.slice(0, 6).map((o) => `${o.kind} "${o.text}" (${o.el} in ${o.box}) by ${o.by}px at the ${o.side}`).concat(errors).join(' | '));
+    await page.close();
+  } }));
 }
 
 await browser.close();
