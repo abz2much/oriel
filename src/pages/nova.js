@@ -3,7 +3,7 @@
    exist). Off or not installed: no page, no pill, no websocket calls.
    Backend calls used (from the original Oriel module): websocket nova/chat {text} -> {ok, reply} | {ok:false, error},
    websocket nova/chat_new, services nova.nap / shush / unshush / lockdown / briefing /
-   suggestion_accept / suggestion_dismiss. */
+   suggestion_accept (gone in Nova 10: its own page approves instead) / suggestion_dismiss. */
 import { registerPage } from '../core.js';
 import { S, t } from '../strings.js';
 import { isEnt, hm, bad, sameDay, esc } from '../util.js';
@@ -267,8 +267,13 @@ const NovaExt = {
   _nvConfirmClose() { this._nv.conf = null; this._nv.$('nvConf').classList.remove('show'); },
 
   /* ---------- suggestions ---------- */
+  _nvCanAccept() { const n = this._h && this._h.services && this._h.services.nova; return !!(n && n.suggestion_accept); },
   async _nvSuggest(id, yes) {
     const N = this._nv; if (!this._h || N.off) return;
+    if (yes && !this._nvCanAccept()) {
+      if (!this._h.user || this._h.user.is_admin !== false) { this.navigate('/nova/needs-you'); return; }
+      N.err[id] = S.ask_admin; this._nvToast(S.ask_admin, true); this._nvSug(); return;
+    }
     try {
       await this._h.callService('nova', yes ? 'suggestion_accept' : 'suggestion_dismiss', { suggestion_id: id });
       delete N.err[id]; this._nvToast(yes ? S.suggestion_approved : S.suggestion_dismissed);
@@ -402,7 +407,7 @@ const NovaExt = {
   },
   _nvSug() {
     const N = this._nv, s = this.st(this._nvc.entities.suggestions), $ = N.$, list = (s && Array.isArray(s.attributes.suggestions)) ? s.attributes.suggestions : [];
-    const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off + (s ? s.state : ""); if (N.sig.sug === sig) return; N.sig.sug = sig;
+    const sig = JSON.stringify(list) + JSON.stringify(N.err) + N.off + this._nvCanAccept() + (s ? s.state : ""); if (N.sig.sug === sig) return; N.sig.sug = sig;
     const count = Math.max(list.length, parseInt(s && s.state, 10) || 0); /* Nova lists at most ten; its state is how many are waiting */
     $('nvSn').textContent = count > 99 ? '99+' : String(count); $('nvSn').classList.toggle('on', count > 0);
     $('nvSc').textContent = count ? S.waiting_for_you : '';
@@ -410,7 +415,7 @@ const NovaExt = {
     if (!list.length) { box.innerHTML = `<div class="nvEmpty"><b>${esc(S.nothing_waiting)}</b>${esc(S.nothing_waiting_text)}</div>`; return; }
     list.forEach((x) => {
       const d = document.createElement('div'); d.className = 'nvSr';
-      d.innerHTML = `<div class="tx"><span></span><small></small></div><button type="button" class="nvB yes">${esc(S.yes)}</button><button type="button" class="nvB">${esc(S.no)}</button>`;
+      d.innerHTML = `<div class="tx"><span></span><small></small></div><button type="button" class="nvB yes">${esc(this._nvCanAccept() ? S.yes : S.review)}</button><button type="button" class="nvB">${esc(S.no)}</button>`;
       d.querySelector('.tx span').textContent = String(x.text || '');
       const note = d.querySelector('.tx small'); if (N.err[x.id]) note.textContent = N.err[x.id]; else note.remove();
       const [yes, no] = d.querySelectorAll('button');
