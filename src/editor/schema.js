@@ -301,7 +301,8 @@ export const SECTIONS = [
         bool('proxmox.enabled'), ent('proxmox.updates', ['sensor', 'update'], { px: 'updates' }, PX), ent('proxmox.install_script', 'script', undefined, PX), Object.assign(txt('proxmox.install_text'), PX),
         ent('proxmox.restart_needed', 'binary_sensor', undefined, PX), ent('proxmox.restart', ['button', 'script'], { px: 'restart' }, PX), Object.assign(txt('proxmox.restart_text'), PX),
       ],
-      lists: [{ key: 'connections', detect: 'connections', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label'), txt('other_label'), sel('kind', ['auto', 'zigbee', 'zwave', 'remote', 'other'])] } }],
+      lists: [{ key: 'connections', detect: 'connections', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', null), txt('ok_state'), txt('ok_label'), txt('other_label'), sel('kind', ['auto', 'zigbee', 'zwave', 'remote', 'other'])] } },
+        { key: 'watch', label: (i) => i.name || i.entity, item: { fields: [txt('name'), ent('entity', ['sensor', 'number', 'input_number']), num('below', undefined, undefined, 'any'), num('above', undefined, undefined, 'any')] } }],
     }],
   },
   {

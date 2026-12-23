@@ -309,6 +309,7 @@ const swap = await R(() => {
 check('card: a new config switches theme at once; unknown id shows Classic', swap.ember && swap.classic && swap.unknown, JSON.stringify(swap));
 
 
+const sysSec_ = () => SECTIONS.find((x) => x.key === 'system').groups.flatMap((g) => g.lists || []);
 // ---- System: connections have a "drawn as" kind, and auto-detect offers the hubs
 {
   const sysSec = SECTIONS.find((x) => x.key === 'system'), conn = sysSec.groups.flatMap((g) => g.lists || []).find((l) => l.key === 'connections');
@@ -355,6 +356,15 @@ check('card: a new config switches theme at once; unknown id shows Classic', swa
   const w = await R(() => window.__ed.shadowRoot.querySelector('.warn').textContent), o = await R(() => window.__out[window.__out.length - 1]), help = await sys((sec) => sec.textContent);
   check('proxmox: saved under system.proxmox, and a wrong entity warns', o.system.proxmox && o.system.proxmox.enabled === true && o.system.proxmox.install_script === 'sensor.solar_power' && /sensor\.solar_power is the wrong type/.test(w), JSON.stringify([o.system.proxmox, w.slice(0, 160)]));
   check('proxmox: every setting has a label, and Install says it needs your own script', n1.every((n) => !!ED['system.' + n]) && /your own script/i.test(ED['help.system.proxmox.install_script'] || ''), help.slice(0, 80));
+  // things to watch: add one, set its sensor and a negative limit
+  const wl = sysSec_().find((l) => l.key === 'watch');
+  check('watch: System has a Things to watch list with name, sensor and both limits, all labelled', !!wl && eq(wl.item.fields.map((f) => f.name), ['name', 'entity', 'below', 'above']) && ED['system.watch'] === 'Things to watch' && ED['system.watch.below'] === 'Warn below' && ED['system.watch.above'] === 'Warn above', JSON.stringify(wl));
+  check('watch: the limits take any number, negative and part numbers too', !!wl && wl.item.fields.slice(2).every((f) => f.selector.number.min === undefined && f.selector.number.max === undefined && f.selector.number.step === 'any'));
+  await clickText('.add', 'Add something to watch'); await p.waitForTimeout(150);
+  const putW = (name, v) => R((a) => { const i = window.__ed.shadowRoot.querySelector(`.item[data-where="system.watch.0"] ha-form [data-name="${a.name}"]`); if (!i) return; i.value = a.v; i.dispatchEvent(new Event('change')); }, { name, v });
+  await putW('entity', 'sensor.solar_power'); await p.waitForTimeout(100); await putW('below', -18.5); await p.waitForTimeout(100);
+  const ow = (await R(() => window.__out[window.__out.length - 1])).system.watch;
+  check('watch: saved under system.watch', Array.isArray(ow) && ow.length === 1 && ow[0].entity === 'sensor.solar_power' && Number(ow[0].below) === -18.5 && !('above' in ow[0]), JSON.stringify(ow));
   await put('proxmox.install_script', ''); await put('proxmox.enabled', false); await sys((sec) => { sec.querySelector('.tg').click(); }); await p.waitForTimeout(80);
 }
 // ---- live_card: a YAML box (HA's object selector) in General, in each camera pop-up and in each Security camera

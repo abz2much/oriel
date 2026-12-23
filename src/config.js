@@ -60,7 +60,7 @@ export const DEFAULT_CONFIG = {
     host: { uptime: '', cpu: '', memory: '', disk: '', cpu_temperature: '' },
     updates: { core: '', os: '', supervisor: '' },
     backups: { last: '', next: '', stale: '' },
-    connections: [], low_battery_pct: 20, debug_panel: false,
+    connections: [], watch: [], low_battery_pct: 20, debug_panel: false,
     proxmox: { enabled: false, updates: '', install_script: '', install_text: '', restart_needed: '', restart: '', restart_text: '' },
   },
   nova: {

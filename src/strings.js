@@ -789,6 +789,7 @@ export const ED = {
   'help.system.proxmox.install_text': 'Shown when Install asks first, for example what your script does. Empty: a standard text.',
   'help.system.proxmox.restart_needed': 'Your own sensor, on when the host needs a restart. Empty: Restart always shows.',
   'help.system.proxmox.restart_text': 'Shown when Restart asks first. Empty: a standard text.',
+  'system.watch': 'Things to watch', 'system.watch.below': 'Warn below', 'system.watch.above': 'Warn above', 'add.system.watch': 'Add something to watch',
   'system.connections': 'Connections', 'system.connections.ok_state': 'State that means OK', 'system.connections.ok_label': 'Text when OK', 'system.connections.other_label': 'Text otherwise', 'system.connections.kind': 'Drawn as',
   'add.system.connections': 'Add connection',
 

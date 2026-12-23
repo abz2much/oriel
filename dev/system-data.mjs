@@ -3,7 +3,7 @@
    round the tower and when the "+N more" slot appears; and the drawing (src/pages/system-art.js).
    Usage: node dev/system-data.mjs. Exits 1 on a failure. */
 import {
-  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice,
+  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice, watchRows,
 } from '../src/pages/system-data.js';
 import { sysPalette, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS } from '../src/pages/system-art.js';
 
@@ -117,6 +117,21 @@ check('px: notice', eq(pxNotice(px({ 'sensor.u': '9', 'binary_sensor.r': 'on' })
   && eq(pxNotice(px({ 'sensor.u': '0', 'binary_sensor.r': 'on' })), { full: 'Proxmox · restart needed', short: '' })
   && eq(pxNotice(px({ 'update.u': 'on' }, U)), { full: 'Proxmox · updates', short: '' })
   && pxNotice(px({})) === null && pxNotice(null) === null);
+
+// ---- Watching (system.watch): the user's own limits
+const W = (v, o = {}) => watchRows([{ name: 'Salt', entity: 'sensor.s', ...o }], () => (v === undefined ? undefined : { state: v, attributes: { unit_of_measurement: '%', friendly_name: 'Softener salt' } }))[0];
+check('watch: below', W('19', { below: 20 }).state === 'past' && W('20', { below: 20 }).state === 'ok');
+check('watch: above', W('91', { above: 90 }).state === 'past' && W('90', { above: 90 }).state === 'ok');
+check('watch: both limits, and none', W('5', { below: 10, above: 90 }).state === 'past' && W('95', { below: 10, above: 90 }).state === 'past' && W('5').state === 'ok');
+check('watch: text limits, 0 and negatives', W('9', { below: '20' }).state === 'past' && W('-1', { below: 0 }).state === 'past' && W('-1', { below: '' }).state === 'ok' && W('-1', { below: null }).state === 'ok');
+check('watch: not reporting', ['unavailable', 'unknown', 'full', '', undefined].every((v) => W(v, { below: 20 }).state === 'gone' && W(v).text === 'Not reporting'));
+check('watch: value with its unit, name from the entity', W('61.0').text === '61%' && W('61', { name: '' }).name === 'Softener salt' && W(undefined, { name: '' }).name === 'sensor.s');
+const unit = (v, u) => watchRows([{ entity: 'sensor.s' }], () => ({ state: v, attributes: u ? { unit_of_measurement: u } : {} }))[0].text;
+check('watch: units and decimals', eq([unit('1.6', 'bar'), unit('4.256', '°C'), unit('12', ''), unit('0.50', 'kWh')], ['1.6 bar', '4.26°C', '12', '0.5 kWh']), [unit('1.6', 'bar'), unit('4.256', '°C'), unit('12', ''), unit('0.50', 'kWh')]);
+const order = watchRows([{ name: 'A', entity: 'sensor.a', below: 1 }, { name: 'B', entity: 'sensor.b' }, { name: 'C', entity: 'sensor.c', above: 1 }], () => ({ state: '5', attributes: {} })).map((r) => r.name);
+check('watch: past first, then the order given', eq(order, ['C', 'A', 'B']), order);
+check('watch: no entity is skipped, and no list is no rows', watchRows([{ name: 'x' }, null], () => undefined).length === 0 && watchRows(undefined, () => undefined).length === 0);
+check('watch: headline', eq(needs({ low: [['TV remote', 9]], watch: [W('12', { below: 20 }), W('unavailable', { below: 20 })] }).slice(-1), ['Salt 12%']) && needs({ low: [['TV remote', 9]], watch: [W('12', { below: 20 })] }).length === 2);
 
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }
