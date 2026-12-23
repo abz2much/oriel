@@ -7,8 +7,15 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 ### Added
 - **System: an optional Proxmox card.** It shows how many updates your Proxmox host has and whether it needs a restart, with buttons to install and restart that always ask first. Off by default (`system.proxmox`). It works with Proxmox Extended Sensors and Home Assistant's own Proxmox VE integration, and Auto-detect finds both. Install runs a script you choose, because neither integration can install host updates.
 - **A Proxmox notice in the header** while updates or a restart are waiting. Tap it to open System.
+- **Energy: a list of every device.** With more than three devices in Home Assistant's Energy settings, Big consumers has an All button that opens them all, most used today first, with what each is using now.
+- **System: things to watch.** Choose sensors such as softener salt or boiler pressure, with an optional lower or upper limit (`system.watch`). One past its limit turns amber and joins the headline.
+
+### Changed
+- **The time and date are easier to find.** They now come first in the header on every page, much larger. They replace the small clock chip, and `general.clock` still turns them off.
+- **On a phone, the weather shortens to the icon and temperature** when its label does not fit beside the time.
 
 ### Fixed
+- **Energy: the heat pump's month total shows.** `energy.consumers.heat_pump.month` could be set but was never shown. It is now in the list of every device.
 - **Nova suggestions on Nova 10.** Nova 10 removed the action behind Yes, so the button failed. It now reads Review and opens Nova's Needs you page. Older versions of Nova keep Yes.
 - **System: messages show on phones.** The short message after an action, such as "Nova is napping", was never shown in the phone layout.
 

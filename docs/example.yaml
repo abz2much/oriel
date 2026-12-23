@@ -164,6 +164,7 @@ energy:
     heat_pump:
       power: sensor.heatpump_power
       today: sensor.heat_pump_energy_today
+      month: sensor.heat_pump_energy_month
     appliances: [Washer, Dishwasher]
   health:
     inverter_online_from: [sensor.solar_power]
@@ -334,6 +335,14 @@ system:
       ok_state: "on"
       ok_label: Online
       other_label: Offline
+  watch:
+    - name: Softener salt
+      entity: sensor.example_softener_salt
+      below: 20
+    - name: Boiler pressure
+      entity: sensor.example_boiler_pressure
+      below: 1
+      above: 2.5
   proxmox:
     enabled: true
     updates: sensor.example_host_updates
