@@ -6,7 +6,7 @@
 import './freeze-time.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { mkStates, CALLWS_SRC, CALLAPI_SRC } from './mock.mjs';
+import { mkStates, CALLWS_SRC, CALLAPI_SRC, ENERGY_DEVICES } from './mock.mjs';
 
 const bundle = fs.readFileSync('dist/oriel.js', 'utf8');
 const base = JSON.parse(fs.readFileSync('dev/configs/full-nova.json', 'utf8'));
@@ -25,12 +25,13 @@ async function open() {
   await page.goto('http://oriel.test/page');
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
+  await page.evaluate((d) => { window.__energyPrefs = d.prefs; window.__energyKwh = d.kwh; }, ENERGY_DEVICES);
   await page.evaluate(({ cfg, st, ws, api }) => {
     window.__calls = []; window.__ws = []; window.__api = []; window.__msgs = [];
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.hass = { states: st, services: { light: {}, climate: {}, script: {}, nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: [] },
       callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); }, callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
-  }, { cfg: base, st: Object.assign(mkStates(), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} }, 'sensor.example_host_updates': { entity_id: 'sensor.example_host_updates', state: '9', attributes: {} }, 'script.example_install_host_updates': { entity_id: 'script.example_install_host_updates', state: 'off', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC });
+  }, { cfg: base, st: Object.assign(mkStates(ENERGY_DEVICES.states), { 'input_boolean.door_cam': { entity_id: 'input_boolean.door_cam', state: 'off', attributes: {} }, 'sensor.example_host_updates': { entity_id: 'sensor.example_host_updates', state: '9', attributes: {} }, 'script.example_install_host_updates': { entity_id: 'script.example_install_host_updates', state: 'off', attributes: {} } }), ws: CALLWS_SRC, api: CALLAPI_SRC });
   await page.waitForTimeout(700);
   return { page, errors };
 }
@@ -47,6 +48,7 @@ const SHEETS = {
   nvSheet: { open: async (p) => { await go(p, 'nova'); await sr(p, (r) => r.getElementById('nvNap').click()); }, panel: '#nvSheet .pn', btn: '#nvShX', swipe: '#nvSheet .pn' },
   nvConf: { open: async (p) => { await go(p, 'nova'); await sr(p, (r) => r.getElementById('nvLk').click()); }, panel: '#nvConf .pn', btn: '#nvCx', swipe: '#nvConf .pn', confirm: { cancel: '#nvCx', go: '#nvCok' } },
   syConf: { open: async (p) => { await go(p, 'system'); await sr(p, (r) => r.getElementById('syPxI').click()); }, panel: '#syConf .pn', btn: '#syConfX', swipe: '#syConf .pn', confirm: { cancel: '#syConfX', go: '#syConfOk' } },
+  enAll: { open: async (p) => { await go(p, 'energy'); await sr(p, (r) => { const b = r.getElementById('enAllB'); if (b) b.click(); }); }, panel: '#enAll .pn', btn: '#enAllX', swipe: '#enAll .top' },
   lrPanel: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.querySelector('#lrLgrid .tune').click()); }, panel: '#lrPanel .pn', btn: '#lrPx', swipe: '#lrPanel .ph', kb: true },
   lrDoors: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.getElementById('lrOpenChip').click()); }, panel: '#lrDoors .pn', btn: '#lrDoors .x', swipe: '#lrDoors .ph' },
   lrBlindsPop: { open: async (p) => { await go(p, 'living'); await sr(p, (r) => r.getElementById('lrBlindsChip').click()); }, panel: '#lrBlindsPop .pn', btn: '#lrBlindsPop .x', swipe: '#lrBlindsPop .ph' },
@@ -83,7 +85,7 @@ for (const [name, S] of Object.entries(SHEETS)) {
   check(`${name} at ${W}x${H}: nothing clipped, every control inside the sheet and at least 44 x 44`, g.outside.length === 0 && g.small.length === 0 && g.clipped.length === 0, JSON.stringify(g));
   if (name === 'bell') { const ins = await sr(page, (r) => { const c = r.querySelector('#bell .cam').getBoundingClientRect(), f = r.querySelector('#bell .feed').getBoundingClientRect(); return { left: Math.round(f.left - c.left), top: Math.round(f.top - c.top), right: Math.round(c.right - f.right) }; });
     check('bell: the camera picture is inset from the sheet edge like the other sheets (nothing at its corner is cut by the rounded edge)', ins.left >= 14 && ins.top >= 14 && ins.right >= 14, JSON.stringify(ins)); }
-  const pad = await sr(page, (r, sel) => { const p = r.querySelector(sel); return parseFloat(getComputedStyle(p.closest('#shop, #bell, #vcConf, #nvConf, #nvSheet, #syConf, #more, #lrPanel, #lrDoors, #lrBlindsPop, #lrNp, #vcMenu') || p).paddingBottom) || 0; }, S.panel);
+  const pad = await sr(page, (r, sel) => { const p = r.querySelector(sel); return parseFloat(getComputedStyle(p.closest('#shop, #bell, #vcConf, #nvConf, #nvSheet, #syConf, #enAll, #more, #lrPanel, #lrDoors, #lrBlindsPop, #lrNp, #vcMenu') || p).paddingBottom) || 0; }, S.panel);
   check(`${name}: has room under it for the safe area (bottom padding or offset)`, pad >= 0, String(pad));
   // back button: closes the sheet and stays on the page
   const url0 = await page.evaluate(() => location.href), pg0 = await page.evaluate(() => document.querySelector('oriel-shell')._page);

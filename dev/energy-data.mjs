@@ -1,7 +1,6 @@
 /* Checks the Energy page's pure logic (src/pages/energy-data.js): the flow split and ring shares, and the
    Big consumers ranking from Home Assistant's Energy settings. Usage: node dev/energy-data.mjs. Exits 1 on a failure. */
 import { flowSplit, rankConsumers, sumChanges, sumDevices, fmtPower, isHeatPump } from '../src/pages/energy-data.js';
-import { icon } from '../src/util.js';
 import { SECTIONS } from '../src/editor/schema.js';
 import { DEFAULT_CONFIG as DEFAULTS } from '../src/config.js';
 import { ED } from '../src/strings.js';
@@ -107,7 +106,6 @@ check('no registry (older HA): nothing thrown, nothing dropped but sub-devices',
   check('total: nothing reporting is null, not 0', eq(sumDevices([{ kw: null, kwh: null }]), { kw: null, kwh: null }));
   check('power: watts under 1 kW', eq([0, 0.0004, 0.42, 0.9996, 1, 2.345, null].map(fmtPower), ['0 W', '0 W', '420 W', '1.00 kW', '1.00 kW', '2.35 kW', '–']), [0, 0.0004, 0.42, 0.9996, 1, 2.345, null].map(fmtPower));
   check('heat pump: matched by power or energy sensor', isHeatPump({ power: 'sensor.a', energy: 'sensor.b' }, { power: 'sensor.a', today: '' }) && isHeatPump({ power: null, energy: 'sensor.b' }, { power: '', today: 'sensor.b' }) && !isHeatPump({ power: null, energy: 'sensor.c' }, { power: '', today: '' }));
-  check('icon: plug is drawn', /d="M/.test(icon('plug')), icon('plug'));
 }
 
 // ---- statistics sum

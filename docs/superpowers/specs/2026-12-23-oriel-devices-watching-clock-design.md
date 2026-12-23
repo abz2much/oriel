@@ -53,8 +53,7 @@ room, but one more item in the menu for something looked at now and then. A long
 device whose power or energy sensor matches the heat pump settings gets a small line, "174 kWh this month".
 The editor's label says it shows in the All devices list.
 
-**Fix: plug icon.** Any device Oriel has no drawing for uses a `plug` icon that does not exist, so its space is
-blank. The icon is added.
+**Plug icon: no fix needed.** The Energy page already has its own plug drawing. An earlier version of this design said it was missing; that was a mistake.
 
 ## Part 2: watching, on System
 

@@ -10,7 +10,7 @@
 import './freeze-time.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { mkStates, CALLWS_SRC, CALLAPI_SRC } from './mock.mjs';
+import { mkStates, CALLWS_SRC, CALLAPI_SRC, ENERGY_DEVICES } from './mock.mjs';
 
 const bundle = fs.readFileSync(process.env.BUNDLE || 'dist/oriel.js', 'utf8');
 const cfg = JSON.parse(fs.readFileSync('dev/configs/full-nova.json', 'utf8'));
@@ -26,7 +26,7 @@ const browser = await chromium.launch();
 
 /* runs in the page: the offenders on the page that shows */
 const SCAN = (key) => {
-  const r = document.querySelector('oriel-shell').shadowRoot, pg = r.getElementById('pg' + key[0].toUpperCase() + key.slice(1)), out = [], TOL = 1.5;
+  const r = document.querySelector('oriel-shell').shadowRoot, pg = key[0] === '#' ? r.querySelector(key) : r.getElementById('pg' + key[0].toUpperCase() + key.slice(1)), out = [], TOL = 1.5;
   const visible = (e) => { const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0 && e.getClientRects().length > 0; };
   /* the box a text sits in: the nearest ancestor that paints a background or a border (a card, a tile, a chip) */
   const holder = (el) => { for (let n = el.parentElement; n && n !== pg.parentElement; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.display === 'contents') continue; const bg = cs.backgroundColor, painted = (bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') || cs.backgroundImage !== 'none' || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none'); if (painted && n.getBoundingClientRect().height > 8) return n; } return null; };
@@ -76,13 +76,14 @@ const EN_LAYOUT = (ZOOM) => {
   return out;
 };
 
-async function open(W, H, ZOOM, extra, use = cfg, first) {
+async function open(W, H, ZOOM, extra, use = cfg, first, dev) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.install({ time: new Date(2026, 9, 27, 8, 12, 0) });
   await page.setContent('<!doctype html><html><body style="margin:0;background:#2a2420"><oriel-shell style="display:block;width:100%"></oriel-shell></body></html>');
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
+  if (dev) await page.evaluate((d) => { window.__ws = []; window.__energyPrefs = d.prefs; window.__energyKwh = d.kwh; }, dev);
   await page.evaluate(({ cfg, st, ws, api }) => {
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.hass = { states: st, services: { light: {}, climate: {}, script: {}, nova: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: [] },
@@ -110,6 +111,21 @@ for (const ZOOM of ZOOMS) for (const [W, H] of SIZES) {
   }
   check(`${W}x${H} text x${ZOOM}: no page errors`, errors.length === 0, errors.join(' | '));
   await page.close();
+}
+
+/* Energy with every device listed: the All devices button, and the open list */
+if (PAGES.includes('energy')) {
+  const EC = structuredClone(cfg), ex = Object.fromEntries(Object.entries(ENERGY_DEVICES.states).map(([k, v]) => [k, { entity_id: k, state: v[0], attributes: v[1] }])); EC.energy.consumers.heat_pump = { power: 'sensor.heatpump_power', today: '', month: 'sensor.heat_pump_energy' };
+  await Promise.all(ZOOMS.map(async (ZOOM) => { for (const [W, H] of SIZES) {
+    const { page, errors } = await open(W, H, ZOOM, ex, EC, undefined, ENERGY_DEVICES);
+    await page.evaluate(() => document.querySelector('oriel-shell')._setPage('energy')); await page.clock.runFor(1200); await page.waitForTimeout(400);
+    const rows = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot; document.querySelector('oriel-shell')._enPack(); return [...r.querySelectorAll('#enMach .ap2')].filter((e) => e.getClientRects().length).length; }), lay = await page.evaluate(EN_LAYOUT, ZOOM), page0 = await page.evaluate(SCAN, 'energy');
+    check(`${W}x${H} text x${ZOOM} energy with the All devices button: the layout holds, three rows at normal text`, lay.length === 0 && page0.length === 0 && (ZOOM !== 1 || rows === 3), JSON.stringify([rows, lay, page0.slice(0, 4)]));
+    const open_ = await page.evaluate(() => { const r = document.querySelector('oriel-shell').shadowRoot, b = r.getElementById('enAllB'); if (b) b.click(); const p = r.querySelector('#enAll .pn'); if (!p) return false; const q = p.getBoundingClientRect(); return q.width > 0 && q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight; });
+    const bad = open_ ? await page.evaluate(SCAN, '#enAll .pn') : [];
+    check(`${W}x${H} text x${ZOOM} All devices: inside the screen, no text outside it, nothing clipped`, open_ && bad.length === 0 && !errors.length, JSON.stringify([open_, bad.slice(0, 6), errors]));
+    await page.close();
+  } }));
 }
 
 /* System with the fullest left column: Proxmox with both buttons, four Host rows, both versions, unavailable entities on two lines */

@@ -6,7 +6,7 @@ import { hasEntities } from '../config.js';
 import { isEnt, cap, pad, hm, esc, el, parseHistory, binsOf, wattHours } from '../util.js';
 import { ENERGY, STRING_COL } from '../theme/fixed.js';
 import { houseArt, solarArt, gridArt, battArt, battLevel } from './energy-art.js';
-import { flowSplit, rankConsumers, sumChanges } from './energy-data.js';
+import { flowSplit, rankConsumers, sumChanges, sumDevices, fmtPower, isHeatPump } from './energy-data.js';
 
 const P = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z', sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
@@ -23,6 +23,7 @@ const P = {
   home2: 'M4 11l8-7 8 7v9H4z', fridge: 'M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM6 10h12M9 6v2M9 13v3',
   plug: 'M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0zM12 16v5',
 };
+const devIcon = (n) => { const s = n.toLowerCase(); return /heat ?pump/.test(s) ? 'heatp' : /wash/.test(s) ? 'washer' : /dry/.test(s) ? 'dryer' : /dish/.test(s) ? 'dish' : /oven|cook|hob/.test(s) ? 'oven' : /fridge|freez/.test(s) ? 'fridge' : 'plug'; };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || P.bolt}"/></svg>`;
 const sv = el;
 const k2 = (v) => v.toFixed(2);
@@ -132,6 +133,19 @@ const CSS = `
 #enCons .ap2 .bar i{display:block;width:0;height:100%;border-radius:3px;background:${ENERGY.heat}}
 #enCons .ap2.run small{color:rgb(var(--oriel-ink));font-weight:500}
 #enCons .ap2.nofit{display:none} #enBatC .nofit{display:none}
+#enAllB{position:relative;height:26px;margin:-5px 0;padding:0 11px;border-radius:13px;border:0;font:inherit;font-size:12px;cursor:pointer;background:rgba(var(--oriel-glass),.6);color:rgb(var(--oriel-ink))} #enAllB::after{content:"";position:absolute;inset:-9px -4px}
+/* every device: the panel's top stays, the list scrolls; two columns read downwards */
+#enAll{position:absolute;left:calc(0px - var(--dx,0px));top:0;width:calc(1280px + 2 * var(--dx,0px));height:800px;z-index:12;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+#enAll.show{display:flex}
+#enAll .pn{width:820px;max-height:720px;box-sizing:border-box;padding:24px 26px;border-radius:28px;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.97),rgba(var(--oriel-sheet-b),.97));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5);color:rgb(var(--oriel-ink))}
+#enAll .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex:none;margin-bottom:12px} #enAll h3{margin:0;font-weight:400;font-size:22px} #enAll .top small{display:block;margin-top:3px;font-size:13.5px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#enAllX{height:44px;padding:0 20px;border-radius:22px;border:0;flex:none;font:inherit;font-size:14px;cursor:pointer;background:rgba(var(--oriel-ink),.1);color:inherit}
+#enAllL{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:column;column-gap:34px}
+#enAllL .dv{display:grid;grid-template-columns:22px minmax(0,1fr) auto minmax(66px,auto);gap:4px 10px;align-items:center;align-content:center;min-height:58px;box-sizing:border-box;padding:4px 0;font-size:14.5px;border-top:1px solid rgba(var(--oriel-ink),.09)} #enAllL .dv:focus-visible{outline-offset:-2px}
+#enAllL .dv .ic{grid-row:1/3} #enAllL .dv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#enAllL .dv em{font-style:normal;text-align:right;font-size:13px;white-space:nowrap;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))} #enAllL .dv.run em{color:rgb(var(--oriel-ink));font-weight:500} #enAllL .dv b{font-weight:500;text-align:right;font-size:13.5px;white-space:nowrap}
+#enAllL .bar{grid-column:2/5;height:5px;border-radius:3px;background:rgba(var(--oriel-ink),.1);overflow:hidden} #enAllL .bar i{display:block;width:0;height:100%;border-radius:3px;background:${ENERGY.heat}}
+#enAllL .m{grid-column:2/5;font-size:12px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #enHealth{left:100px;top:744px;width:1156px;height:36px;border-radius:18px;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box}
 #enHealth .chip{height:26px;font-size:12px;padding:0 10px;gap:6px}
 #enHealth .sp{flex:1}
@@ -182,10 +196,11 @@ const HTML = (c) => `<div id="enWrap">
     <div class="lg"><span><i style="background:rgb(var(--oriel-on-dark))"></i>${esc(S.today)}</span><span><i style="border:1px dashed rgba(var(--oriel-on-dark),.5)"></i>${esc(S.yesterday)}</span><span id="enLgSol"><i style="background:rgb(var(--oriel-accent))"></i>${esc(S.solar_today)}</span></div>
   </div>
   <div id="enCons" class="abs glass">
-    <div class="hd"><span>${esc(S.big_consumers)}</span><small id="enConsSub">${esc(S.energy_used)}</small></div>
+    <div class="hd"><span>${esc(S.big_consumers)}</span><small id="enConsSub">${esc(S.energy_used)}</small><button type="button" id="enAllB" class="hide" aria-haspopup="dialog"></button></div>
     <div id="enMach"></div>
   </div>
   <div id="enHealth" class="abs glass mid"></div>
+  <div id="enAll"><div class="pn" role="dialog" aria-modal="true" aria-labelledby="enAllT" aria-describedby="enAllS"><div class="top"><div><h3 id="enAllT">${esc(S.en_all_devices)}</h3><small id="enAllS"></small></div><button type="button" id="enAllX">${esc(S.close)}</button></div><div id="enAllL"></div></div></div>
 </div>`;
 
 const EnergyExt = {
@@ -193,7 +208,7 @@ const EnergyExt = {
     const pg = document.createElement('div');
     this._enc = this._c.energy;
     pg.id = 'pgEnergy'; pg.innerHTML = HTML(this._enc);
-    const $ = (id) => pg.querySelector('#' + id);
+    const $ = (id) => pg.querySelector('#' + id) || this.$(id); /* on the phone the All devices list is moved out of the page */
     this._en = { hist: null, histAt: 0, busy: false, $ };
     this._enBuild($);
     return pg;
@@ -256,6 +271,10 @@ const EnergyExt = {
       [$('enFc'), $('enChart')].forEach((card) => [...card.children].forEach((c) => { if (c.tagName.toLowerCase() !== 'svg') E.ro.observe(c); }));
     }
     this._enConsFallback();
+    $('enAllB').addEventListener('click', () => this._enAllOpen());
+    $('enAllX').addEventListener('click', () => this._enAllClose());
+    $('enAll').addEventListener('click', (e) => { if (e.target === $('enAll') && Date.now() - E.allAt > 400) this._enAllClose(); }); /* the second half of a double tap on the button lands here */
+    $('enAll').addEventListener('keydown', (e) => { if (e.key === 'Escape') this._enAllClose(); });
     // health strip
     const h = $('enHealth'), mk = (id, show) => { const s = document.createElement('span'); s.className = 'chip tp'; if (!show) s.classList.add('hide'); h.appendChild(s); this._enTap(s, id); return s; };
     E.online = (HL.inverter_online_from || []).filter(isEnt);
@@ -270,9 +289,10 @@ const EnergyExt = {
   },
 
   /* Big consumers rows. rows: [{ name, icon, entity, kind: 'hp' | 'app' | 'dev', ... }]; rebuilt only when the list changes */
-  _enConsRows(rows, sub) {
+  _enConsRows(rows, sub, all = 0) { /* all: how many devices the All devices list has; with no more than the card shows, there is no button */
     const E = this._en, $ = E.$, box = $('enMach'), sig = rows.map((r) => r.kind + ':' + r.name).join('|');
-    $('enConsSub').textContent = sub;
+    $('enConsSub').textContent = sub; $('enConsSub').classList.toggle('hide', all > 3);
+    $('enAllB').textContent = t('en_all_n', { n: all }); $('enAllB').classList.toggle('hide', all <= 3);
     $('enCons').classList.toggle('hide', !rows.length);
     if (E.consSig === sig) return; E.consSig = sig;
     box.innerHTML = '';
@@ -308,14 +328,49 @@ const EnergyExt = {
   },
   _enConsDraw() {
     const E = this._en; if (!E.cons) return;
-    const top = rankConsumers(E.cons.prefs, E.cons.kwh, this._h, 3);
+    const all = rankConsumers(E.cons.prefs, E.cons.kwh, this._h, Infinity), top = all.slice(0, 3);
     if (!top.length) { this._enConsFallback(); return; }
-    const icon = (n) => { const s = n.toLowerCase(); return /heat ?pump/.test(s) ? 'heatp' : /wash/.test(s) ? 'washer' : /dry/.test(s) ? 'dryer' : /dish/.test(s) ? 'dish' : /oven|cook|hob/.test(s) ? 'oven' : /fridge|freez/.test(s) ? 'fridge' : 'plug'; };
-    this._enConsRows(top.map((x) => ({ kind: 'dev', name: x.name, icon: icon(x.name), entity: x.power || x.energy, energy: x.energy, power: x.power })), S.en_from_energy);
+    this._enConsRows(top.map((x) => ({ kind: 'dev', name: x.name, icon: devIcon(x.name), entity: x.power || x.energy, energy: x.energy, power: x.power })), S.en_from_energy, all.length);
     const max = Math.max(0.01, ...top.map((x) => x.kwh || 0));
     E.rows.forEach((r, i) => { const x = top[i]; if (!x || r.kind !== 'dev') return;
       r.s.innerHTML = (x.kwh === null ? '–' : x.kwh.toFixed(1) + ' kWh') + `<em>${x.kw === null ? '' : esc(k2(x.kw) + ' kW')}</em>`;
       r.fill.style.width = (x.kwh === null ? 0 : Math.round(x.kwh / max * 100)) + '%'; r.bar.classList.toggle('hide', x.kwh === null); r.d.classList.toggle('run', x.kw !== null && x.kw > 0.05); });
+  },
+
+  /* ---------- All devices ---------- */
+  _enAllOpen() {
+    const E = this._en; if (!E.cons) return;
+    E.allAt = Date.now(); E.all = null; E.$('enAll').classList.add('show'); this._enAllDraw(); E.$('enAllL').scrollTop = 0;
+    setTimeout(() => { try { E.$('enAllX').focus({ preventScroll: true }); } catch (e) { /* closed again */ } }, 30);
+  },
+  _enAllClose() {
+    const E = this._en; if (!E || !E.$('enAll').classList.contains('show')) return;
+    E.$('enAll').classList.remove('show'); E.all = null; try { E.$('enAllB').focus({ preventScroll: true }); } catch (e) { /* not shown */ }
+  },
+  /* The rows keep the order they opened in, so nothing moves under a finger; they are built again only when the devices themselves change.
+     When the Energy settings stop loading, the last list stays. */
+  _enAllDraw() {
+    const E = this._en, $ = E.$; if (!$('enAll').classList.contains('show')) return;
+    const from = E.cons || (E.all && E.all.from); if (!from) return;
+    const hp = this._enc.consumers.heat_pump, list = rankConsumers(from.prefs, from.kwh, this._h, Infinity), sig = list.map((x) => x.energy).sort().join('|'), box = $('enAllL');
+    if (!E.all || E.all.sig !== sig) {
+      box.innerHTML = ''; box.style.gridTemplateRows = `repeat(${Math.ceil(list.length / 2)},auto)`;
+      E.all = { sig, rows: list.map((x) => {
+        const d = document.createElement('div'), month = isEnt(hp.month) && isHeatPump(x, hp); d.className = 'dv';
+        d.innerHTML = `${ic(devIcon(x.name))}<span></span><em></em><b></b><div class="bar"><i></i></div>${month ? '<small class="m"></small>' : ''}`; d.children[1].textContent = x.name;
+        box.appendChild(d); this._enTap(d, x.power || x.energy);
+        return { id: x.energy, d, kw: d.querySelector('em'), kwh: d.querySelector('b'), fill: d.querySelector('.bar i'), m: d.querySelector('.m') };
+      }) };
+    }
+    E.all.from = from;
+    const max = Math.max(0.01, ...list.map((x) => x.kwh || 0)), sum = sumDevices(list), mo = this._enKwh(hp.month);
+    E.all.rows.forEach((r) => {
+      const x = list.find((y) => y.energy === r.id);
+      r.kw.textContent = x.kw === null ? '–' : fmtPower(x.kw); r.kwh.textContent = x.kwh === null ? '–' : x.kwh.toFixed(1) + ' kWh';
+      r.fill.style.width = Math.round((x.kwh || 0) / max * 100) + '%'; r.d.classList.toggle('run', x.kw !== null && x.kw > 0.05);
+      if (r.m) r.m.textContent = mo === null ? '–' : t('en_kwh_month', { n: +mo.toFixed(1) });
+    });
+    $('enAllS').textContent = [sum.kw === null ? '' : t('en_kw_now', { v: fmtPower(sum.kw) }), sum.kwh === null ? '' : t('kwh_today', { v: sum.kwh.toFixed(1) })].filter(Boolean).join(' · ');
   },
 
   /* ---------- helpers ---------- */
@@ -430,6 +485,7 @@ const EnergyExt = {
       if (r.kind === 'hp') { const HP = c.consumers.heat_pump, kw = this._enKw(HP.power), kd = this.num(HP.today); r.s.innerHTML = (kw === null ? '–' : k2(kw) + ' kW') + (isEnt(HP.today) && kd !== null ? `<em>${esc(t('kwh_today', { v: kd.toFixed(1) }))}</em>` : ''); r.bar.classList.add('hide'); r.d.classList.toggle('run', kw !== null && kw > T); }
       else if (r.kind === 'app') { const s = this._appState(r.a); r.s.textContent = s.text; r.bar.classList.add('hide'); r.d.classList.toggle('run', !!s.run); }
     });
+    this._enAllDraw();
     if (!E.consBusy && now.getTime() - E.consAt > 300000) this._enConsLoad();
     // health
     const HL = c.health, H2 = E.hl, fc = this.num(HL.fault_count), hz = this.num(HL.frequency), vt = this.num(HL.voltage), it = this.num(HL.inverter_temperature), fo = this.num(HL.fossil_share);
@@ -536,5 +592,6 @@ registerPage({
   enabled(c) { return hasEntities(c.energy); },
   init() { return this._enInitPage(); },
   update() { this._updateEnergy(); this._enPack(); },
+  leave() { this._enAllClose(); },
   methods: EnergyExt,
 });
