@@ -3,7 +3,7 @@
    round the tower and when the "+N more" slot appears; and the drawing (src/pages/system-art.js).
    Usage: node dev/system-data.mjs. Exits 1 on a failure. */
 import {
-  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings,
+  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice,
 } from '../src/pages/system-data.js';
 import { sysPalette, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS } from '../src/pages/system-art.js';
 
@@ -91,6 +91,32 @@ check('ART_CSS: the status colours come from the theme', /--sy-ok:\s*rgb\(var\(-
 check('sysPalette: a dark theme differs from light', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette()));
 check('sysPalette: dark themes differ from each other', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette('cocoa-bark')));
 check('the drawing has nothing active inside', !/<script|\son[a-z]+=/i.test(all + thingSvg('nova', false, P)));
+
+// ---- Proxmox (system.proxmox): updates, restart, what the buttons may do, the headline and the header notice
+const C = { enabled: true, updates: 'sensor.u', install_script: 'script.i', restart_needed: 'binary_sensor.r', restart: 'button.r' };
+const px = (o, c = C) => pxState(c, (id) => o[id]);
+check('px: off is null', pxState({ ...C, enabled: false }, () => '9') === null);
+[['9', 'waiting', 9], ['9.0', 'waiting', 9], ['0', 'none', 0], ['-1', 'bad', null], ['', 'bad', null], ['lots', 'bad', null],
+ ['unknown', 'bad', null], ['unavailable', 'bad', null], [undefined, 'bad', null]].forEach(([s, kind, n]) =>
+  check('px: sensor ' + s, eq(px({ 'sensor.u': s }).updates, { kind, n })));
+const U = { ...C, updates: 'update.u' };
+check('px: update on, no count', eq(px({ 'update.u': 'on' }, U).updates, { kind: 'waiting', n: null }));
+check('px: update off', eq(px({ 'update.u': 'off' }, U).updates, { kind: 'none', n: 0 }));
+check('px: update unavailable', px({ 'update.u': 'unavailable' }, U).updates.kind === 'bad');
+check('px: install only while waiting, with a script', px({ 'sensor.u': '2' }).canInstall && !px({ 'sensor.u': '0' }).canInstall
+  && !px({}).canInstall && !px({ 'sensor.u': '2' }, { ...C, install_script: '' }).canInstall);
+check('px: restart follows its sensor', px({ 'binary_sensor.r': 'on' }).canRestart && !px({ 'binary_sensor.r': 'off' }).canRestart
+  && px({ 'binary_sensor.r': 'unavailable' }).restart === 'unknown' && !px({ 'binary_sensor.r': 'unavailable' }).canRestart);
+const noSensor = px({}, { ...C, restart_needed: '' });
+check('px: no restart sensor means the button is always there', noSensor.restart === null && noSensor.canRestart);
+check('px: headline lines', eq(needs({ px: px({ 'sensor.u': '9', 'binary_sensor.r': 'on' }) }), ['9 Proxmox updates waiting', 'Proxmox needs a restart']));
+check('px: one, uncounted and failing', eq(['1', 'x'].map((v) => needs({ px: px({ 'sensor.u': v, 'binary_sensor.r': 'off' }) })[0]), ['1 Proxmox update waiting', "Can't check Proxmox for updates"])
+  && needs({ px: px({ 'update.u': 'on', 'binary_sensor.r': 'off' }, U) })[0] === 'Proxmox updates waiting');
+check('px: notice', eq(pxNotice(px({ 'sensor.u': '9', 'binary_sensor.r': 'on' })), { full: 'Proxmox · 9 updates', short: '9' })
+  && eq(pxNotice(px({ 'sensor.u': '1' })), { full: 'Proxmox · 1 update', short: '1' })
+  && eq(pxNotice(px({ 'sensor.u': '0', 'binary_sensor.r': 'on' })), { full: 'Proxmox · restart needed', short: '' })
+  && eq(pxNotice(px({ 'update.u': 'on' }, U)), { full: 'Proxmox · updates', short: '' })
+  && pxNotice(px({})) === null && pxNotice(null) === null);
 
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }

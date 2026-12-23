@@ -1,7 +1,7 @@
 /* System page: pure logic, no DOM. How each watched thing is drawn, whether a connection is OK, host values running
    high, low batteries and unavailable entities, what "needs you", the headline, and where things sit round the tower. */
 import { S, t } from '../strings.js';
-import { bad } from '../util.js';
+import { bad, isEnt } from '../util.js';
 
 const KINDS = ['zigbee', 'zwave', 'remote', 'other'];
 /** How a connection is drawn: an explicit kind wins; 'auto' (or anything unknown) guesses from the entity id. */
@@ -48,11 +48,35 @@ export function unavailableRows(states, names) {
   return { total: Object.keys(un).reduce((a, k) => a + un[k], 0), rows };
 }
 
+/** The Proxmox host's updates: a sensor's whole number, or an update entity's on/off (no count). Anything else is "can't check", never "none". */
+function pxUpdates(id, s) {
+  if (id.startsWith('update.')) return s === 'on' ? { kind: 'waiting', n: null } : s === 'off' ? { kind: 'none', n: 0 } : { kind: 'bad', n: null };
+  if (!/^\d+(\.0+)?$/.test(String(s))) return { kind: 'bad', n: null };
+  const n = Number(s); return { kind: n ? 'waiting' : 'none', n };
+}
+/** system.proxmox as it stands now, or null when it is off. With no restart sensor nobody can say when to restart, so the button is always there. */
+export function pxState(c, get) {
+  if (!c || c.enabled !== true) return null;
+  const updates = isEnt(c.updates) ? pxUpdates(c.updates, get(c.updates)) : null;
+  const r = isEnt(c.restart_needed) ? get(c.restart_needed) : null, restart = r === null ? null : r === 'on' ? 'yes' : r === 'off' ? 'no' : 'unknown';
+  return { updates, restart, canInstall: !!updates && updates.kind === 'waiting' && isEnt(c.install_script), canRestart: isEnt(c.restart) && (restart === null || restart === 'yes') };
+}
+/** The header notice: the full text, and the short one for a tight header. Nothing when nothing waits. */
+export function pxNotice(px) {
+  if (!px) return null;
+  const u = px.updates;
+  if (u && u.kind === 'waiting') return u.n == null ? { full: S.px_chip_waiting, short: '' } : { full: t(u.n > 1 ? 'px_chip_n' : 'px_chip_one', { n: u.n }), short: String(u.n) };
+  return px.restart === 'yes' ? { full: S.px_chip_restart, short: '' } : null;
+}
+
 const HOST_WORD = () => ({ cpu: S.processor, memory: S.memory, disk: S.disk });
 /** Everything that needs someone, one line each, in a fixed order. */
-export function needs({ updates = 0, stale = false, conns = [], high = [], low = [], nova = null }) {
+export function needs({ updates = 0, stale = false, conns = [], high = [], low = [], nova = null, px = null }) {
   const out = [];
   if (updates) out.push(t(updates > 1 ? 'n_updates_waiting' : 'one_update_waiting', { n: updates }));
+  if (px && px.updates && px.updates.kind === 'waiting') out.push(px.updates.n == null ? S.px_item_waiting : t(px.updates.n > 1 ? 'px_item_n' : 'px_item_one', { n: px.updates.n }));
+  if (px && px.updates && px.updates.kind === 'bad') out.push(S.px_item_bad);
+  if (px && px.restart === 'yes') out.push(S.px_item_restart);
   if (stale) out.push(S.backups_stale);
   conns.filter((c) => !c.ok).forEach((c) => out.push(t('sy_item_conn', { n: c.name, s: c.reporting ? String(c.other || S.offline).toLowerCase() : S.not_reporting_cap.toLowerCase() })));
   high.forEach((h) => out.push(t('sy_item_host', { what: HOST_WORD()[h.key] || h.key, v: Math.round(h.v) })));

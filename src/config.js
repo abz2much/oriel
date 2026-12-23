@@ -61,6 +61,7 @@ export const DEFAULT_CONFIG = {
     updates: { core: '', os: '', supervisor: '' },
     backups: { last: '', next: '', stale: '' },
     connections: [], low_battery_pct: 20, debug_panel: false,
+    proxmox: { enabled: false, updates: '', install_script: '', install_text: '', restart_needed: '', restart: '', restart_text: '' },
   },
   nova: {
     enabled: false, assist_pipeline: '', header_pill: true,
