@@ -1,6 +1,6 @@
 # Oriel: Proxmox updates and restart, and the Nova Yes button
 
-Date: 2026-12-23. Status: approved 2026-12-23. Mockups: `2026-12-23-oriel-proxmox-mockups.png`.
+Date: 2026-12-23. Status: approved 2026-12-23.
 
 ## Intent and why
 
