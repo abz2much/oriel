@@ -6,12 +6,12 @@ import { registerPage, VERSION } from '../core.js';
 import { S, t } from '../strings.js';
 import { entitiesIn } from '../config.js';
 import { isEnt, bad, pad, esc } from '../util.js';
-import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState } from './system-data.js';
+import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice } from './system-data.js';
 import { sysPalette, defsSvg, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS, CX, CY } from './system-art.js';
 
 const P = {
   reload: 'M20 12a8 8 0 11-2.4-5.7M20 4v5h-5', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .6-1.4-1.4.6-2-3-1-1 2h-2l-1-2-3 1 .6 2L6 8.6 4 8 3 11l2 1v2l-2 1 1 3 2-.6 1.4 1.4-.6 2 3 1 1-2h2l1 2 3-1-.6-2 1.4-1.4 2 .6 1-3-2-1z',
-  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', down: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', down: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 const num = (s) => { const v = parseFloat(s); return isNaN(v) ? null : v; };
@@ -203,6 +203,26 @@ const SystemExt = {
     if (px.canRestart) rows.push(btn('syPxR', 'reload', S.px_restart, S.px_restart_sub));
     n.innerHTML = '<div class="hd"><span>Proxmox</span></div>' + rows.join(''); this._pxBusy();
   },
+  /* the header notice: full text, or its icon and number where the full text would push out Nova's pill or reach the buttons */
+  _pxChip() {
+    const Y = this._sy, hc = this.$('hchips'), hr = this.$('hdr-r'), nt = pxNotice(pxState(this._syc.proxmox, (id) => this.sv(id)));
+    let n = this.$('pxChip'); if (!n && !nt) return;
+    const pill = this._nv && this._nv.pill, now = () => JSON.stringify([nt, !!this._phone, hc.offsetWidth, hc.clientWidth, hr.offsetLeft, pill && pill.offsetWidth]);
+    if (n && Y.chip === now()) return;
+    if (!n) {
+      n = document.createElement('span'); n.id = 'pxChip'; n.className = 'chip glass mid'; n.innerHTML = ic('server') + '<span></span>'; this.tap(n, () => this._setPage('system'));
+      const last = this._pp[this._pp.length - 1]; hc.insertBefore(n, last ? last.el.nextSibling : null);
+    }
+    const tx = n.lastChild, place = () => { if (pill) this._nvPill(); }, put = (s) => { tx.textContent = s; tx.style.display = s ? '' : 'none'; place(); };
+    n.classList.add('hide'); place(); const had = !!pill && pill.style.visibility === 'visible';
+    if (nt) {
+      n.setAttribute('aria-label', nt.full); n.classList.remove('hide'); put(nt.full);
+      const over = () => (this._phone ? n.offsetWidth > hc.clientWidth - 8 : hc.offsetLeft + hc.offsetWidth > hr.offsetLeft - 10);
+      if (over() || (!this._phone && had && pill.style.visibility !== 'visible')) put(nt.short);
+      if (!this._phone && over()) { n.classList.add('hide'); place(); } /* no room at all: the System page still says it */
+    }
+    Y.chip = now();
+  },
   _pxEnt(kind) { return ((this._syc || {}).proxmox || {})[kind === 'install' ? 'install_script' : 'restart']; },
   /* just pressed, or its script is still running */
   _pxPaused(kind) { const id = this._pxEnt(kind) || ''; return Date.now() < (this._sy.pause[kind] || 0) || (id.startsWith('script.') && this.sv(id) === 'on'); },
@@ -389,6 +409,7 @@ registerPage({
   enabled() { return true; },
   init() { return this._syInitPage(); },
   update() { this._updateSystem(); this._syAuto(); this._syPack(); },
+  always() { this._pxChip(); },
   stop() { this._syStop(); },
   methods: SystemExt,
 });

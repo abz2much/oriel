@@ -23,7 +23,7 @@ const HUBS = (c) => { c.system.connections = [
 const WELL = { 'update.some_addon': ['off', {}], 'sensor.remote_battery': ['80', { device_class: 'battery', friendly_name: 'TV remote battery' }],
   [ZB]: ['on', {}], [ZW]: ['ready', {}], [RU]: ['on', {}] };
 
-async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} }, reject = null } = {}) {
+async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} }, reject = null, key = 'system' } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
@@ -42,7 +42,7 @@ async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {}
       callWS: (m) => { window.__msgs.push(m); return inner(m); }, callApi: async () => [] };
   }, { cfg, st, ws: CALLWS_SRC, services, reject });
   await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('system'));
+  await page.evaluate((k) => document.querySelector('oriel-shell')._setPage(k), key);
   await page.waitForTimeout(500);
   return { page, errors };
 }
@@ -312,6 +312,29 @@ const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClient
   check('phone: the message shows after Install', ph.toast === 'Install started' && ph.calls.length === 1, ph);
   const all = [q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph];
   check('no page errors (Proxmox questions)', all.every((x) => !x.errors.length), all.map((x) => x.errors));
+}
+
+// ---- Proxmox: the notice in the header
+{
+  const PEOPLE = (away) => ({ 'person.a': [away, { friendly_name: 'Alexandra' }], 'person.b': [away, { friendly_name: 'Bartholomew' }], 'person.c': [away, { friendly_name: 'Christabel' }] });
+  const cfgOf = (o = {}) => (c) => { PX(o.px)(c); c.general.people_display = 'name'; if (o.people) c.general.people = o.people; if (o.nova === false) c.nova.enabled = false; };
+  const read = (page) => sr(page, (r) => { const n = r.getElementById('pxChip'), hc = r.getElementById('hchips'), p = r.getElementById('nvPill'), vis = !!n && n.getClientRects().length > 0, B = (e) => e.getBoundingClientRect(), kids = [...hc.children].filter((e) => e.getClientRects().length).sort((a, b) => B(a).left - B(b).left);
+    return { shown: vis, text: vis ? n.textContent : '', label: vis ? n.getAttribute('aria-label') : '', at: kids.indexOf(n), of: kids.filter((e) => e !== p).length, whole: vis && n.style.opacity !== '0' && B(n).left >= B(hc).left - 0.5 && B(n).right <= B(hc).right + 0.5, pill: !!p && getComputedStyle(p).visibility === 'visible', gap: Math.round(B(r.getElementById('hdr-r')).left - B(hc).right), page: document.querySelector('oriel-shell')._page }; });
+  const at = async (o, u, rs, opt = {}, then) => { const x = await open(cfgWith(cfgOf(o)), Object.assign({ key: 'home' }, opt, { states: Object.assign(PXS(u, rs), opt.states) })); const v = await read(x.page); if (then) v.then = await then(x.page); await x.page.close(); v.errors = x.errors; return v; };
+  const three = ['person.a', 'person.b', 'person.c'], long = { states: PEOPLE('Grandma'), w: 1024, h: 768 }, full = Object.assign({}, long, { states: PEOPLE('Grandparents') });
+  const go = (how) => async (page) => { await sr(page, (r, how) => { const n = r.getElementById('pxChip'); if (!n) return; if (how === 'tap') n.click(); else n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, how); return (await read(page)).page; };
+  const [n9, nEnter, n0, nBad, nOff, nR, p390, p360, r360, tight, before, noNova, none] = await Promise.all([
+    at({}, '9', 'off', {}, go('tap')), at({}, '9', 'off', {}, go('key')), at({}, '0', 'off'), at({}, 'unavailable', 'off'), at({ px: { enabled: false } }, '9', 'on'), at({}, '0', 'on'),
+    at({}, '9', 'off', { w: 390, h: 844 }), at({}, '9', 'off', { w: 360, h: 740 }), at({}, '0', 'on', { w: 360, h: 740 }),
+    at({ people: three.slice(0, 2) }, '9', 'off', long), at({ people: three.slice(0, 2) }, '0', 'off', long), at({ people: three, nova: false }, '9', 'off', long), at({ people: three, nova: false }, '9', 'off', full)]);
+  check('notice: shows what waits, after the people; a tap opens System', n9.shown && n9.text === 'Proxmox · 9 updates' && n9.at === n9.of - 1 && n9.then === 'system' && n9.pill, n9);
+  check('notice: Enter opens System too', nEnter.then === 'system', nEnter);
+  check('notice: hidden when nothing waits, when the check fails and when Proxmox is off', [n0, nBad, nOff].every((v) => !v.shown) && n9.shown, [n0, nBad, nOff]);
+  check('notice: a restart on its own', nR.text === 'Proxmox · restart needed', nR);
+  check('notice on the phone: first in the row and whole, at 390 and 360', [p390, p360, r360].every((v) => v.shown && v.at === 0 && v.whole) && p390.text === 'Proxmox · 9 updates' && r360.label === 'Proxmox · restart needed', [p390, p360, r360]);
+  check('notice: with a long header it shrinks to its icon and number, and Nova stays', before.pill && tight.shown && tight.text === '9' && tight.label === 'Proxmox · 9 updates' && tight.pill, [before, tight]);
+  check('notice: without Nova it never reaches the header buttons', noNova.shown && noNova.gap >= 8 && !none.shown && none.gap >= 8, [noNova, none]);
+  check('no page errors (Proxmox notice)', [n9, nEnter, n0, nBad, nOff, nR, p390, p360, r360, tight, before, noNova, none].every((v) => !v.errors.length), [n9, tight].map((v) => v.errors));
 }
 
 let failed = 0;

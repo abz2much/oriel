@@ -40,7 +40,7 @@ const PHONE_CSS = `
 #wrap.phone #hchips{gap:6px} #wrap.phone #hchips .chip{padding:0 10px 0 8px;gap:6px} #wrap.phone #hchips #clk{padding:0 10px} #wrap.phone #hchips .chip.wx{padding-left:10px} /* tighter, so the weather and clock chips fit whole at 360 */
 #wrap.phone #hchips #nvPill{position:static;visibility:visible!important;left:auto;top:auto}
 #wrap.phone #hchips::-webkit-scrollbar{display:none}
-#wrap.phone #hchips>*{flex:none}
+#wrap.phone #hchips>*{flex:none} #wrap.phone #hchips #pxChip{order:-1} /* first, or it would sit off the edge */
 #wrap.phone #hdr-r{position:static;flex:none;gap:6px}
 #wrap.phone #pages{display:block;position:absolute;left:0;right:0;top:var(--hh);bottom:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:6px calc(env(safe-area-inset-right,0px) + 14px) calc(var(--tb) + 12px) calc(env(safe-area-inset-left,0px) + 14px)}
 #wrap.phone #pages::-webkit-scrollbar{display:none}

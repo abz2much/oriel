@@ -44,6 +44,7 @@ button:focus-visible,a:focus-visible,[role=button]:focus-visible,input:focus-vis
 #hchips .pf{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;background:rgb(var(--oriel-pill));color:rgb(var(--oriel-on-dark))}
 #hchips .pf.away{background:rgba(var(--oriel-ink),.25);color:rgb(var(--oriel-ink))}
 #hchips .chip .ic{width:18px;height:18px}
+#hchips #pxChip{font-weight:500;padding:0 14px 0 12px;white-space:nowrap;background:rgb(var(--oriel-warn-bg-2));color:rgb(var(--oriel-warn-ink));border-color:transparent} #hchips #pxChip.hide{display:none}
 #hchips .chip.off{background:rgb(var(--oriel-warn-bg));color:rgb(var(--oriel-warn));border-color:transparent;font-weight:500;padding:0 14px 0 12px}
 #hdr-r{right:24px;top:20px;display:flex;gap:10px;align-items:center}
 #rail{left:16px;top:96px;bottom:36px;height:fit-content;margin:auto 0;width:72px;max-height:668px;border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:6px}
