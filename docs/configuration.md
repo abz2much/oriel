@@ -178,6 +178,26 @@ Starting, resuming and room cleaning always ask first.
 | `connections` | list | `name`, `entity`, `ok_state`, `ok_label`, `other_label`, `kind`. `kind` sets how the connection is drawn on the System page: `zigbee`, `zwave`, `remote`, `other`, or `auto` (the default, which guesses from the entity ID). |
 | `low_battery_pct` | number | Default 20. |
 | `debug_panel` | true or false | Lists every configured entity that is missing, unavailable or unknown. |
+| `proxmox` | object | Optional card for a Proxmox host. See below. |
+
+### system.proxmox
+
+Off by default. It works with [Proxmox Extended Sensors](https://github.com/Javisen/proxmox_sensors) and with Home Assistant's own Proxmox VE integration, or with any entities of the right kind. Turn it on in the editor, then use Auto-detect to fill in `updates` and `restart`.
+
+| Key | Type | What it does |
+|---|---|---|
+| `enabled` | true or false | Default false. Shows the Proxmox card on System and the notice in the header. |
+| `updates` | sensor or update entity | A sensor that counts the host's updates, or an update entity (which gives no count). |
+| `install_script` | script | Your own script, run when you confirm Install. |
+| `install_text` | text | Replaces the text in the Install question, for example to say what your script does. |
+| `restart_needed` | binary sensor | Your own sensor, on when the host needs a restart. |
+| `restart` | button or script | Pressed or run when you confirm Restart. |
+| `restart_text` | text | Replaces the text in the Restart question. |
+
+- **Neither integration can install host updates.** Install runs the script you choose, so without `install_script` there is no Install button. Oriel says the script has started; it does not know whether it worked. The count changes when your updates sensor does.
+- **Neither integration says when a restart is needed.** With no `restart_needed` sensor, the Restart button always shows.
+- **Restarting needs permission.** The Proxmox login that the integration uses must be allowed to restart the host (`Sys.PowerMgmt`).
+- One host is supported.
 
 ## nova
 
@@ -195,7 +215,7 @@ Oriel only uses Nova when `nova.enabled` is `true` and Nova is found in Home Ass
 
 ![Nova page when Nova is turned on but not installed](https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/nova-not-installed-nova.jpg)
 
-From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.suggestion_accept` and `nova.suggestion_dismiss`; and the sensors you list under `nova.entities`.
+From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.suggestion_dismiss` and, before Nova 10, `nova.suggestion_accept`; and the sensors you list under `nova.entities`.
 
 ## The house
 

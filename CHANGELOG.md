@@ -2,6 +2,16 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.19.0] - 2026-12-23
+
+### Added
+- **System: an optional Proxmox card.** It shows how many updates your Proxmox host has and whether it needs a restart, with buttons to install and restart that always ask first. Off by default (`system.proxmox`). It works with Proxmox Extended Sensors and Home Assistant's own Proxmox VE integration, and Auto-detect finds both. Install runs a script you choose, because neither integration can install host updates.
+- **A Proxmox notice in the header** while updates or a restart are waiting. Tap it to open System.
+
+### Fixed
+- **Nova suggestions on Nova 10.** Nova 10 removed the action behind Yes, so the button failed. It now reads Review and opens Nova's Needs you page. Older versions of Nova keep Yes.
+- **System: messages show on phones.** The short message after an action, such as "Nova is napping", was never shown in the phone layout.
+
 ## [0.18.0] - 2026-12-22
 
 ### Added

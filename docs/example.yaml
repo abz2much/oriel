@@ -334,4 +334,10 @@ system:
       ok_state: "on"
       ok_label: Online
       other_label: Offline
+  proxmox:
+    enabled: true
+    updates: sensor.example_host_updates
+    install_script: script.example_install_host_updates # your own script
+    restart_needed: binary_sensor.example_host_restart_needed
+    restart: button.example_host_restart
   debug_panel: true
