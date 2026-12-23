@@ -29,7 +29,7 @@ A page appears in the side rail once at least one of its entities is set. System
 | `alarm` | entity (alarm_control_panel) | none | Header button. Also the Security page's panel unless `security.alarm` is set. |
 | `front_door` | entity (binary_sensor) | none | Header door button. It turns red when the door is open. |
 | `windows` | list of entities (binary_sensor) | `[]` | Header window button. It turns red when any window is open, and a tap opens the first open window (or the first in the list). Hidden when empty. |
-| `clock` | true or false | `true` | Clock chip. |
+| `clock` | true or false | `true` | The time and date at the start of the header, on every page. |
 | `currency` | text | `auto` | `auto` uses Home Assistant's currency. Or a code such as `GBP`. |
 | `settings_path` | text | `/config` | Where the System page's settings button goes. |
 | `theme` | theme id | `classic` | Colour theme, see [Themes](features.md#themes). An unknown id falls back to Classic. |
@@ -95,7 +95,7 @@ The Coming up card lists the next three events from `family.calendars`, soonest 
 | `today` | object | `solar_yield`, `house_use`, `grid_import`, `grid_export`, `battery_charged`, `battery_discharged`, `net_cost`, `standing_charge` (a number). Battery charged and discharged today show on the battery card. |
 | `price` | entity | Price per kWh. |
 | `forecast` | object | `days` (list, today first, up to 8), `remaining_today`, `peak_today`, `peak_tomorrow`, `bands` (default `[10, 20]` kWh). |
-| `consumers` | object | `heat_pump` (`power`, `today`, `month`) and `appliances` (names from `home.room_panel.appliances`). Used only when Home Assistant's Energy settings list no devices: Big consumers otherwise shows the three devices there that used the most today, leaving out a device counted inside another and a home battery. |
+| `consumers` | object | `heat_pump` (`power`, `today`, `month`) and `appliances` (names from `home.room_panel.appliances`). Used only when Home Assistant's Energy settings list no devices: Big consumers otherwise shows the three devices there that used the most today, leaving out a device counted inside another and a home battery. With more than three devices there, an All button opens the full list. There, `month` is added to the device whose power or energy sensor is the heat pump's `power` or `today`. |
 | `health` | object | `inverter_online_from` (list), `fault_count`, `operating_mode`, `grid_mode`, `feed_in_mode`, `frequency`, `voltage`, `inverter_temperature`, `fossil_share`. Each chip shows only when it is set. |
 
 ## climate
@@ -178,6 +178,40 @@ Starting, resuming and room cleaning always ask first.
 | `connections` | list | `name`, `entity`, `ok_state`, `ok_label`, `other_label`, `kind`. `kind` sets how the connection is drawn on the System page: `zigbee`, `zwave`, `remote`, `other`, or `auto` (the default, which guesses from the entity ID). |
 | `low_battery_pct` | number | Default 20. |
 | `debug_panel` | true or false | Lists every configured entity that is missing, unavailable or unknown. |
+| `watch` | list | Sensors to keep an eye on, each with an optional limit. See below. |
+| `proxmox` | object | Optional card for a Proxmox host. See below. |
+
+### system.watch
+
+Empty by default. Use it for anything that runs down or can go wrong slowly: softener salt, a water filter, boiler pressure.
+
+| Key | Type | What it does |
+|---|---|---|
+| `name` | text | Name in the list. Empty: the entity's own name. |
+| `entity` | sensor, number or input_number | The value to show. |
+| `below` | number | Needs you when the value is under this. |
+| `above` | number | Needs you when the value is over this. |
+
+With no limit, the value is only shown. A sensor that is not reporting says so and does not count as a problem.
+
+### system.proxmox
+
+Off by default. It works with [Proxmox Extended Sensors](https://github.com/Javisen/proxmox_sensors) and with Home Assistant's own Proxmox VE integration, or with any entities of the right kind. Turn it on in the editor, then use Auto-detect to fill in `updates` and `restart`.
+
+| Key | Type | What it does |
+|---|---|---|
+| `enabled` | true or false | Default false. Shows the Proxmox card on System and the notice in the header. |
+| `updates` | sensor or update entity | A sensor that counts the host's updates, or an update entity (which gives no count). |
+| `install_script` | script | Your own script, run when you confirm Install. |
+| `install_text` | text | Replaces the text in the Install question, for example to say what your script does. |
+| `restart_needed` | binary sensor | Your own sensor, on when the host needs a restart. |
+| `restart` | button or script | Pressed or run when you confirm Restart. |
+| `restart_text` | text | Replaces the text in the Restart question. |
+
+- **Neither integration can install host updates.** Install runs the script you choose, so without `install_script` there is no Install button. Oriel says the script has started; it does not know whether it worked. The count changes when your updates sensor does.
+- **Neither integration says when a restart is needed.** With no `restart_needed` sensor, the Restart button always shows.
+- **Restarting needs permission.** The Proxmox login that the integration uses must be allowed to restart the host (`Sys.PowerMgmt`).
+- One host is supported.
 
 ## nova
 
@@ -195,7 +229,7 @@ Oriel only uses Nova when `nova.enabled` is `true` and Nova is found in Home Ass
 
 ![Nova page when Nova is turned on but not installed](https://raw.githubusercontent.com/abz2much/oriel/main/docs/screenshots/nova-not-installed-nova.jpg)
 
-From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.suggestion_accept` and `nova.suggestion_dismiss`; and the sensors you list under `nova.entities`.
+From Nova, Oriel uses the websocket commands `nova/chat` and `nova/chat_new`; the services `nova.nap`, `nova.shush`, `nova.unshush`, `nova.lockdown`, `nova.briefing`, `nova.suggestion_dismiss` and, before Nova 10, `nova.suggestion_accept`; and the sensors you list under `nova.entities`.
 
 ## The house
 

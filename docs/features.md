@@ -58,20 +58,22 @@ general:
 
 The System page answers one question: is everything OK? A headline at the top says "All good" (with the time it last checked) or how many things need you, with the first three listed underneath.
 
-- **What counts as "needs you":** updates waiting, stale backups, a connection that is not OK or not reporting, the host running high (processor at 85% or more, memory or disk at 90% or more), low batteries, and Nova offline when Nova is on. Unavailable entities are not counted; the Home Assistant card lists them in grey as information.
+- **What counts as "needs you":** updates waiting, stale backups, a connection that is not OK or not reporting, the host running high (processor at 85% or more, memory or disk at 90% or more), low batteries, a watched sensor past its limit, Nova offline when Nova is on, and, with Proxmox on, host updates, a restart or a failed update check. Unavailable entities are not counted; the Home Assistant card lists them in grey as information.
 - **The drawing** in the middle shows your Home Assistant server as a tower on a ring, with lines out to each connection, the backups and Nova. Everything OK is green with a slow flowing line; a problem turns its line and the ring amber, with a cross on the line. With reduced motion on, nothing moves.
 - **Each connection is drawn by kind:** Zigbee and Z-Wave as upright USB sticks, remote access as a cloud, anything else as a small hub. Set `kind` on a connection to choose, or leave it on `auto` to guess from the entity ID. Up to six things are drawn; past that, the last place says "See all" and opens a list.
 - **Tap a thing** to open its entity. Nova opens the Nova page.
 - **Auto-detect.** In the editor, Connections offers what it finds: the Zigbee2MQTT bridge, a Z-Wave controller status sensor that reads "ready", and Home Assistant Cloud remote access. Entities already in the list are skipped.
 - **The side cards** keep the Home Assistant version and updates (the Update chip opens Home Assistant's updates page), the host bars, the tablet controls, low batteries and the optional debug panel.
-- On a phone, the headline comes first, then the drawing, then the cards.
+- **Watching (optional).** A list of sensors you choose, such as softener salt or a water filter, under the batteries. Give one a lower or upper limit and it turns amber and joins the headline when it passes it. The tablet shows up to four, or fewer when the column is full, and the rest open in a list. See [Configuration](configuration.md#systemwatch).
+- **Proxmox (optional).** A card shows how many updates your Proxmox host has and whether it needs a restart, with an Install button while updates wait and a Restart button while a restart is needed (always, if you have no sensor for that). Both ask first, and after a press the button rests for a minute. A small amber notice in the header of every page says what is waiting; tap it to open System. Install runs your own script, because neither Proxmox integration can install host updates. See [Configuration](configuration.md#systemproxmox).
+- On a phone, the headline comes first, then Proxmox if it is on, then the drawing, then the cards.
 
 ## Nova
 
 The Nova page is for the two things people come to it for: talking to Nova and answering its suggestions. It only shows when `nova.enabled` is on and Nova is installed.
 
 - **The conversation** fills the left. Before you say anything it shows the Nova orb, "Ask me anything" and a large mic button, which opens Home Assistant's voice assistant (the pipeline in `nova.assist_pipeline`, if set). Type below it to chat; New chat clears the conversation and brings the orb back. Nova's status sits next to its name: Ready, quiet, napping, lockdown or offline.
-- **Suggestions** sit top right, with a count and Yes and No on each. Accepting installs the automation Nova suggests, so only admin users can; anyone else sees "Ask an admin to approve this" under the suggestion. Nova's energy note, when it has one, is at the bottom of this card.
+- **Suggestions** sit top right, with a count and two buttons on each. On Nova 10 and later they are Review, which opens Nova's own Needs you page where you add the automation, and No. On older versions they are Yes and No, and Yes adds it straight away. Only admin users can add one; anyone else sees "Ask an admin to approve this" under the suggestion. Nova's energy note, when it has one, is at the bottom of this card.
 - **Up next** shows the next reminder (All lists every reminder in the next 24 hours) and the latest briefing. Tap the briefing to read all of it, or Play to have Nova give one now. To add a reminder, ask Nova.
 - **Nap, Shush and Lockdown** sit along the bottom. Nap asks for 30 or 60 minutes; while Nova naps it shows when the nap ends, and choosing again starts a fresh nap from now (Nova has no way to end a nap early). Shush asks for 1 hour or until you say; while Nova is quiet the button turns into Unshush. Lockdown asks you to confirm first.
 
@@ -166,11 +168,11 @@ The phone layout turns on when the card is narrower than 700 px, measured on the
 
 Every page has a phone version: one column of full-width cards that scrolls, with two columns of tiles where they fit. There is no canvas scaling, and the layout respects the notch and the home bar.
 
-In the header, the weather, clock and people chips scroll sideways in one row, while the alarm, door and window buttons stay fixed on the right. People chips follow `people_display`, so nothing shows a name or picture you did not ask for.
+The header starts with the time and date. The weather and people chips scroll sideways beside them, and the weather shortens to the icon and temperature when there is no room for its label, while the alarm, door and window buttons stay fixed on the right. People chips follow `people_display`, so nothing shows a name or picture you did not ask for.
 
 A floating tab bar replaces the side rail. It shows the first four pages in rail order, then More, which opens a sheet with the rest; with five pages or fewer there is no More, and System is always reachable. The bar is frosted glass, tinted more or less strongly per theme so the labels stay readable over whatever scrolls underneath, and a bubble slides to the selected tab, which also gets a heavier label. Without `backdrop-filter` support the bar is solid. With reduced motion on, the bubble jumps instead of sliding.
 
-The shopping list, camera, light tune panel, vacuum settings and confirm steps open as bottom sheets. The page behind does not scroll, the back button or gesture closes the sheet, and each sheet has a close button and closes with a swipe down. Sheets stay above the on-screen keyboard.
+The shopping list, camera, light tune panel, the list of all devices, vacuum settings and confirm steps open as bottom sheets. The page behind does not scroll, the back button or gesture closes the sheet, and each sheet has a close button and closes with a swipe down. Sheets stay above the on-screen keyboard.
 
 Confirm steps (starting the vacuum, cleaning rooms, Nova lockdown) put Cancel first and a large Confirm button well apart from it. A tap meant for the page cannot press Confirm in the first moments after the sheet opens. Read-only pages stay read-only on the phone too: the alarm and locks cannot be controlled from Oriel on any layout.
 

@@ -3,7 +3,7 @@
    round the tower and when the "+N more" slot appears; and the drawing (src/pages/system-art.js).
    Usage: node dev/system-data.mjs. Exits 1 on a failure. */
 import {
-  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings,
+  hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice, watchRows,
 } from '../src/pages/system-data.js';
 import { sysPalette, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS } from '../src/pages/system-art.js';
 
@@ -91,6 +91,47 @@ check('ART_CSS: the status colours come from the theme', /--sy-ok:\s*rgb\(var\(-
 check('sysPalette: a dark theme differs from light', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette()));
 check('sysPalette: dark themes differ from each other', JSON.stringify(sysPalette('midnight-signal')) !== JSON.stringify(sysPalette('cocoa-bark')));
 check('the drawing has nothing active inside', !/<script|\son[a-z]+=/i.test(all + thingSvg('nova', false, P)));
+
+// ---- Proxmox (system.proxmox): updates, restart, what the buttons may do, the headline and the header notice
+const C = { enabled: true, updates: 'sensor.u', install_script: 'script.i', restart_needed: 'binary_sensor.r', restart: 'button.r' };
+const px = (o, c = C) => pxState(c, (id) => o[id]);
+check('px: off is null', pxState({ ...C, enabled: false }, () => '9') === null);
+[['9', 'waiting', 9], ['9.0', 'waiting', 9], ['0', 'none', 0], ['-1', 'bad', null], ['', 'bad', null], ['lots', 'bad', null],
+ ['unknown', 'bad', null], ['unavailable', 'bad', null], [undefined, 'bad', null]].forEach(([s, kind, n]) =>
+  check('px: sensor ' + s, eq(px({ 'sensor.u': s }).updates, { kind, n })));
+const U = { ...C, updates: 'update.u' };
+check('px: update on, no count', eq(px({ 'update.u': 'on' }, U).updates, { kind: 'waiting', n: null }));
+check('px: update off', eq(px({ 'update.u': 'off' }, U).updates, { kind: 'none', n: 0 }));
+check('px: update unavailable', px({ 'update.u': 'unavailable' }, U).updates.kind === 'bad');
+check('px: install only while waiting, with a script', px({ 'sensor.u': '2' }).canInstall && !px({ 'sensor.u': '0' }).canInstall
+  && !px({}).canInstall && !px({ 'sensor.u': '2' }, { ...C, install_script: '' }).canInstall);
+check('px: restart follows its sensor', px({ 'binary_sensor.r': 'on' }).canRestart && !px({ 'binary_sensor.r': 'off' }).canRestart
+  && px({ 'binary_sensor.r': 'unavailable' }).restart === 'unknown' && !px({ 'binary_sensor.r': 'unavailable' }).canRestart);
+const noSensor = px({}, { ...C, restart_needed: '' });
+check('px: no restart sensor means the button is always there', noSensor.restart === null && noSensor.canRestart);
+check('px: headline lines', eq(needs({ px: px({ 'sensor.u': '9', 'binary_sensor.r': 'on' }) }), ['9 Proxmox updates waiting', 'Proxmox needs a restart']));
+check('px: one, uncounted and failing', eq(['1', 'x'].map((v) => needs({ px: px({ 'sensor.u': v, 'binary_sensor.r': 'off' }) })[0]), ['1 Proxmox update waiting', "Can't check Proxmox for updates"])
+  && needs({ px: px({ 'update.u': 'on', 'binary_sensor.r': 'off' }, U) })[0] === 'Proxmox updates waiting');
+check('px: notice', eq(pxNotice(px({ 'sensor.u': '9', 'binary_sensor.r': 'on' })), { full: 'Proxmox · 9 updates', short: '9' })
+  && eq(pxNotice(px({ 'sensor.u': '1' })), { full: 'Proxmox · 1 update', short: '1' })
+  && eq(pxNotice(px({ 'sensor.u': '0', 'binary_sensor.r': 'on' })), { full: 'Proxmox · restart needed', short: '' })
+  && eq(pxNotice(px({ 'update.u': 'on' }, U)), { full: 'Proxmox · updates', short: '' })
+  && pxNotice(px({})) === null && pxNotice(null) === null);
+
+// ---- Watching (system.watch): the user's own limits
+const W = (v, o = {}) => watchRows([{ name: 'Salt', entity: 'sensor.s', ...o }], () => (v === undefined ? undefined : { state: v, attributes: { unit_of_measurement: '%', friendly_name: 'Softener salt' } }))[0];
+check('watch: below', W('19', { below: 20 }).state === 'past' && W('20', { below: 20 }).state === 'ok');
+check('watch: above', W('91', { above: 90 }).state === 'past' && W('90', { above: 90 }).state === 'ok');
+check('watch: both limits, and none', W('5', { below: 10, above: 90 }).state === 'past' && W('95', { below: 10, above: 90 }).state === 'past' && W('5').state === 'ok');
+check('watch: text limits, 0 and negatives', W('9', { below: '20' }).state === 'past' && W('-1', { below: 0 }).state === 'past' && W('-1', { below: '' }).state === 'ok' && W('-1', { below: null }).state === 'ok');
+check('watch: not reporting', ['unavailable', 'unknown', 'full', '', undefined].every((v) => W(v, { below: 20 }).state === 'gone' && W(v).text === 'Not reporting'));
+check('watch: value with its unit, name from the entity', W('61.0').text === '61%' && W('61', { name: '' }).name === 'Softener salt' && W(undefined, { name: '' }).name === 'sensor.s');
+const unit = (v, u) => watchRows([{ entity: 'sensor.s' }], () => ({ state: v, attributes: u ? { unit_of_measurement: u } : {} }))[0].text;
+check('watch: units and decimals', eq([unit('1.6', 'bar'), unit('4.256', '°C'), unit('12', ''), unit('0.50', 'kWh')], ['1.6 bar', '4.26°C', '12', '0.5 kWh']), [unit('1.6', 'bar'), unit('4.256', '°C'), unit('12', ''), unit('0.50', 'kWh')]);
+const order = watchRows([{ name: 'A', entity: 'sensor.a', below: 1 }, { name: 'B', entity: 'sensor.b' }, { name: 'C', entity: 'sensor.c', above: 1 }], () => ({ state: '5', attributes: {} })).map((r) => r.name);
+check('watch: past first, then the order given', eq(order, ['C', 'A', 'B']), order);
+check('watch: no entity is skipped, and no list is no rows', watchRows([{ name: 'x' }, null], () => undefined).length === 0 && watchRows(undefined, () => undefined).length === 0);
+check('watch: headline', eq(needs({ low: [['TV remote', 9]], watch: [W('12', { below: 20 }), W('unavailable', { below: 20 })] }).slice(-1), ['Salt 12%']) && needs({ low: [['TV remote', 9]], watch: [W('12', { below: 20 })] }).length === 2);
 
 let failed = 0;
 for (const [s, n, x] of results) { if (s === 'FAIL') failed++; console.log(s, n, s === 'FAIL' ? x : ''); }

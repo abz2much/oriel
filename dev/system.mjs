@@ -23,7 +23,7 @@ const HUBS = (c) => { c.system.connections = [
 const WELL = { 'update.some_addon': ['off', {}], 'sensor.remote_battery': ['80', { device_class: 'battery', friendly_name: 'TV remote battery' }],
   [ZB]: ['on', {}], [ZW]: ['ready', {}], [RU]: ['on', {}] };
 
-async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} } } = {}) {
+async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {} }, reject = null, key = 'system' } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
@@ -32,17 +32,17 @@ async function open(cfg, { w = 1280, h = 800, states = {}, services = { nova: {}
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
   const st = mkStates(); Object.entries(states).forEach(([k, v]) => { if (v === null) delete st[k]; else st[k] = { entity_id: k, state: v[0], attributes: v[1] || {}, last_changed: new Date(T0).toISOString(), last_updated: new Date(T0).toISOString() }; });
-  await page.evaluate(({ cfg, st, ws, services }) => {
+  await page.evaluate(({ cfg, st, ws, services, reject }) => {
     window.__calls = []; window.__more = []; window.__msgs = []; window.__ws = []; window.__api = [];
     const inner = eval('(' + ws + ')');
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.addEventListener('hass-more-info', (ev) => window.__more.push(ev.detail.entityId));
     e.hass = { states: st, services, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
-      callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); },
+      callService: (d, s, data) => { window.__calls.push([d, s, data]); return reject ? Promise.reject(reject) : Promise.resolve(); },
       callWS: (m) => { window.__msgs.push(m); return inner(m); }, callApi: async () => [] };
-  }, { cfg, st, ws: CALLWS_SRC, services });
+  }, { cfg, st, ws: CALLWS_SRC, services, reject });
   await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelector('oriel-shell')._setPage('system'));
+  await page.evaluate((k) => document.querySelector('oriel-shell')._setPage(k), key);
   await page.waitForTimeout(500);
   return { page, errors };
 }
@@ -231,6 +231,154 @@ const tapThing = (page, name) => sr(page, (r, n) => { const g = [...r.querySelec
   check('backups with only a stale sensor that is off: pill says Up to date', bk.pill === 'Up to date', bk);
   check('no page errors (stale only)', errors.length === 0, errors.join(' | '));
   await page.close();
+}
+
+// ---- Proxmox: the card in every state
+const PXE = { u: 'sensor.example_host_updates', r: 'binary_sensor.example_host_restart_needed', i: 'script.example_install_host_updates', b: 'button.example_host_restart' };
+const PX = (o = {}) => (c) => { HUBS(c); c.system.debug_panel = false; c.system.proxmox = Object.assign({ enabled: true, updates: PXE.u, install_script: PXE.i, restart_needed: PXE.r, restart: PXE.b }, o); };
+const PXS = (u, r) => Object.assign({}, WELL, { [PXE.u]: [u, {}], [PXE.r]: [r, {}], [PXE.i]: ['off', {}], [PXE.b]: ['unknown', {}] });
+const pxCard = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClientRects().length > 0, n = r.getElementById('syPx'), q = (id) => r.getElementById(id), box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  if (!vis(n)) return { shown: false, rows: [], box: [], host: box(q('syHost')) };
+  const b = n.getBoundingClientRect(), inside = (e) => { const x = e.getBoundingClientRect(); return x.top >= b.top && x.bottom <= b.bottom && x.left >= b.left && x.right <= b.right; };
+  return { shown: true, rows: [...n.querySelectorAll('.row')].map((x) => [x.firstChild.textContent, x.lastChild.textContent, x.lastChild.classList.contains('warn')]), i: vis(q('syPxI')), r: vis(q('syPxR')),
+    inside: ['syPxI', 'syPxR'].filter((id) => vis(q(id))).every((id) => inside(q(id))), small: [...n.querySelectorAll('small')].filter(vis).map((x) => x.textContent), note: (n.querySelector('.note') || {}).textContent || '', box: box(n), host: box(q('syHost')), upd: q('syUpdR').lastChild.textContent }; });
+{
+  const at = async (cfgFn, states, opt) => { const o = await open(cfgWith(cfgFn), Object.assign({ states }, opt)); const v = { c: await pxCard(o.page), h: await head(o.page), errors: o.errors, page: o.page }; if (!(opt && opt.keep)) await o.page.close(); return v; };
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const [off, ok, upd, rst, both, na, part, ue, nor] = await Promise.all([
+    at(PX({ enabled: false }), PXS('9', 'on')), at(PX(), PXS('0', 'off')), at(PX(), PXS('9', 'off')), at(PX(), PXS('0', 'on')), at(PX(), PXS('9', 'on')), at(PX(), PXS('unavailable', 'off')),
+    at(PX({ restart_needed: '', restart: '' }), PXS('0', 'off')), at(PX({ updates: 'update.example_host' }), Object.assign(PXS('9', 'off'), { 'update.example_host': ['on', {}] })), at(PX({ restart_needed: '' }), PXS('0', 'off'))]);
+  check('Proxmox off: no card, Host fills the column, all good', !off.c.shown && off.c.host[3] === 776 && off.h.t === 'All good', off);
+  check('Proxmox, nothing to do: two plain rows, no buttons', eq(ok.c.rows, [['Host updates', 'None', false], ['Restart needed', 'No', false]]) && !ok.c.i && !ok.c.r && ok.h.t === 'All good', ok);
+  check('Proxmox, updates waiting: amber count, Install, headline', eq(upd.c.rows[0], ['Host updates', '9 waiting', true]) && upd.c.i && !upd.c.r && upd.h.t === '1 thing needs you' && upd.h.s === '9 Proxmox updates waiting', upd);
+  check('Proxmox, restart needed: amber Yes, Restart', eq(rst.c.rows[1], ['Restart needed', 'Yes', true]) && rst.c.r && !rst.c.i && rst.h.s === 'Proxmox needs a restart', rst);
+  check('Proxmox, both: two things, both buttons inside a card that ends with the column', both.h.t === '2 things need you' && both.c.i && both.c.r && both.c.inside && both.c.box[3] === 776 && both.c.box[1] >= both.c.host[3] + 10, both);
+  check('Proxmox, both, with ordinary data: the small line under each button shows', eq(both.c.small, ['Asks first', 'Down for a few minutes']), both.c);
+  check("Proxmox, the check fails: Can't check, why, no Install", eq(na.c.rows[0], ['Host updates', "Can't check", true]) && /permission/.test(na.c.note) && !na.c.i && /Can't check Proxmox/.test(na.h.s), na);
+  check('Proxmox: a setting left empty has no row', eq(part.c.rows.map((x) => x[0]), ['Host updates']) && !part.c.r, part);
+  check('Proxmox: an update entity says Waiting and is not counted as a Home Assistant update', eq(ue.c.rows[0], ['Host updates', 'Waiting', true]) && ue.c.i && ue.c.upd === 'None' && ue.h.s === 'Proxmox updates waiting', ue);
+  check('Proxmox: without a restart sensor the Restart button is always there', nor.c.r && eq(nor.c.rows.map((x) => x[0]), ['Host updates']) && nor.h.t === 'All good', nor);
+  check('no page errors (Proxmox)', [off, ok, upd, rst, both, na, part, ue, nor].every((x) => !x.errors.length), [off, ok, upd, rst, both, na, part, ue, nor].map((x) => x.errors));
+  const ph = await at(PX(), PXS('9', 'on'), { w: 390, h: 844, keep: true });
+  const ord = await sr(ph.page, (r) => ['syHead', 'syPx', 'syArt', 'syHA', 'syHost', 'syTab'].map((id) => r.getElementById(id).getBoundingClientRect().top));
+  check('phone: Proxmox comes right after the headline, above the drawing', ord.every((y, i) => !i || y > ord[i - 1]) && ph.c.i && ph.c.r && ph.c.inside, ord);
+  await ph.page.close();
+  const dbg = async (on) => { const o = await open(cfgWith((c) => { PX({ enabled: on })(c); c.system.debug_panel = true; }), { states: WELL }); const x = await sr(o.page, (r) => r.getElementById('syDbgL').textContent); await o.page.close(); return x; };
+  const [d0, d1] = await Promise.all([dbg(false), dbg(true)]);
+  check('debug panel: Proxmox entities only while it is on', !d0.includes(PXE.u) && d1.includes(PXE.u), [d0, d1]);
+}
+
+// ---- Proxmox: Install and Restart always ask first. Every call here goes to a fake.
+{
+  const set = (page, o) => page.evaluate((o) => { const e = document.querySelector('oriel-shell'), st = { ...e._h.states }; Object.entries(o).forEach(([k, v]) => { st[k] = { entity_id: k, state: v, attributes: {} }; }); e.hass = { ...e._h, states: st }; }, o);
+  const click = (page, id) => sr(page, (r, id) => { const b = r.getElementById(id); if (b) b.click(); return !!b; }, id);
+  const seen = (page) => sr(page, (r) => { const q = (id) => r.getElementById(id), n = q('syConf') || { classList: { contains: () => false }, querySelector: () => ({}) }, dis = (id) => (q(id) ? q(id).disabled : null), T = q('syToast');
+    return { open: n.classList.contains('show'), title: (q('syConfT') || {}).textContent, text: (q('syConfP') || {}).textContent, html: (q('syConfP') || {}).childElementCount, ok: (q('syConfOk') || {}).textContent, focus: r.activeElement && r.activeElement.id, i: dis('syPxI'), r: dis('syPxR'), toast: T.classList.contains('on') ? T.textContent : '', calls: window.__calls }; });
+  const run = async (fn, o = {}) => { const x = await open(cfgWith(PX(o.cfg)), { states: Object.assign(PXS('9', 'on'), o.states), reject: o.reject, w: o.w, h: o.h }); const p = x.page, out = await fn(p, { ask: async (id) => { await click(p, id); await p.waitForTimeout(80); }, wait: () => p.waitForTimeout(450), click: (id) => click(p, id), set: (v) => set(p, v), seen: () => seen(p) }); await p.close(); return Object.assign(out, { errors: x.errors.filter((e) => !/\[oriel\]/.test(e)) }); };
+  const press = (id) => async (p, x) => { await x.ask(id); await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return x.seen(); };
+  const INSTALL = JSON.stringify([['script', 'turn_on', { entity_id: PXE.i }]]);
+  const LOST = { error: { code: 3, message: 'Connection lost' } };
+  const [q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph] = await Promise.all([
+    run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }),
+    run(async (p, x) => { await x.ask('syPxI'); return x.seen(); }, { cfg: { install_text: 'Takes a <b>snapshot</b> first.' } }),
+    run(async (p, x) => { await x.ask('syPxR'); return x.seen(); }),
+    run(async (p, x) => { const o = []; await x.ask('syPxI'); await x.click('syConfX'); o.push(await x.seen()); await x.ask('syPxI'); await x.wait(); await x.click('syConf'); o.push(await x.seen()); await x.ask('syPxI'); await p.keyboard.press('Escape'); await p.waitForTimeout(50); o.push(await x.seen()); return { o }; }),
+    run(async (p, x) => { await x.click('syPxI'); await x.click('syConfOk'); const a = await x.seen(); await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return { a, b: await x.seen() }; }),
+    run(async (p, x) => { await x.ask('syPxI'); await x.wait(); await sr(p, (r) => { const b = r.getElementById('syConfOk'); if (b) { b.click(); b.click(); } }); await p.waitForTimeout(80); return x.seen(); }),
+    run(press('syPxR')),
+    run(press('syPxR'), { cfg: { restart: 'script.example_restart' }, states: { 'script.example_restart': ['off', {}] } }),
+    run(async (p, x) => { await x.ask('syPxI'); const was = (await x.seen()).open; await x.set({ [PXE.u]: '0' }); await x.wait(); await x.click('syConfOk'); return Object.assign(await x.seen(), { was }); }),
+    run(async (p, x) => { const a = await press('syPxI')(p, x); await p.clock.fastForward(50000); await p.waitForTimeout(80); const b = await x.seen(); await p.clock.fastForward(11000); await p.waitForTimeout(80); return { a, b, c: await x.seen() }; }),
+    run(async (p, x) => { const a = await press('syPxI')(p, x); await x.set({ [PXE.i]: 'on' }); await p.clock.fastForward(65000); await p.waitForTimeout(80); const b = await x.seen(); await x.set({ [PXE.i]: 'off' }); await p.waitForTimeout(80); return { a, b, c: await x.seen() }; }),
+    run(press('syPxI'), { reject: { code: 'home_assistant_error', message: 'Host is asleep' } }),
+    run(press('syPxI'), { reject: { code: 'unauthorized', message: 'Unauthorized' } }),
+    run(press('syPxR'), { reject: LOST }), run(press('syPxI'), { reject: LOST }),
+    run(press('syPxI'), { w: 390, h: 844 })]);
+  check('Install asks first and sends nothing; Cancel has the focus', q1.open && q1.title === 'Install Proxmox updates?' && q1.text === 'This runs your install script on the host.' && q1.ok === 'Install' && q1.focus === 'syConfX' && !q1.calls.length, q1);
+  check('the Install question shows your own text, as text', q2.text === 'Takes a <b>snapshot</b> first.' && q2.html === 0, q2);
+  check('Restart asks first and says what stops', q3.open && q3.title === 'Restart the Proxmox host?' && q3.text === 'Everything running on it stops for a few minutes. That includes Home Assistant if it runs there.' && q3.ok === 'Restart' && !q3.calls.length, q3);
+  check('Cancel, a tap outside and Escape each close the question and send nothing', shut.o.every((v) => !v.open && !v.calls.length) && q1.open, shut);
+  check('a tap in the first 400 ms does nothing, a later one sends exactly one script call', fast.a.open && !fast.a.calls.length && JSON.stringify(fast.b.calls) === INSTALL && fast.b.toast === 'Install started', fast);
+  check('two quick taps on Install send one call', JSON.stringify(twice.calls) === INSTALL, twice);
+  check('Restart presses the button', JSON.stringify(rb.calls) === JSON.stringify([['button', 'press', { entity_id: PXE.b }]]) && rb.toast === 'Restart started', rb);
+  check('Restart runs a script when that is what is set', JSON.stringify(rs.calls) === JSON.stringify([['script', 'turn_on', { entity_id: 'script.example_restart' }]]), rs);
+  check('the question closes when there is nothing left to install, and sends nothing', gone.was && !gone.open && !gone.calls.length, gone);
+  check('after a press that button pauses for 60 s, the other one does not', pause.a.i === true && pause.a.r === false && pause.b.i === true && pause.c.i === false, pause);
+  check('the pause lasts as long as the script runs', run1.b.i === true && run1.c.i === false, run1);
+  check('a refused call says why and the button works again', refuse.toast === 'Host is asleep' && refuse.i === false, refuse);
+  check('someone who may not do it is told to ask an admin', auth.toast === 'Ask an admin to do this' && auth.i === false, auth);
+  check('a restart that cuts the connection counts as started', lost.toast === 'Restart started' && lost.r === true, lost);
+  check('an install that loses the connection is not called started', lostI.toast === 'Connection lost' && lostI.i === false, lostI);
+  check('phone: the message shows after Install', ph.toast === 'Install started' && ph.calls.length === 1, ph);
+  const target = (o) => run(async (p, x) => { await x.ask(o.id); const was = (await x.seen()).open; await x.wait(); await x.click('syConfOk'); await p.waitForTimeout(80); return Object.assign(await x.seen(), { was }); }, o);
+  const [btnGone, scrGone, midway, never, token, dbl] = await Promise.all([
+    target({ id: 'syPxR', states: { [PXE.b]: ['unavailable', {}] } }), target({ id: 'syPxI', cfg: { install_script: 'script.example_deleted' } }),
+    run(async (p, x) => { await x.ask('syPxR'); await x.wait(); await x.set({ [PXE.b]: 'unavailable' }); await x.click('syConfOk'); await p.waitForTimeout(80); return x.seen(); }),
+    target({ id: 'syPxR' }), run(press('syPxI'), { reject: { code: 'home_assistant_error', message: 'Proxmox API: 401 Unauthorized' } }),
+    run(async (p, x) => { await x.click('syPxI'); await x.click('syConf'); const a = (await x.seen()).open; await x.wait(); await x.click('syConf'); return Object.assign(await x.seen(), { a }); })]);
+  check('a restart button that is unavailable, or a script that is gone, sends nothing and says so', [btnGone, scrGone].every((v) => !v.was && !v.calls.length) && btnGone.toast === `${PXE.b} is not available in Home Assistant` && scrGone.toast === 'script.example_deleted is not available in Home Assistant', [btnGone, scrGone]);
+  check('the same when it goes while the question is open', !midway.calls.length && /is not available/.test(midway.toast) && !midway.open && midway.r === false, midway);
+  check('a restart button never pressed before (unknown) still works', never.was && never.calls.length === 1, never);
+  check("a script's own login error is shown as it is, not as Ask an admin", token.toast === 'Proxmox API: 401 Unauthorized', token);
+  check('a second tap beside the question in the first 400 ms does not close it', dbl.a && !dbl.open && !dbl.calls.length, dbl);
+  const all = [btnGone, scrGone, midway, never, token, dbl, q1, q2, q3, shut, fast, twice, rb, rs, gone, pause, run1, refuse, auth, lost, lostI, ph];
+  check('no page errors (Proxmox questions)', all.every((x) => !x.errors.length), all.map((x) => x.errors));
+}
+
+// ---- Watching: the user's own sensors, with their own limits
+{
+  const E = ['salt', 'filter', 'score', 'pressure', 'tank', 'pool'].map((k) => 'sensor.example_' + k), pc = (v) => [v, { unit_of_measurement: '%' }];
+  const LIST = [{ name: 'Water filter', entity: E[1], above: 95 }, { name: 'Softener salt', entity: E[0], below: 20 }, { name: 'Health score', entity: E[2], below: 50 }, { name: 'Boiler pressure', entity: E[3], below: 1, above: 2.5 }, { name: 'Oil tank', entity: E[4], below: 15 }, { name: 'Pool', entity: E[5], below: 5 }];
+  const GOOD = { ...WELL, [E[0]]: pc('61'), [E[1]]: pc('81'), [E[2]]: pc('82'), [E[3]]: ['1.6', { unit_of_measurement: 'bar' }], [E[4]]: pc('70'), [E[5]]: ['21', { unit_of_measurement: '°C' }] };
+  const seen = (page) => sr(page, (r) => { const vis = (e) => !!e && e.getClientRects().length > 0, tx = (e) => [...e.children].map((c) => c.textContent).join(' '), w = r.getElementById('syWat'), m = r.getElementById('syMoreL'); if (!w) return { shown: false, rows: [], list: [] };
+    const rows = [...w.querySelectorAll('.row')].filter(vis), more = rows.find((e) => e.hasAttribute('data-more')), last = rows[rows.length - 1];
+    return { shown: vis(w), head: r.getElementById('syHeadT').textContent, sub: r.getElementById('syHeadS').textContent, cap: vis(r.getElementById('syWatH')) ? r.getElementById('syWatH').textContent : '', rows: rows.filter((e) => e !== more).map(tx), more: more ? tx(more).trim() : '', warn: w.querySelectorAll('.pill.warn').length, grey: w.querySelectorAll('b.gone').length, text: last ? last.lastChild.textContent : '', list: vis(m) ? [...m.querySelectorAll('.row')].map(tx) : [], title: vis(m) ? m.querySelector('.hd').textContent : '' }; });
+  const at = async (n, over = {}, opt = {}, then) => { const x = await open(cfgWith((c) => { HUBS(c); c.system.debug_panel = false; c.system.watch = LIST.slice(0, n); }), { ...opt, states: { ...GOOD, ...over } }); const more = then ? await then(x.page) : null, v = await seen(x.page); v.then = more; await x.page.close(); v.errors = x.errors; return v; };
+  const tapRow = (sel) => (page) => sr(page, (r, sel) => { const e = r.querySelector(sel); if (e) e.click(); }, sel);
+  const [none, fine, past, gone, six, phone, opened, again] = await Promise.all([at(0), at(4), at(4, { [E[0]]: pc('12') }), at(1, { [E[1]]: ['unavailable', {}] }),
+    at(6, {}, {}, tapRow('#syWat [data-more]')), at(6, {}, { w: 390, h: 844 }),
+    at(6, { [E[0]]: pc('12') }, {}, async (p) => { await tapRow('#syWat .row')(p); await tapRow('#syWat [data-more]')(p); await tapRow('#syMoreL .row')(p); return p.evaluate(() => window.__more); }),
+    at(4, {}, {}, async (p) => { await sr(p, (r) => { const e = r.querySelector('#syWat .row'); if (e) { e.focus(); e.dataset.same = '1'; } }); await p.evaluate(() => { const e = document.querySelector('oriel-shell'); e.hass = { ...e._h, states: { ...e._h.states } }; }); await p.waitForTimeout(100); return sr(p, (r) => !!r.activeElement && r.activeElement.dataset.same === '1'); })]);
+  check('Watching: hidden with nothing set', none.shown === false && fine.shown, [none, fine]);
+  check('Watching: values show when all is fine, headline says All good', fine.rows.length === 4 && fine.rows[0] === 'Water filter 81%' && fine.rows[3] === 'Boiler pressure 1.6 bar' && fine.warn === 0 && fine.head === 'All good' && fine.cap === 'Watching', fine);
+  check('Watching: past its limit is amber, first, and in the headline', past.rows[0] === 'Softener salt 12%' && past.warn === 1 && past.head === '1 thing needs you' && past.sub === 'Softener salt 12%', past);
+  check('Watching: not reporting is grey and not counted', gone.text === 'Not reporting' && gone.grey === 1 && gone.warn === 0 && gone.head === 'All good', gone);
+  check('Watching: six on a tablet shows four and +2 more, which opens the full list', six.rows.length === 4 && six.more === '+2 more' && six.list.length === 6 && six.title === 'Watching', six);
+  check('Watching: a phone shows all six', phone.rows.length === 6 && !phone.more, phone);
+  check('Watching: a row opens its details, from the list too', opened.then && opened.then.length === 2 && opened.then.every((x) => x === E[0]) && !opened.list.length, opened);
+  check('Watching: an update with nothing new keeps the row and its focus', again.then === true, again);
+  check('no page errors (Watching)', [none, fine, past, gone, six, phone, opened, again].every((v) => !v.errors.length), [none, fine, past, gone, six, phone, opened, again].map((v) => v.errors));
+}
+
+// ---- Proxmox: the notice in the header
+{
+  const PEOPLE = (away) => ({ 'person.a': [away, { friendly_name: 'Alexandra' }], 'person.b': [away, { friendly_name: 'Bartholomew' }], 'person.c': [away, { friendly_name: 'Christabel' }] });
+  const cfgOf = (o = {}) => (c) => { PX(o.px)(c); c.general.people_display = 'name'; if (o.people) c.general.people = o.people; if (o.nova === false) c.nova.enabled = false; };
+  const read = (page) => sr(page, (r) => { const K = (r) => { const k = r.getElementById('clk'), tm = k && k.querySelector('b'), dt = k && k.querySelector('span'), Q = (e) => e.getBoundingClientRect(); if (!tm || !dt) return {}; const a = Q(k), ot = [...r.querySelectorAll('#hchips > *, #hdr-r > *, #nvPill')].filter((e) => e !== k && e.getClientRects().length && getComputedStyle(e).visibility === 'visible').map(Q);
+      return { time: tm.textContent, timePx: parseFloat(getComputedStyle(tm).fontSize), stack: k.classList.contains('stack') && Q(dt).top >= Q(tm).bottom - 1, overlaps: ot.filter((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top).length }; };
+    const n = r.getElementById('pxChip'), hc = r.getElementById('hchips'), p = r.getElementById('nvPill'), vis = !!n && n.getClientRects().length > 0, B = (e) => e.getBoundingClientRect(), kids = [...hc.children].filter((e) => e.getClientRects().length).sort((a, b) => B(a).left - B(b).left);
+    return { shown: vis, text: vis ? n.textContent : '', label: vis ? n.getAttribute('aria-label') : '', at: kids.indexOf(n), of: kids.filter((e) => e !== p).length, whole: vis && n.style.opacity !== '0' && B(n).left >= B(hc).left - 0.5 && B(n).right <= B(hc).right + 0.5, pill: !!p && getComputedStyle(p).visibility === 'visible', gap: Math.round(B(r.getElementById('hdr-r')).left - B(hc).right), page: document.querySelector('oriel-shell')._page, wx: (() => { const x = hc.querySelector('.wx'), q = B(x), h = B(hc); return x.style.opacity !== '0' && q.left >= h.left - 0.5 && q.right <= h.right + 0.5 ? x.textContent : null; })(), ...K(r) }; });
+  const at = async (o, u, rs, opt = {}, then) => { const x = await open(cfgWith(cfgOf(o)), Object.assign({ key: 'home' }, opt, { states: Object.assign(PXS(u, rs), opt.states) })); const v = await read(x.page); if (then) v.then = await then(x.page); await x.page.close(); v.errors = x.errors; return v; };
+  const three = ['person.a', 'person.b', 'person.c'], long = { states: PEOPLE('Grandma'), w: 1024, h: 768 }, full = Object.assign({}, long, { states: PEOPLE('Grandparents') });
+  const go = (how) => async (page) => { await sr(page, (r, how) => { const n = r.getElementById('pxChip'); if (!n) return; if (how === 'tap') n.click(); else n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, how); return (await read(page)).page; };
+  const names = (n) => ({ 'person.a': [n, { friendly_name: 'Alexandra' }], 'person.b': [n, { friendly_name: 'Bartholomew' }], 'person.c': [n, { friendly_name: 'Christabel' }] }), two = three.slice(0, 2), one = ['person.sam']; /* one person: room for the notice's full text */
+  const [a, b, c] = await Promise.all([['home', two], ['Grandma', two], ['Grandma', three]].map(([n, people]) => at({ people }, '9', 'off', { states: names(n), w: 1024, h: 768 })));
+  check('header: the notice shortens before the date moves', a.text === '9' && a.stack === false && a.pill, a);
+  check('header: then the date moves under the time', b.stack && b.timePx === 28 && b.pill, b);
+  check('header: then the Nova pill hides, the time stays', c.time === '15:45' && !c.pill && c.overlaps === 0, c);
+  const [n9, nEnter, n0, nBad, nOff, nR, p390, p360, r360, tight, before, noNova, none] = await Promise.all([
+    at({ people: one }, '9', 'off', {}, go('tap')), at({}, '9', 'off', {}, go('key')), at({}, '0', 'off'), at({}, 'unavailable', 'off'), at({ px: { enabled: false } }, '9', 'on'), at({ people: one }, '0', 'on'),
+    at({}, '9', 'off', { w: 390, h: 844 }), at({}, '9', 'off', { w: 360, h: 740 }), at({}, '0', 'on', { w: 360, h: 740 }),
+    at({ people: three.slice(0, 2) }, '9', 'off', long), at({ people: three.slice(0, 2) }, '0', 'off', long), at({ people: three, nova: false }, '9', 'off', long), at({ people: three, nova: false }, '9', 'off', full)]);
+  check('notice: shows what waits, after the people; a tap opens System', n9.shown && n9.text === 'Proxmox · 9 updates' && n9.at === n9.of - 1 && n9.then === 'system' && n9.pill, n9);
+  check('notice: Enter opens System too', nEnter.then === 'system', nEnter);
+  check('notice: hidden when nothing waits, when the check fails and when Proxmox is off', [n0, nBad, nOff].every((v) => !v.shown) && n9.shown, [n0, nBad, nOff]);
+  check('notice: a restart on its own', nR.text === 'Proxmox · restart needed', nR);
+  check('notice on the phone: first in the row and whole, at 390 and 360', [p390, p360, r360].every((v) => v.shown && v.at === 0 && v.whole) && [p390, p360].every((v) => v.text === '9' && v.label === 'Proxmox · 9 updates') && r360.label === 'Proxmox · restart needed', [p390, p360, r360]);
+  check('notice on the phone: at 390 the short weather still fits beside it', p390.wx === '9°', p390);
+  check('notice: with a long header it shrinks to its icon and number, and Nova stays', before.pill && tight.shown && tight.text === '9' && tight.label === 'Proxmox · 9 updates' && tight.pill, [before, tight]);
+  check('notice: without Nova it never reaches the header buttons', noNova.shown && noNova.gap >= 8 && !none.shown && none.gap >= 8, [noNova, none]);
+  check('no page errors (Proxmox notice)', [n9, nEnter, n0, nBad, nOff, nR, p390, p360, r360, tight, before, noNova, none].every((v) => !v.errors.length), [n9, tight].map((v) => v.errors));
 }
 
 let failed = 0;

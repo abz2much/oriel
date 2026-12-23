@@ -12,7 +12,7 @@ const HOUSE_VB = '-320 -300 800 840', PHONE_VB = [-225, -125, 640, 585]; /* the 
 const PHONE_PAD = 12; /* drawing units around the house on the phone */
 const LABEL_PX = 12.4; /* the smallest label text on the phone, in screen pixels */
 /* Pop-ups that live inside a page on the tablet; the phone moves them to the screen level so they are sheets over the whole screen. */
-const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvSheet', 'nvToast', 'syToast'];
+const OVERLAYS = ['lrPanel', 'lrDoors', 'lrBlindsPop', 'lrNp', 'vcConf', 'vcMenu', 'vcToast', 'nvConf', 'nvSheet', 'nvToast', 'syConf', 'syToast', 'enAll'];
 /* Every pop-up on the phone: its element, the part that moves with a swipe down, where a swipe may start, and how to close it. */
 const SHEETS = [
   { id: 'more', panel: '.pn', close: (s) => s._phoneMore(false), own: true },
@@ -21,6 +21,8 @@ const SHEETS = [
   { id: 'vcConf', panel: '.pn', handle: '.pn', close: (s) => s._vcClose() },
   { id: 'vcMenu', panel: null, handle: null, close: (s) => s._vcMenuClose() },
   { id: 'nvConf', panel: '.pn', handle: '.pn', close: (s) => s._nvConfirmClose() },
+  { id: 'syConf', panel: '.pn', handle: '.pn', close: (s) => s._pxClose() },
+  { id: 'enAll', panel: '.pn', handle: '.top', close: (s) => s._enAllClose() },
   { id: 'nvSheet', panel: '.pn', handle: '.pn', close: (s) => s._nvSheetClose() },
   { id: 'lrPanel', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrPanel', false) },
   { id: 'lrDoors', panel: '.pn', handle: '.ph', close: (s) => s._lvPop('lrDoors', false) },
@@ -36,10 +38,11 @@ const PHONE_CSS = `
 #wrap.phone #rail{display:none}
 #wrap.phone #hdr{display:flex;position:absolute;left:0;right:0;top:0;z-index:20;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 12px) 8px calc(env(safe-area-inset-left,0px) + 12px)}
 #wrap.phone #hchips{position:static;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:7px 6px 3px 2px;margin:-7px 0 -3px -2px;-webkit-overflow-scrolling:touch}
-#wrap.phone #hchips{gap:6px} #wrap.phone #hchips .chip{padding:0 10px 0 8px;gap:6px} #wrap.phone #hchips #clk{padding:0 10px} #wrap.phone #hchips .chip.wx{padding-left:10px} /* tighter, so the weather and clock chips fit whole at 360 */
+#wrap.phone #hchips{gap:6px} #wrap.phone #hchips .chip{padding:0 10px 0 8px;gap:6px} #wrap.phone #hchips .chip.wx{padding-left:10px} /* tighter, so the weather fits whole at 360 */
+#wrap.phone #clk{flex-direction:column;align-items:flex-start;gap:3px;margin:0 0 0 4px} #wrap.phone #clk b{font-size:25px} #wrap.phone #clk span{font-size:12.5px} /* fixed at the left: the chips scroll beside it */
 #wrap.phone #hchips #nvPill{position:static;visibility:visible!important;left:auto;top:auto}
 #wrap.phone #hchips::-webkit-scrollbar{display:none}
-#wrap.phone #hchips>*{flex:none}
+#wrap.phone #hchips>*{flex:none} #wrap.phone #hchips #pxChip{order:-1} /* first, or it would sit off the edge */
 #wrap.phone #hdr-r{position:static;flex:none;gap:6px}
 #wrap.phone #pages{display:block;position:absolute;left:0;right:0;top:var(--hh);bottom:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;padding:6px calc(env(safe-area-inset-right,0px) + 14px) calc(var(--tb) + 12px) calc(env(safe-area-inset-left,0px) + 14px)}
 #wrap.phone #pages::-webkit-scrollbar{display:none}
@@ -197,21 +200,22 @@ const PHONE_CSS = `
 #wrap.phone #nvOff{position:relative;left:auto;top:auto;width:auto;height:auto;min-height:120px}
 /* Pop-ups: every one is a sheet from the bottom edge (safe-area aware, above the tab bar), the page behind does not scroll */
 #wrap.phone.sheet #pages{overflow:hidden}
-#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone #nvSheet,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
-#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
-#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .ph{touch-action:none}
+#wrap.phone #shop,#wrap.phone #bell,#wrap.phone #vcConf,#wrap.phone #nvConf,#wrap.phone #syConf,#wrap.phone #enAll,#wrap.phone #nvSheet,#wrap.phone .lrpop{position:absolute;left:0;top:0;right:0;bottom:var(--kb,0px);width:auto;height:auto;z-index:50;align-items:flex-end;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+#wrap.phone #shop .pn,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #syConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .lrpop .pn{width:100%;height:auto;max-height:100%;overflow-y:auto;border-radius:28px;padding:20px 20px 20px}
+#wrap.phone #shop .pn{display:flex;overflow:hidden} #wrap.phone #shop .hd,#wrap.phone #shop form,#wrap.phone #shop .clr{flex:none} #wrap.phone #shop ul{flex:1 1 0;min-height:64px;overflow-y:auto;-webkit-overflow-scrolling:touch} /* the list gives way when the keyboard is up; the buttons keep their size */ #wrap.phone #shop .hd,#wrap.phone #bell .cap,#wrap.phone #vcConf .pn,#wrap.phone #nvConf .pn,#wrap.phone #syConf .pn,#wrap.phone #nvSheet .pn,#wrap.phone .ph{touch-action:none}
 #wrap.phone #shop li{min-height:48px} #wrap.phone #shop .clr{height:48px;min-height:48px} #wrap.phone #shop input{height:48px}
 #wrap.phone #bell .cam{width:100%;border-radius:28px;max-height:100%;overflow-y:auto;padding-top:16px} #wrap.phone #bell .feed{height:auto;aspect-ratio:16/9;max-height:56vh;margin:0 16px;border-radius:20px;overflow:hidden} #wrap.phone #bell .feed.fit{height:auto;max-height:none;width:calc(100% - 32px);margin:0 auto;overflow:clip} #wrap.phone #bell .feed.msg{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px 20px;font-size:14px} /* inset like the other sheets, so a name drawn at the corner is not cut by the rounded edge */ #wrap.phone #bell .cap{padding:12px 18px;gap:10px} #wrap.phone #bell .cap button{height:44px}
+#wrap.phone #enAll .pn{width:100%;max-height:88%;padding:20px} #wrap.phone #enAll .top{touch-action:none} #wrap.phone #enAllL{display:block}
 /* confirm steps: Cancel, then a large Confirm button set well apart from it */
-#wrap.phone #vcConf .btns,#wrap.phone #nvConf .r{display:flex;flex-direction:column;gap:0;margin-top:18px}
-#wrap.phone #vcConf .btns button,#wrap.phone #nvConf .nvB{height:52px;flex:none;font-size:16px}
-#wrap.phone #vcConf .btns button.go,#wrap.phone #nvConf .nvB.go{height:64px;margin-top:28px;font-size:17px;border-radius:32px}
+#wrap.phone #vcConf .btns,#wrap.phone #nvConf .r,#wrap.phone #syConf .r{display:flex;flex-direction:column;gap:0;margin-top:18px}
+#wrap.phone #vcConf .btns button,#wrap.phone #nvConf .nvB,#wrap.phone #syConf .r button{height:52px;flex:none;font-size:16px}
+#wrap.phone #vcConf .btns button.go,#wrap.phone #nvConf .nvB.go,#wrap.phone #syConf .r button.go{height:64px;margin-top:28px;font-size:17px;border-radius:32px}
 #wrap.phone #nvConf .pn{gap:6px} #wrap.phone #nvConf b{font-size:22px}
 #wrap.phone #vcMenu{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px)!important;right:calc(env(safe-area-inset-right,0px) + 12px);top:auto!important;bottom:calc(var(--kb,0px) + env(safe-area-inset-bottom,0px) + 12px);width:auto;min-width:0;z-index:50;padding:10px;border-radius:28px;max-height:70%;overflow-y:auto;box-shadow:0 0 0 200vmax rgba(var(--oriel-scrim),.5)}
 #wrap.phone #vcMenu button{height:52px;font-size:16px} #wrap.phone #vcMenu .stp button{height:52px;width:64px} #wrap.phone #vcMenu .mx{margin-top:8px;text-align:center;background:rgba(var(--oriel-ink),.1);border-radius:26px}
 #wrap.phone #vcToast,#wrap.phone #nvToast,#wrap.phone #syToast{position:absolute;left:50%;top:auto;bottom:calc(var(--tb) + 10px);transform:translateX(-50%);z-index:60;max-width:calc(100% - 24px)}
 /* System */
-#wrap.phone #syHead{order:1} #wrap.phone #syArt{order:2;width:100%!important;height:auto!important} #wrap.phone #syHA{order:3} #wrap.phone #syHost{order:4} #wrap.phone #syTab{order:5} #wrap.phone #syDbg{order:6}
+#wrap.phone #syHead,#wrap.phone #syPx{order:1} #wrap.phone #syArt{order:2;width:100%!important;height:auto!important} #wrap.phone #syHA{order:3} #wrap.phone #syHost{order:4} #wrap.phone #syTab{order:5} #wrap.phone #syDbg{order:6}
 #wrap.phone #syHeadT{font-size:30px} #wrap.phone #syHeadI{width:36px;height:36px} #wrap.phone #syHead{text-align:center}
 #wrap.phone #syArt .syName{font-size:24.5px} #wrap.phone #syArt .syPill{font-size:21.5px} #wrap.phone #syArt .syNext{font-size:21.5px}
 #wrap.phone #syMoreL{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--tb,64px) + 12px);width:auto!important;z-index:60}
@@ -317,7 +321,7 @@ addMethods({
 
   /* the layout just flipped between phone and tablet */
   _phoneChanged() {
-    this._phoneHouse(); this._phoneMore(false); this._phoneMark(); this._phonePill(); this._phoneTitles(); this._phoneChips(); this._phoneOverlays(); this._sheetsChanged(); this._navPlace(false); /* the rail or the tab bar just appeared: measure it */
+    this._phoneHouse(); this._phoneMore(false); this._phoneMark(); this._phonePill(); this._phoneClock(); this._phoneTitles(); this._phoneChips(); this._phoneOverlays(); this._sheetsChanged(); this._navPlace(false); /* the rail or the tab bar just appeared: measure it */
     if (this._idle) this._idleSync();
     this._fsSync(); /* the full screen button is tablet only: the phone layout brings Home Assistant's header and sidebar back */
     requestAnimationFrame(() => { if (this._built && this._h) this._update(); }); /* pages re-measure at the new size */
@@ -363,6 +367,8 @@ addMethods({
     const p = this._nv && this._nv.pill; if (!p) return;
     const to = this._phone ? this.$('hchips') : this.$('screen'); if (to && p.parentNode !== to) to.appendChild(p);
   },
+  /* the clock is first in the header: inside the chip row on the tablet, beside it on the phone, so it never scrolls away */
+  _phoneClock() { const hc = this.$('hchips'); if (this._phone) hc.before(this._clk); else hc.prepend(this._clk); },
   /* the selected tab: a raised pill and heavier label (not colour alone) plus aria-current; More is selected while a page from its sheet shows */
   _phoneMark() {
     const nav = this.$('tabs'); if (!nav) return;

@@ -6,12 +6,12 @@ import { registerPage, VERSION } from '../core.js';
 import { S, t } from '../strings.js';
 import { entitiesIn } from '../config.js';
 import { isEnt, bad, pad, esc } from '../util.js';
-import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings } from './system-data.js';
+import { hubKind, connStatus, hostHigh, lowBatteries, unavailableRows, needs, headline, slots, layoutThings, pxState, pxNotice, watchRows } from './system-data.js';
 import { sysPalette, defsSvg, ringSvg, towerSvg, thingSvg, lineSvg, ART_CSS, CX, CY } from './system-art.js';
 
 const P = {
   reload: 'M20 12a8 8 0 11-2.4-5.7M20 4v5h-5', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .6-1.4-1.4.6-2-3-1-1 2h-2l-1-2-3 1 .6 2L6 8.6 4 8 3 11l2 1v2l-2 1 1 3 2-.6 1.4 1.4-.6 2 3 1 1-2h2l1 2 3-1-.6-2 1.4-1.4 2 .6 1-3-2-1z',
-  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  moon: 'M20 14A8 8 0 0110 4a8 8 0 1010 10z', tick: 'M5 12.5l4.5 4.5L19 7.5', down: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14', server: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 const num = (s) => { const v = parseFloat(s); return isNaN(v) ? null : v; };
@@ -71,11 +71,25 @@ const CSS = `
 #syArt .syPB{fill:rgba(var(--oriel-glass),.85)} #syArt .syPill{font-size:13px;fill:rgba(var(--oriel-ink),.75)}
 #syArt .bad .syPB{fill:rgb(var(--oriel-warn-bg-2))} #syArt .bad .syPill{fill:rgb(var(--oriel-warn-ink));font-weight:600}
 #syArt .syNext{font-size:12px;fill:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+#syPx{left:100px;top:566px;width:300px}
+#pgSystem #syPx .btn{margin:4px 0;min-height:52px;padding:9px 14px} #pgSystem #syPx .btn:last-child{margin-bottom:0}
+#syPx .note{font-size:12.5px;line-height:1.4;margin:0 0 6px;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
+/* a column with no room left: shorter rows, then no small lines, then the card scrolls */
+#wrap:not(.phone) #syPx.bare small{display:none} #wrap:not(.phone) #pgSystem #syPx.tight .btn{min-height:44px;padding:5px 14px} #wrap:not(.phone) #pgSystem #syPx.tight .row{min-height:28px;padding:4px 0} #wrap:not(.phone) #pgSystem #syPx.scroll{overflow:auto} #syPx.scroll>*{flex:none}
+#syPx .btn:disabled{opacity:.45;cursor:default}
+/* the question before Install or Restart */
+#syConf{position:absolute;left:calc(0px - var(--dx,0px));top:0;width:calc(1280px + 2 * var(--dx,0px));height:800px;z-index:12;background:rgba(var(--oriel-scrim),.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;pointer-events:auto}
+#syConf.show{display:flex}
+#syConf .pn{width:420px;padding:24px;border-radius:28px;background:linear-gradient(150deg,rgba(var(--oriel-sheet-a),.97),rgba(var(--oriel-sheet-b),.97));box-shadow:0 30px 70px rgba(var(--oriel-shadow-deep),.5);color:rgb(var(--oriel-ink))}
+#syConf h3{margin:0 0 8px;font-weight:400;font-size:22px} #syConf p{margin:0;font-size:14px;line-height:1.45;color:rgba(var(--oriel-ink),.8);overflow-wrap:anywhere;max-height:40vh;overflow-y:auto}
+#syConf .r{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+#syConf button{height:48px;border-radius:24px;border:0;font:inherit;font-size:15px;cursor:pointer;background:rgba(var(--oriel-ink),.1);color:rgb(var(--oriel-ink))}
+#syConf button.go{background:linear-gradient(150deg,rgb(var(--oriel-accent-hi)),rgb(var(--oriel-accent-lo)));font-weight:500;color:rgb(var(--oriel-on-accent))}
 #syMoreL{left:640px;top:400px;width:300px;max-height:360px;overflow-y:auto;z-index:5}
 #syMoreL .row{min-height:44px}
 #syTab{left:1006px;top:84px;width:250px}
 #syTab .ver{margin-top:auto;padding-top:14px}
-#syBatL .row{min-height:30px}
+#syBatL .row,#syWatL .row{min-height:30px} #syWatL .row.nofit{display:none} #pgSystem b.gone{font-weight:400;color:rgba(var(--oriel-ink),var(--oriel-soft,.62))}
 #syDbg{left:1006px;top:516px;width:250px;height:200px}
 #syDbgL{flex:1;min-height:0;overflow-y:auto;margin-top:6px}
 #syDbgL .row{font-size:12px;min-height:28px;padding:4px 0}
@@ -89,6 +103,7 @@ const HTML = () => `<div id="syWrap">
     <div id="syUnav"><div class="cap" id="syUnH"></div><div id="syUnRows" class="syUnRows"></div></div></div>
   <div id="syHost" class="abs glass mid card"><div class="hd"><span>${esc(S.host)}</span></div><div id="syHostRows"></div></div>
   <div id="syHead" class="abs" aria-live="polite"><div id="syHeadL"><div id="syHeadI">${ic('tick')}</div><div id="syHeadT">-</div></div><div id="syHeadS"><span class="it"></span><span class="mo"></span></div></div>
+  <div id="syPx" class="abs glass mid card hide"></div>
   <svg id="syArt" class="abs" viewBox="0 0 570 600" role="group" aria-label="${esc(S.page_system)}"></svg>
   <div id="syMoreL" class="abs glass mid card hide" role="dialog"></div>
   <div id="syTab" class="abs glass mid card"><div class="hd"><span data-t="tab">${esc(S.tablet)}</span></div><div style="height:10px"></div>
@@ -97,8 +112,10 @@ const HTML = () => `<div id="syWrap">
     <button class="btn" id="syBtnN">${ic('moon')}<span>${esc(S.nova_nap)}<small>${esc(S.nova_nap_hint)}</small></span></button>
     <button class="btn" id="syBtnA" role="switch" aria-checked="false">${ic('reload')}<span>${esc(S.auto_rotate)}<small id="syArSub"></small></span><i class="tg" aria-hidden="true"></i></button>
     <div id="syBat"><div class="cap" id="syBatH"></div><div id="syBatL"></div></div>
+    <div id="syWat" class="hide"><div class="cap" id="syWatH">${esc(S.sy_watching)}</div><div id="syWatL"></div></div>
     <div class="hd ver"><span>Oriel</span><small>v${VERSION}</small></div></div>
   <div id="syDbg" class="abs glass mid card"><div class="hd"><span>${esc(S.debug)}</span><small id="syDbgS"></small></div><div id="syDbgL"></div></div>
+  <div id="syConf"><div class="pn" role="dialog" aria-modal="true" aria-labelledby="syConfT" aria-describedby="syConfP"><h3 id="syConfT"></h3><p id="syConfP"></p><div class="r"><button type="button" id="syConfX">${esc(S.cancel)}</button><button type="button" class="go" id="syConfOk"></button></div></div></div>
   <div id="syToast" role="status"></div>
 </div>`;
 
@@ -106,9 +123,9 @@ const SystemExt = {
   _syInitPage() {
     const pg = document.createElement('div');
     pg.id = 'pgSystem'; pg.innerHTML = HTML();
-    const $ = (id) => pg.querySelector('#' + id);
+    const $ = (id) => pg.querySelector('#' + id) || this.shadowRoot.getElementById(id); /* the phone layout moves the question and the message out of the page */
     const c = this._syc = this._c.system || {}, g = this._c.general || {};
-    this._sy = { pg, $, toastT: null, tick: null, sig: '', more: [] };
+    this._sy = { pg, $, toastT: null, tick: null, sig: '', more: [], px: null, conf: null, pause: {}, pauseT: {} };
     const H = c.host || {}, B = c.backups || {};
     $('syBtnR').addEventListener('click', () => { try { location.reload(); } catch (e) { /* nothing */ } });
     $('syBtnS').addEventListener('click', () => this.navigate(g.settings_path || '/config'));
@@ -118,6 +135,11 @@ const SystemExt = {
       try { await this.call('nova', 'nap', { duration_minutes: 60 }); this._syToast(S.nova_napping); }
       catch (e) { this._syToast(S.nap_failed); console.warn('[oriel] system nap', e); }
     });
+    $('syPx').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) this._pxAsk(b.id === 'syPxI' ? 'install' : 'restart'); }); /* the buttons are rebuilt, so the listener sits on the card */
+    $('syConfX').addEventListener('click', () => this._pxClose());
+    $('syConfOk').addEventListener('click', () => this._pxGo());
+    $('syConf').addEventListener('click', (e) => { if (e.target === $('syConf') && Date.now() >= this._sy.guard) this._pxClose(); });
+    $('syConf').addEventListener('keydown', (e) => { if (e.key === 'Escape') this._pxClose(); });
     // host rows: only the ones configured
     const hr = $('syHostRows');
     [['cpu', S.processor, true], ['memory', S.memory, true], ['disk', S.disk, true], ['cpu_temperature', S.processor_temp, false]].forEach(([k, label, withBar]) => {
@@ -141,7 +163,7 @@ const SystemExt = {
     };
     $('syArt').addEventListener('click', act);
     $('syArt').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('syThing')) { e.preventDefault(); act(e); } });
-    $('syMoreL').addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('.row'); if (!r) return; this._syMore(false); open(this._sy.things[Number(r.dataset.i)]); });
+    $('syMoreL').addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('.row'); if (!r) return; this._syMore(false); if (r.dataset.e) this.moreInfo(r.dataset.e); else open(this._sy.things[Number(r.dataset.i)]); });
     pg.addEventListener('click', (e) => { const m = $('syMoreL'); if (!m.classList.contains('hide') && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-more]'))) this._syMore(false); });
     $('syBtnN').classList.toggle('hide', !nova);
     $('syDbg').classList.toggle('hide', !c.debug_panel);
@@ -152,31 +174,110 @@ const SystemExt = {
   /* the side columns stack by the cards' real heights; the last card in each column fills to the bottom */
   _syPack() {
     const $ = this._sy && this._sy.$; if (!$) return;
-    [['syHA', 'syHost'], ['syTab', 'syDbg']].forEach((ids) => {
+    this._syWatFit();
+    const px = $('syPx'), at = px.scrollTop; px.classList.remove('tight', 'bare', 'scroll');
+    [['syHA', 'syHost', 'syPx'], ['syTab', 'syDbg']].forEach((ids) => {
       const shown = ids.map($).filter((n) => n && !n.classList.contains('hide'));
       if (!shown.length || !shown[0].offsetHeight) return; /* the page is not showing: measure when it is */
       let y = 84;
       shown.forEach((n, i) => {
         n.style.top = y + 'px';
         n.style.height = '';
+        const room = 776 - y, over = n === px && !this._phone;
+        if (over) ['tight', 'bare'].forEach((k) => { if (n.offsetHeight > room) n.classList.add(k); });
+        if (over && n.offsetHeight > room) { n.classList.add('scroll'); n.style.height = Math.max(120, room) + 'px'; y += n.offsetHeight + 14; return; }
         /* the last card fills the column; Debug scrolls inside instead of growing past the bottom */
         if (i === shown.length - 1) n.style.height = (n.id === 'syDbg' ? Math.max(120, 776 - y) : Math.max(n.offsetHeight, 776 - y)) + 'px';
         y += n.offsetHeight + 14;
       });
     });
+    if (at) px.scrollTop = at; /* measuring resets it */
   },
-  /* the "+N more" list: toggles, or shows (true) / hides (false) */
-  _syMore(show) {
-    const m = this._sy.$('syMoreL'), on = show === undefined ? m.classList.contains('hide') : show;
+  /* Watching: the rows are built again only when what they say changes, so focus stays */
+  _syWat(rows) {
+    const Y = this._sy, box = Y.$('syWatL'), sig = JSON.stringify(rows); Y.watch = rows; Y.$('syWat').classList.toggle('hide', !rows.length);
+    if (box.dataset.s === sig) return; box.dataset.s = sig; box.innerHTML = '';
+    rows.forEach((w, i) => { const r = document.createElement('div'); r.className = 'row tap' + (i ? '' : ' nb'); r.innerHTML = '<span></span><b></b>'; r.firstChild.textContent = w.name; r.lastChild.textContent = w.text; r.lastChild.className = w.state === 'past' ? 'pill warn' : w.state === 'gone' ? 'gone' : ''; this.tap(r, () => this.moreInfo(w.entity)); box.appendChild(r); });
+    const m = document.createElement('div'); m.className = 'row tap'; m.dataset.more = ''; m.innerHTML = '<span></span>'; this.tap(m, () => this._syMore(undefined, 'watch')); box.appendChild(m);
+  },
+  /* a phone shows every row; a tablet up to four, and fewer while the column (with 120 left for Debug) runs past the page, down to one line with the count */
+  _syWatFit() {
+    const Y = this._sy, $ = Y.$, n = (Y.watch || []).length; if (!n) return;
+    const rows = [...$('syWatL').children], more = rows.pop(), tab = $('syTab'), dbg = $('syDbg');
+    const show = (k) => { rows.forEach((r, i) => r.classList.toggle('nofit', i >= k)); $('syWatH').classList.toggle('hide', !k); more.classList.toggle('nofit', k >= n); more.firstChild.textContent = k ? t('sy_more', { n: n - k }) : `${S.sy_watching} · ${n}`; };
+    let k = this._phone ? n : Math.min(4, n); show(k); if (this._phone) return;
+    tab.style.height = ''; const room = 692 - (dbg.classList.contains('hide') ? 0 : 134);
+    while (k && tab.offsetHeight > room) show(--k);
+  },
+  /* the Proxmox card: rebuilt only when what it says changes, so focus stays */
+  _syPx(px) {
+    const n = this._sy.$('syPx'); this._sy.px = px; n.classList.toggle('hide', !px); if (this._sy.conf && !this._pxCan(this._sy.conf)) this._pxClose(); if (!px) return;
+    const u = px.updates, sig = JSON.stringify(px); if (n.dataset.s === sig) { this._pxBusy(); return; } n.dataset.s = sig;
+    const rows = [], row = (label, v, warn) => `<div class="row${rows.length ? '' : ' nb'}"><span>${esc(label)}</span><b${warn ? ' class="pill warn"' : ''}>${esc(v)}</b></div>`;
+    const btn = (id, i, label, sub) => `<button type="button" class="btn" id="${id}">${ic(i)}<span>${esc(label)}<small>${esc(sub)}</small></span></button>`;
+    if (u) rows.push(row(S.px_updates, u.kind === 'bad' ? S.px_cant_check : u.kind === 'none' ? S.none : u.n == null ? S.px_waiting : t('n_waiting', { n: u.n }), u.kind !== 'none'));
+    if (u && u.kind === 'bad') rows.push(`<div class="note">${esc(S.px_cant_check_why)}</div>`);
+    if (px.canInstall) rows.push(btn('syPxI', 'down', S.px_install, S.px_install_sub));
+    if (px.restart) rows.push(row(S.px_restart_needed, px.restart === 'yes' ? S.yes : px.restart === 'no' ? S.no : S.dash, px.restart === 'yes'));
+    if (px.canRestart) rows.push(btn('syPxR', 'reload', S.px_restart, S.px_restart_sub));
+    n.innerHTML = '<div class="hd"><span>Proxmox</span></div>' + rows.join(''); this._pxBusy();
+  },
+  /* the header notice: _hdrFit chooses the full text, or its icon and number, or hides it */
+  _pxChip() {
+    const nt = pxNotice(pxState(this._syc.proxmox, (id) => this.sv(id))); this._sy.nt = nt;
+    let n = this.$('pxChip'); if (!n && !nt) return;
+    if (!n) {
+      n = document.createElement('span'); n.id = 'pxChip'; n.className = 'chip glass mid hide'; n.innerHTML = ic('server') + '<span></span>'; this.tap(n, () => this._setPage('system'));
+      const last = this._pp[this._pp.length - 1]; this.$('hchips').insertBefore(n, last ? last.el.nextSibling : null);
+    }
+    if (nt) n.setAttribute('aria-label', nt.full);
+  },
+  _pxEnt(kind) { return ((this._syc || {}).proxmox || {})[kind === 'install' ? 'install_script' : 'restart']; },
+  /* just pressed, or its script is still running */
+  _pxPaused(kind) { const id = this._pxEnt(kind) || ''; return Date.now() < (this._sy.pause[kind] || 0) || (id.startsWith('script.') && this.sv(id) === 'on'); },
+  _pxCan(kind) { const px = this._sy.px; return !!px && (kind === 'install' ? px.canInstall : px.canRestart) && !this._pxPaused(kind); },
+  _pxBusy() { [['syPxI', 'install'], ['syPxR', 'restart']].forEach(([id, k]) => { const b = this._sy.$(id); if (b) b.disabled = this._pxPaused(k); }); },
+  /* Home Assistant accepts a call to an entity that is missing or unavailable and does nothing, so say so instead. "unknown" is fine: a button never pressed */
+  _pxGone(kind) { const id = this._pxEnt(kind), v = this.sv(id), gone = v === undefined || v === 'unavailable'; if (gone) this._syToast(t('px_gone', { id })); return gone; },
+  _pxAsk(kind) {
+    if (!this._pxCan(kind) || this._pxGone(kind)) return;
+    const Y = this._sy, $ = Y.$, p = this._syc.proxmox, inst = kind === 'install';
+    Y.conf = kind; Y.guard = Date.now() + 400;
+    $('syConfT').textContent = inst ? S.px_install_q : S.px_restart_q;
+    $('syConfP').textContent = (inst ? p.install_text : p.restart_text) || (inst ? S.px_install_text : S.px_restart_text);
+    $('syConfOk').textContent = inst ? S.px_install_go : S.px_restart_go;
+    $('syConf').classList.add('show');
+    setTimeout(() => { try { $('syConfX').focus({ preventScroll: true }); } catch (e) { /* not shown */ } }, 30);
+  },
+  _pxClose() { if (!this._sy) return; this._sy.conf = null; this._sy.$('syConf').classList.remove('show'); },
+  async _pxGo() {
+    const Y = this._sy, kind = Y.conf; if (!kind || Date.now() < Y.guard) return; /* a tap meant for the page cannot confirm */
+    Y.px = pxState(this._syc.proxmox, (id) => this.sv(id));
+    const ok = this._pxCan(kind), id = this._pxEnt(kind); this._pxClose(); if (!ok || this._pxGone(kind)) return;
+    const inst = kind === 'install', script = id.startsWith('script.');
+    Y.pause[kind] = Date.now() + 60000; this._pxBusy();
+    clearTimeout(Y.pauseT[kind]); Y.pauseT[kind] = setTimeout(() => this._pxBusy(), 60100);
+    try { await this.call(script ? 'script' : 'button', script ? 'turn_on' : 'press', { entity_id: id }); this._syToast(inst ? S.px_install_started : S.px_restart_started); }
+    catch (e) {
+      const x = e && e.error && typeof e.error === 'object' ? e.error : e || {}, msg = x.message || (typeof x === 'string' ? x : '') || S.something_wrong;
+      if (!inst && x.code === 3) { this._syToast(S.px_restart_started); return; } /* the restart took Home Assistant's connection with it */
+      console.warn('[oriel] proxmox ' + kind, e); Y.pause[kind] = 0; this._pxBusy();
+      this._syToast(x.code === 'unauthorized' ? S.px_ask_admin : msg);
+    }
+  },
+  /* the "+N more" list, of the things round the tower or of everything watched: toggles, or shows (true) / hides (false) */
+  _syMore(show, kind) {
+    const Y = this._sy, m = Y.$('syMoreL'), hid = m.classList.contains('hide'), k0 = kind || (show ? Y.moreKind : '') || 'things', on = show === undefined ? hid || k0 !== Y.moreKind : show;
     m.classList.toggle('hide', !on);
     if (!on) return;
-    const more = this._sy.more || [], sig = JSON.stringify(more.map((x) => [x.i, x.name, x.pill]));
+    Y.moreKind = k0; const watch = k0 === 'watch';
+    const more = watch ? (Y.watch || []).map((w) => ({ e: w.entity, name: w.name, pill: w.text, cls: w.state === 'past' ? 'pill warn' : w.state === 'gone' ? 'gone' : '' })) : Y.more || [], sig = JSON.stringify([k0, more.map((x) => [x.i, x.e, x.name, x.pill, x.cls])]);
     if (m.dataset.s === sig && m.firstChild) return;
     m.dataset.s = sig;
-    m.innerHTML = `<div class="hd"><span></span></div>` + more.map((x, k) => `<div class="row tap${k ? '' : ' nb'}" data-i="${x.i}" role="button" tabindex="0"><span></span><b></b></div>`).join('');
-    m.querySelector('.hd span').textContent = t('sy_more', { n: more.length });
+    m.innerHTML = `<div class="hd"><span></span></div>` + more.map((x, k) => `<div class="row tap${k ? '' : ' nb'}" ${watch ? `data-e="${esc(x.e)}"` : `data-i="${x.i}"`} role="button" tabindex="0"><span></span><b></b></div>`).join('');
+    m.querySelector('.hd span').textContent = watch ? S.sy_watching : t('sy_more', { n: more.length });
     m.querySelectorAll('.row').forEach((r, k) => {
-      r.firstChild.textContent = more[k].name; r.lastChild.textContent = more[k].pill;
+      r.firstChild.textContent = more[k].name; r.lastChild.textContent = more[k].pill; r.lastChild.className = more[k].cls || '';
       r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.click(); } });
     });
   },
@@ -191,7 +292,7 @@ const SystemExt = {
     const n = this._sy.$('syToast'); if (!n) return; n.textContent = tx; n.classList.add('on');
     clearTimeout(this._sy.toastT); this._sy.toastT = setTimeout(() => n.classList.remove('on'), 3000);
   },
-  _syStop() { if (this._sy && this._sy.tick) { clearInterval(this._sy.tick); this._sy.tick = null; } },
+  _syStop() { if (this._sy && this._sy.tick) { clearInterval(this._sy.tick); this._sy.tick = null; Object.values(this._sy.pauseT).forEach(clearTimeout); } },
   _syWhen(v) {
     const d = new Date(v); if (!v || isNaN(d)) return '';
     const now = new Date(), tm = pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -243,7 +344,8 @@ const SystemExt = {
     // Home Assistant
     const core = get(U.core), os = get(U.os);
     set('syVer', [core && core.attributes.installed_version ? 'Core ' + core.attributes.installed_version : '', os && os.attributes.installed_version ? 'OS ' + os.attributes.installed_version : ''].filter(Boolean).join(' · '));
-    const allUpd = Object.keys(Sx).filter((k) => k.startsWith('update.') && Sx[k].state === 'on').length;
+    const pc = c.proxmox || {}, px = pxState(pc, st); this._syPx(px);
+    const allUpd = Object.keys(Sx).filter((k) => k.startsWith('update.') && Sx[k].state === 'on' && !(px && k === pc.updates)).length; /* the Proxmox host has its own line */
     set('syUp', bad(st(H.uptime)) ? '-' : span(st(H.uptime)));
     /* the Update button: a real button only while updates wait; rebuilt only when that changes, so focus stays */
     const ur = $('syUpdR'), usig = String(allUpd);
@@ -273,11 +375,12 @@ const SystemExt = {
       if (!low.length) { const d = document.createElement('div'); d.className = 'row nb'; d.innerHTML = '<span></span>'; d.firstChild.textContent = t('sy_batt_none', { p: lowPct }); bl.appendChild(d); }
       low.slice(0, 5).forEach(([n, v, k], i) => { const r = document.createElement('div'); r.className = 'row tap' + (i ? '' : ' nb'); r.innerHTML = '<span></span><b class="pill warn"></b>'; r.firstChild.textContent = n; r.lastChild.textContent = Math.round(v) + '%'; this.tap(r, () => this.moreInfo(k)); bl.appendChild(r); });
     }
+    const watch = watchRows(c.watch, get); this._syWat(watch);
     // the things round the tower, and the headline
     const items = this._sy.things.map((it, i) => Object.assign({ i }, it, this._syThingState(it, st)));
     const conns = items.filter((x) => x.type === 'conn').map((x) => ({ name: x.name, ok: x.cs.ok, reporting: x.cs.reporting, other: x.other }));
     const nv = items.find((x) => x.type === 'nova');
-    const list = needs({ updates: allUpd, stale: st(B.stale) === 'on', conns, high: hostHigh(hv), low: low.map((x) => [x[0], x[1]]), nova: nv ? { bad: nv.bad } : null });
+    const list = needs({ updates: allUpd, stale: st(B.stale) === 'on', conns, high: hostHigh(hv), low: low.map((x) => [x[0], x[1]]), watch, nova: nv ? { bad: nv.bad } : null, px });
     const now = new Date(), hd = headline(list, pad(now.getHours()) + ':' + pad(now.getMinutes()));
     set('syHeadT', hd.head);
     /* "+N more" sits in its own span, so a long first item is cut, never the count of the rest */
@@ -296,6 +399,7 @@ const SystemExt = {
   _syDebug() {
     const $ = this._sy.$, Sx = this._h.states, cfg = Object.assign({}, this._c);
     if (!cfg.nova.enabled) cfg.nova = {};
+    if (cfg.system && !(cfg.system.proxmox && cfg.system.proxmox.enabled)) cfg.system = Object.assign({}, cfg.system, { proxmox: {} });
     const ids = [...new Set(entitiesIn(cfg))].sort();
     const list = ids.map((id) => { const s = Sx[id]; return [id, !s ? 'missing' : bad(s.state) ? s.state : null]; }).filter((x) => x[1]);
     const nMiss = list.filter((x) => x[1] === 'missing').length, nUn = list.length - nMiss;
@@ -318,6 +422,7 @@ registerPage({
   enabled() { return true; },
   init() { return this._syInitPage(); },
   update() { this._updateSystem(); this._syAuto(); this._syPack(); },
+  always() { this._pxChip(); },
   stop() { this._syStop(); },
   methods: SystemExt,
 });

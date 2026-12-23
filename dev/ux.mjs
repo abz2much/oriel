@@ -13,19 +13,20 @@ const base = JSON.parse(fs.readFileSync('dev/configs/full-nova.json', 'utf8'));
 const results = []; const check = (n, ok, x) => results.push([ok ? 'PASS' : 'FAIL', n, x || '']);
 const browser = await chromium.launch();
 
-async function open(cfg, { w = 1280, h = 800, nova = true, extra = {} } = {}) {
+async function open(cfg, { w = 1280, h = 800, nova = true, extra = {}, at = null, lang = 'en-GB' } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
+  if (at) await page.clock.install({ time: at });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setContent('<!doctype html><html><body style="margin:0;background:#2a2420"><oriel-shell style="display:block;width:100vw"></oriel-shell></body></html>');
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
-  await page.evaluate(({ cfg, st, ws, api, nova }) => {
+  await page.evaluate(({ cfg, st, ws, api, nova, lang }) => {
     window.__calls = []; window.__ws = []; window.__api = [];
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
-    e.hass = { states: st, services: Object.assign({ light: {}, climate: {}, script: {} }, nova ? { nova: {} } : {}), language: 'en-GB', locale: { language: 'en-GB' }, config: { currency: 'GBP', components: nova ? ['nova'] : [] },
+    e.hass = { states: st, services: Object.assign({ light: {}, climate: {}, script: {} }, nova ? { nova: {} } : {}), language: lang, locale: { language: lang }, config: { currency: 'GBP', components: nova ? ['nova'] : [] },
       callService: (d, s, data) => { window.__calls.push([d, s, data]); return Promise.resolve(); }, callWS: eval('(' + ws + ')'), callApi: eval('(' + api + ')') };
-  }, { cfg, st: Object.assign(mkStates(), extra), ws: CALLWS_SRC, api: CALLAPI_SRC, nova });
+  }, { cfg, st: Object.assign(mkStates(), extra), ws: CALLWS_SRC, api: CALLAPI_SRC, nova, lang });
   await page.waitForTimeout(600);
   return { page, errors };
 }
@@ -270,6 +271,33 @@ for (const touch of [true, false]) {
     check(`set-up card hidden once ${cfg === base ? 'everything' : 'one light'} is set`, !s.shown, JSON.stringify(s));
     await page.close();
   }
+}
+
+// ---- D. the clock: time and date first in the header, on every page
+{
+  const AT = new Date(2026, 11, 23, 10, 45), CLK = () => {
+    const r = document.querySelector('oriel-shell').shadowRoot, k = r.getElementById('clk'), B = (e) => e.getBoundingClientRect(), shown = !!k && k.getClientRects().length > 0, tm = shown && k.querySelector('b'), dt = shown && k.querySelector('span');
+    if (!tm || !dt) return { clk: shown };
+    const cs = getComputedStyle(k), others = [...r.querySelectorAll('#hchips > *, #hdr-r > *, #nvPill')].filter((e) => e !== k && e.getClientRects().length && getComputedStyle(e).visibility === 'visible').map(B);
+    const hits = [B(tm), B(dt)].reduce((n, a) => n + others.filter((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top).length, 0);
+    return { clk: true, time: tm.textContent, date: dt.textContent, timePx: parseFloat(getComputedStyle(tm).fontSize), datePx: parseFloat(getComputedStyle(dt).fontSize), bg: cs.backgroundColor, border: cs.borderTopWidth, index: [...r.getElementById('hchips').children].indexOf(k), role: k.getAttribute('role'), label: k.getAttribute('aria-label'), overlaps: hits };
+  };
+  const { page, errors } = await open(base, { at: AT }), pages = [];
+  for (const k of ['home', 'living', 'energy', 'climate', 'family', 'security', 'vacuum', 'nova', 'system']) { await go(page, k); pages.push(Object.assign({ k }, await page.evaluate(CLK))); }
+  const c = pages[0];
+  check('clock: time and date on every page', pages.every((p) => p.time === '10:45' && p.date === 'Wed 23 Dec'), JSON.stringify(pages));
+  check('clock: 34 and 17 px, no pill', c.timePx === 34 && c.datePx === 17 && c.bg === 'rgba(0, 0, 0, 0)' && c.border === '0px', JSON.stringify(c));
+  check('clock: first in the header', c.index === 0, JSON.stringify(c));
+  check('clock: read out as one thing, with the long date', c.role === 'group' && /^10:45, Wednesday,? 23 December$/.test(c.label || ''), JSON.stringify(c));
+  check('clock: no page errors', errors.length === 0, errors.join(' | ')); await page.close();
+  const noClk = structuredClone(base); noClk.general.clock = false;
+  const o = await open(noClk, { at: AT }), off = await o.page.evaluate(CLK); await o.page.close();
+  check('clock off: no time or date in the header', off.clk === false && c.time === '10:45', JSON.stringify(off));
+  const m = await open(base, { at: new Date(2026, 11, 23, 23, 59, 40) }), was = await m.page.evaluate(CLK); await m.page.clock.runFor(40000); const after = await m.page.evaluate(CLK); await m.page.close();
+  check('clock: the date changes at midnight', was.date === 'Wed 23 Dec' && after.date === 'Thu 24 Dec', JSON.stringify([was, after]));
+  const langs = [];
+  for (const lang of ['de', 'ar']) { const l = await open(base, { at: AT, lang }); langs.push(Object.assign({ lang }, await l.page.evaluate(CLK))); await l.page.close(); }
+  check('clock: German and Arabic dates overlap nothing', langs.every((l) => l.overlaps === 0 && l.time && l.date && !/[,،]/.test(l.date)), JSON.stringify(langs));
 }
 
 await browser.close();

@@ -14,7 +14,7 @@ const T0 = new Date(2026, 11, 10, 14, 0).getTime();
 const at = (h, m) => new Date(2026, 11, 10, h, m).toISOString();
 const cfgWith = (fn) => { const c = structuredClone(base); fn(c); return c; };
 
-async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null, touch = false } = {}) {
+async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null, touch = false, nova = {}, admin = true } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: touch });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (['error'].includes(m.type())) errors.push(m.text().slice(0, 200)); });
   await page.clock.install({ time: T0 });
@@ -23,12 +23,12 @@ async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null,
   await page.addScriptTag({ content: bundle, type: 'module' });
   await page.waitForFunction(() => customElements.get('oriel-shell'));
   const st = mkStates(); Object.entries(states).forEach(([k, v]) => { if (v === null) delete st[k]; else st[k] = { entity_id: k, state: v[0], attributes: v[1] || {}, last_changed: new Date(T0).toISOString(), last_updated: new Date(T0).toISOString() }; });
-  await page.evaluate(({ cfg, st, api, reject }) => {
+  await page.evaluate(({ cfg, st, api, reject, nova, admin }) => {
     window.__calls = []; window.__msgs = []; window.__acts = []; window.__more = [];
     const e = document.querySelector('oriel-shell'); e.setConfig(cfg);
     e.addEventListener('hass-action', (ev) => window.__acts.push(ev.detail));
     e.addEventListener('hass-more-info', (ev) => window.__more.push(ev.detail.entityId));
-    window.__hass = { states: st, services: { nova: {}, light: {}, script: {} }, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
+    window.__hass = { states: st, services: { nova, light: {}, script: {} }, user: { is_admin: admin }, language: 'en-GB', locale: { language: 'en-GB' }, config: { components: [] },
       callService: (d, s, data) => { window.__calls.push([d, s, data]); return reject ? Promise.reject(reject) : Promise.resolve(); },
       callWS: (m) => { window.__msgs.push(m);
         if (m.type === 'nova/chat') return window.__hold ? new Promise(() => {}) : Promise.resolve({ ok: true, reply: 'Reply to ' + m.text });
@@ -36,7 +36,7 @@ async function open(cfg = base, { w = 1280, h = 800, states = {}, reject = null,
         return Promise.resolve([]); },
       callApi: eval('(' + api + ')') };
     e.hass = window.__hass;
-  }, { cfg, st, api: CALLAPI_SRC, reject });
+  }, { cfg, st, api: CALLAPI_SRC, reject, nova, admin });
   await page.waitForTimeout(400);
   await page.evaluate(() => document.querySelector('oriel-shell')._setPage('nova'));
   await page.waitForTimeout(400);
@@ -82,10 +82,11 @@ const send = async (page, text) => { await sr(page, (r, t) => { const i = r.getE
 }
 
 // ---- Task 2: Suggestions and Up next
+const OLD_NOVA = { suggestion_accept: {}, suggestion_dismiss: {} }; /* before 10.0.0, which removed suggestion_accept */
 const SUG3 = { 'sensor.nova_suggestions': ['3', { suggestions: [{ id: 'a', text: 'Turn the hall light off at night' }, { id: 'b', text: 'B' }, { id: 'c', text: 'C' }] }] };
 const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
 {
-  const { page, errors } = await open(cfgWith(BRIEF), { states: Object.assign({}, SUG3, { 'sensor.nova_briefing': [at(7, 0), { text: 'Line one.\nLine two.' }] }) });
+  const { page, errors } = await open(cfgWith(BRIEF), { states: Object.assign({}, SUG3, { 'sensor.nova_briefing': [at(7, 0), { text: 'Line one.\nLine two.' }] }), nova: OLD_NOVA });
   const s = await sr(page, (r) => ({ rows: r.querySelectorAll('#nvSl .nvSr').length, n: r.getElementById('nvSn').textContent, sc: r.getElementById('nvSc').textContent }));
   await sr(page, (r) => r.querySelector('#nvSl .nvSr .nvB.yes').click()); await page.waitForTimeout(100);
   const calls = await page.evaluate(() => window.__calls);
@@ -113,6 +114,30 @@ const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
   check('Task 2: no page errors', errors.length === 0, errors);
   await page.close();
 }
+// ---- Nova 10 has no suggestion_accept: the button opens Nova's own page instead
+{
+  const NEW = { suggestion_dismiss: {} };
+  const run = async (o) => {
+    const { page, errors } = await open(base, Object.assign({ states: SUG3 }, o));
+    await page.evaluate(() => { window.__path = []; history.pushState = (a, b, u) => { window.__path.push(u); }; });
+    const label = () => sr(page, (r) => [...r.querySelectorAll('#nvSl .nvSr .nvB.yes')].map((b) => b.textContent).join());
+    const first = await label(); await sr(page, (r) => r.querySelector('#nvSl .nvSr .nvB.yes').click()); await page.waitForTimeout(120);
+    const v = await page.evaluate(() => ({ calls: window.__calls.slice(), path: window.__path }));
+    v.label = first; v.text = await sr(page, (r) => r.getElementById('nvSl').textContent + '|' + r.getElementById('nvToast').textContent);
+    await sr(page, (r) => r.querySelectorAll('#nvSl .nvSr .nvB')[3].click()); await page.waitForTimeout(120);
+    v.no = await page.evaluate(() => window.__calls[window.__calls.length - 1]);
+    await page.evaluate((nova) => { const h = window.__hass; window.__hass = Object.assign({}, h, { services: Object.assign({}, h.services, { nova }) }); document.querySelector('oriel-shell').hass = window.__hass; }, o.nova === NEW ? OLD_NOVA : NEW); await page.waitForTimeout(80);
+    v.after = await label(); v.errors = errors; await page.close(); return v;
+  };
+  const [adm, usr, old] = await Promise.all([run({ nova: NEW }), run({ nova: NEW, admin: false }), run({ nova: OLD_NOVA })]);
+  const dis = JSON.stringify(['nova', 'suggestion_dismiss', { suggestion_id: 'b' }]);
+  check("Nova 10: Review opens Nova's Needs you page, sends nothing and claims nothing", adm.label === 'Review,Review,Review' && adm.path.join() === '/nova/needs-you' && !adm.calls.length && !/approved/i.test(adm.text), adm);
+  check('Nova 10: someone who is not an admin is told to ask one', usr.label === 'Review,Review,Review' && !usr.path.length && !usr.calls.length && /Ask an admin to approve this.*\|Ask an admin to approve this/.test(usr.text), usr);
+  check('Nova before 10: Yes still approves', old.label === 'Yes,Yes,Yes' && old.calls.length === 1 && old.calls[0][1] === 'suggestion_accept' && !old.path.length, old);
+  check('No dismisses, on both', [adm, usr, old].every((v) => JSON.stringify(v.no) === dis), [adm.no, old.no]);
+  check('the button changes when Nova is updated while the page is open', adm.after === 'Yes,Yes,Yes' && old.after === 'Review,Review,Review', [adm.after, old.after]);
+  check('Review button: no page errors', [adm, usr, old].every((v) => !v.errors.length), [adm.errors, usr.errors, old.errors]);
+}
 {
   const { page } = await open(base, { states: { 'sensor.nova_suggestions': ['0', { suggestions: [] }], 'sensor.nova_reminders': ['0', { reminders: [] }], 'sensor.nova_energy_note': ['', {}] } });
   const e = await sr(page, (r) => ({ sl: r.getElementById('nvSl').textContent, rem: r.querySelector('#nvRemR .tx').textContent, br: r.querySelector('#nvBrR .tx').textContent }));
@@ -123,7 +148,7 @@ const BRIEF = (c) => { c.nova.entities.briefing = 'sensor.nova_briefing'; };
   await page.close();
 }
 {
-  const { page } = await open(base, { states: SUG3, reject: { code: 'unauthorized', message: 'Unauthorized' } });
+  const { page } = await open(base, { states: SUG3, reject: { code: 'unauthorized', message: 'Unauthorized' }, nova: OLD_NOVA });
   await sr(page, (r) => r.querySelector('#nvSl .nvSr .nvB.yes').click()); await page.waitForTimeout(150);
   const note = await sr(page, (r) => (r.querySelector('#nvSl .nvSr .tx small') || {}).textContent);
   check('suggestions: admin-only error shows under the row', note === 'Ask an admin to approve this', note);

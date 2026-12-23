@@ -78,6 +78,7 @@ for (const [name, js] of [
   ['camera pop-up', "r.getElementById('bell').classList.add('show');"],
   ['Nova confirm', "e._setPage('nova'); r.getElementById('nvConf').classList.add('show');"],
   ['vacuum confirm', "e._setPage('vacuum'); r.getElementById('vcConf').classList.add('show');"],
+  ['Proxmox question', "e._setPage('system'); r.getElementById('syConf').classList.add('show');"],
   ['Living tune pop-up', "e._setPage('living'); const t = r.querySelector('#pgLiving .tune'); if (t) t.click();"],
   ['Living player', "e._setPage('living'); e._lvPop('lrNp', true);"],
   ['idle clock', 'e._idleShow();'],
@@ -85,7 +86,7 @@ for (const [name, js] of [
   await run(tab, "e._setPage('home');" + js); await tab.waitForTimeout(80);
   const c = await covered(tab, '#rail a'), n = await run(tab, "return r.querySelectorAll('#rail a').length;");
   check(`rail 1280x800: the ${name} still covers the rail`, c.length === n, `${n - c.length} of ${n} rail items show through`);
-  await run(tab, "e._closeShop(); r.querySelectorAll('#bell,#nvConf,#vcConf,#lrPanel,#lrNp,#lrDoors,#lrBlindsPop').forEach((x) => x && x.classList.remove('show')); if (e._idle && e._idle.shown) e._idleHide();");
+  await run(tab, "e._closeShop(); r.querySelectorAll('#bell,#nvConf,#vcConf,#syConf,#lrPanel,#lrNp,#lrDoors,#lrBlindsPop').forEach((x) => x && x.classList.remove('show')); if (e._idle && e._idle.shown) e._idleHide();");
 }
 // Living fits the 1280 × 800 canvas (the apps grid scrolls inside its card instead), and its scroller still lets taps through to the rail
 {
