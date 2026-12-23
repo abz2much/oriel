@@ -624,7 +624,7 @@ export class OrielShell extends HTMLElement {
     if (this._clk) { this._clk.firstChild.textContent = hm(d); this._clk.lastChild.textContent = short; this._clk.setAttribute('aria-label', hm(d) + ', ' + long); }
   }
   /* The header's room. Tablet, in this order: Proxmox's notice shortens, the date moves under the time, Nova's pill hides, the notice hides; the time never does.
-     Phone: the notice is always short, and the weather drops its label where the whole pill would not fit. Measured again only when something changed. */
+     Phone: the notice is always short, and the weather drops its label where the whole pill would not fit (beside the notice, when there is one). Measured again only when something changed. */
   _hdrFit() {
     if (!this._built || !this._h) return;
     const hc = this.$('hchips'), hr = this.$('hdr-r'), k = this._clk, w = this._wx, n = this.$('pxChip'), nt = n && this._sy && this._sy.nt, pill = this._nv && this._nv.pill;
@@ -636,7 +636,7 @@ export class OrielShell extends HTMLElement {
       k.classList.toggle('stack', stack); if (pill) this._nvPill();
     };
     weather(false);
-    if (this._phone) { put(true, false); if (w.offsetWidth > hc.clientWidth - 8) weather(true); }
+    if (this._phone) { put(true, false); if (w.offsetWidth + (nt ? n.offsetWidth + 6 : 0) > hc.clientWidth - 8) weather(true); }
     else {
       const ways = [...(nt ? [[false, false]] : []), [true, false], ...(this._c.general.clock ? [[true, true]] : [])];
       const room = () => hc.offsetLeft + hc.offsetWidth <= hr.offsetLeft - 10, pick = (ok) => ways.some(([a, b]) => { put(a, b); return ok(); });
